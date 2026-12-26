@@ -1,0 +1,160 @@
+"""Check the production review UI against FastAPI using disposable SQLite storage."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import socket
+import tempfile
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import uvicorn
+from fastapi.staticfiles import StaticFiles
+from playwright.sync_api import Page, expect, sync_playwright
+
+from backend.app import create_app
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "frontend" / "dist"
+CASES = {
+    "BR051": "ranked",
+    "BR012": "ranked",
+    "para_hotspot_xingu": "needs_clearer_imagery",
+    "BR021": "ranked",
+    "tumucumaque_pa": "open_review",
+}
+QUEUES = {
+    "ranked": "Ranked",
+    "needs_clearer_imagery": "Needs clearer imagery",
+    "open_review": "Open review",
+}
+
+
+@contextmanager
+def serve(directory: Path):
+    if not (DIST / "index.html").is_file():
+        raise RuntimeError("Run npm run build in frontend first")
+    app = create_app(db_path=directory / "review.sqlite3")
+    app.mount("/", StaticFiles(directory=DIST, html=True))
+    server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 20
+            while not server.started:
+                if not thread.is_alive() or time.monotonic() >= deadline:
+                    raise RuntimeError("Local FastAPI test service did not start")
+                time.sleep(0.05)
+            yield url
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+            if thread.is_alive():
+                raise RuntimeError("Local FastAPI test service did not stop")
+
+
+def get_case(page: Page, case_id: str) -> dict:
+    response = page.request.get(f"/api/cases/{case_id}")
+    expect(response).to_be_ok()
+    record = response.json()
+    assert record["case_id"] == case_id
+    return record
+
+
+def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
+    panel = page.get_by_role("region", name="Image inspection")
+    for index, frame in enumerate(frames):
+        choice = panel.get_by_role("radio").nth(index)
+        choice.check()
+        rgb = panel.locator("img:not(.preview-overlay)")
+        expect(rgb).to_be_visible()
+        filename = f"{frame['role']}-{frame['acquired']}.png"
+        expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
+        rgb.evaluate("image => image.decode()")
+        layers = ["Cloud mask"]
+        if case_id == "para_hotspot_xingu" and frame["role"] == "C":
+            expect(panel.get_by_text("No usable pixels", exact=False)).to_be_visible()
+            for label in ("Change outline", "Heatmap"):
+                expect(panel.get_by_role("checkbox", name=label)).to_be_disabled()
+        elif frame["role"] != "A":
+            layers.extend(["Change outline", "Heatmap"])
+        for label in layers:
+            panel.get_by_role("checkbox", name=label, exact=True).check()
+            overlay = panel.get_by_alt_text(label, exact=True)
+            expect(overlay).to_be_visible()
+            overlay.evaluate("image => image.decode()")
+            assert overlay.bounding_box() == rgb.bounding_box(), (case_id, frame["role"], label)
+
+
+def check_sites(page: Page, require_images: bool) -> None:
+    sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf-8"))
+    expect(page.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
+    for case_id, state in CASES.items():
+        case = get_case(page, case_id)
+        assert case["queue_state"] == state and not case["decisions"], case_id
+        page.get_by_role("combobox", name="Site").select_option(case_id)
+        queue = page.get_by_role("region", name=QUEUES[state], exact=True)
+        expect(queue.locator('[aria-pressed="true"]')).to_have_accessible_name(
+            re.compile(rf"^{re.escape(case_id)} ")
+        )
+        source = page.get_by_role("region", name="Source reports")
+        expect(source.locator("code")).to_have_text(case["source_id"])
+        expect(source.get_by_role("listitem")).to_have_count(len(case["alerts"]))
+        for index, report in enumerate(case["alerts"]):
+            entry = source.get_by_role("listitem").nth(index)
+            expect(entry.locator("strong")).to_have_text(report["source_alert_id"])
+            expect(entry.locator("time")).to_have_attribute("datetime", report["alert_date"])
+        priority = page.get_by_role("region", name="Investigation priority")
+        if state == "ranked":
+            expect(priority).to_contain_text(f"{case['priority_score']:g}/{case['priority_max']:g}")
+        else:
+            expect(priority).to_contain_text(f"Unranked · {QUEUES[state]}")
+        site = sites[case_id]
+        assert case["version"] == site["version"]
+        acquisition = page.get_by_role("region", name="Image inspection")
+        for index, (frame, expected) in enumerate(zip(case["frames"], site["frames"], strict=True)):
+            assert all(frame[k] == expected[k] for k in ("role", "acquired", "stac_id")), case_id
+            expect(acquisition.locator("time").nth(index)).to_have_attribute("datetime", frame["acquired"])
+        if require_images:
+            check_images(page, case_id, case["frames"])
+        page.get_by_role("button", name="Preview report").click()
+        modal = page.get_by_role("dialog", name="Handover report")
+        modal.get_by_role("button", name="JSON", exact=True).click()
+        report = json.loads(modal.locator("pre").inner_text())
+        assert report["case"]["case_id"] == case_id and not report["decision_history"]
+        assert report["case"]["frames"] == case["frames"]
+        modal.get_by_role("button", name="Close report").click()
+        expect(modal).to_have_count(0)
+        print(f"PASS {case_id} | {QUEUES[state]} | {len(case['alerts'])} source reports")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-images", action="store_true", help="Also verify the staged RGB and mask files")
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error("Checks require Python assertions. Remove -O or PYTHONOPTIMIZE.")
+    with tempfile.TemporaryDirectory() as tmp, serve(Path(tmp)) as url, sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(base_url=url, viewport={"width": 1440, "height": 950})
+            page.set_default_timeout(10000)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.route("https://**", lambda route: route.abort())  # No external map traffic.
+            page.goto("/", wait_until="domcontentloaded")
+            check_sites(page, args.require_images)
+            assert not errors, errors
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()
