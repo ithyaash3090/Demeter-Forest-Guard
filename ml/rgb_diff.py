@@ -13,6 +13,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ml.config import ThresholdAndCalibrationConfig
+from ml.provenance import (
+    InferenceProvenance,
+    ThresholdSelectionSource,
+    build_inference_provenance,
+)
+
 RGBPixel = Sequence[int | float]
 RGBGrid = Sequence[Sequence[RGBPixel]]
 BoolMask = Sequence[Sequence[bool]]
@@ -37,6 +44,7 @@ class RGBDiffResult(BaseModel):
     changed_pixel_count: int = Field(ge=0)
     valid_pixel_count: int = Field(ge=0)
     changed_fraction: float | None = Field(default=None, ge=0.0, le=1.0)
+    provenance: InferenceProvenance | None = None
 
 
 def _validate_grid_dimensions(grid: RGBGrid, label: str) -> tuple[int, int]:
@@ -78,6 +86,16 @@ def compute_rgb_diff(
     *,
     decision_threshold: float = 0.5,
     valid_mask: BoolMask | None = None,
+    model_version: str | None = None,
+    threshold_selected_on: ThresholdSelectionSource = "baseline_heuristic",
+    threshold_selection_criterion: str | None = None,
+    threshold_reference_split: str | None = None,
+    calibration_config: ThresholdAndCalibrationConfig | None = None,
+    fallback_used: bool = False,
+    fallback_reason: str | None = None,
+    evidence_version: int | None = None,
+    dataset_id: str | None = None,
+    dataset_revision: str | None = None,
 ) -> RGBDiffResult:
     """Compute per-pixel normalized RGB difference and summary raw change score.
 
@@ -148,6 +166,21 @@ def compute_rgb_diff(
         max_out = round(max_score, 6)
         changed_fraction = round(changed_count / valid_count, 6)
 
+    provenance = build_inference_provenance(
+        model_name="rgb_diff_baseline",
+        model_version=model_version,
+        decision_threshold=decision_threshold,
+        threshold_selected_on=threshold_selected_on,
+        threshold_selection_criterion=threshold_selection_criterion,
+        threshold_reference_split=threshold_reference_split,
+        calibration_config=calibration_config,
+        fallback_used=fallback_used,
+        fallback_reason=fallback_reason,
+        evidence_version=evidence_version,
+        dataset_id=dataset_id,
+        dataset_revision=dataset_revision,
+    )
+
     return RGBDiffResult(
         width=before_w,
         height=before_h,
@@ -159,4 +192,5 @@ def compute_rgb_diff(
         changed_pixel_count=changed_count,
         valid_pixel_count=valid_count,
         changed_fraction=changed_fraction,
+        provenance=provenance,
     )

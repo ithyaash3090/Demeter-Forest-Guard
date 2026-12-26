@@ -18,6 +18,7 @@ from typing import Any, Literal, Sequence
 from pydantic import BaseModel, Field
 
 from ml.config import MLConfig, default_ml_config
+from ml.provenance import InferenceProvenance, build_inference_provenance
 
 try:
     import torch
@@ -100,6 +101,7 @@ class PipelineResult(BaseModel):
     best_epoch: int | None = Field(default=None, ge=1)
     eval_metrics: BinaryChangeMetrics | None = None
     checkpoint_path: str | None = None
+    provenance: InferenceProvenance | None = None
 
 
 def _safe_div(numerator: float, denominator: float) -> float:
@@ -494,9 +496,31 @@ def run_training_pipeline(
     if test_loader is not None:
         ensure_dataset_permitted(cfg, target_dataset, purpose="evaluation")
 
+    primary_record = next(
+        (r for r in cfg.dataset_permissions if r.dataset_id == target_dataset),
+        None,
+    )
+    dataset_revision = primary_record.pinned_revision if primary_record else None
+
     if not TORCH_AVAILABLE or not TORCHVISION_AVAILABLE:
         if cfg.model.rgb_fallback_enabled:
             missing = "PyTorch" if not TORCH_AVAILABLE else "torchvision"
+            fallback_reason = (
+                f"{missing} unavailable; use ml.rgb_diff.compute_rgb_diff fallback."
+            )
+            fallback_provenance = build_inference_provenance(
+                model_name="rgb_diff_baseline",
+                decision_threshold=tcfg.decision_threshold,
+                threshold_selected_on="baseline_heuristic",
+                calibration_method=cfg.calibration.calibration_method,
+                calibration_fitted_on=cfg.calibration.calibration_fitted_on,
+                score_type="raw_change_score",
+                confidence_available=False,
+                fallback_used=True,
+                fallback_reason=fallback_reason,
+                dataset_id=target_dataset,
+                dataset_revision=dataset_revision,
+            )
             return PipelineResult(
                 model_name="rgb_diff_baseline",
                 dataset_id=target_dataset,
@@ -507,7 +531,8 @@ def run_training_pipeline(
                 device="cpu",
                 shared_weights=False,
                 fallback_used=True,
-                fallback_reason=f"{missing} unavailable; use ml.rgb_diff.compute_rgb_diff fallback.",
+                fallback_reason=fallback_reason,
+                provenance=fallback_provenance,
             )
         _require_torch()
 
@@ -589,6 +614,20 @@ def run_training_pipeline(
             decision_threshold=tcfg.decision_threshold,
         )
 
+    provenance = build_inference_provenance(
+        model_name="siamese_unet_resnet34",
+        encoder=cfg.model.encoder,
+        checkpoint_path=saved_checkpoint,
+        decision_threshold=tcfg.decision_threshold,
+        threshold_selected_on="baseline_heuristic",
+        calibration_method=cfg.calibration.calibration_method,
+        calibration_fitted_on=cfg.calibration.calibration_fitted_on,
+        score_type="raw_change_score",
+        confidence_available=False,
+        dataset_id=target_dataset,
+        dataset_revision=dataset_revision,
+    )
+
     return PipelineResult(
         model_name="siamese_unet_resnet34",
         dataset_id=target_dataset,
@@ -603,4 +642,5 @@ def run_training_pipeline(
         best_epoch=best_epoch,
         eval_metrics=eval_metrics,
         checkpoint_path=saved_checkpoint,
+        provenance=provenance,
     )
