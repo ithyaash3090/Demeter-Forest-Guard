@@ -15,4 +15,6 @@ Use small feature branches. Keep credentials, downloaded scenes and generated bu
 
 Run the README commands before handoff, plus git diff --check. Run actionlint when editing Actions. Add tests with changes to mask math and case format. Check the generated case against imagery/README.md. When API and UI entry points land, add their actual test and build commands to CI and update this file.
 
+The React app lives in frontend/. From that directory run `npm ci`, then `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The CI Quality Check detects these scripts. The shared site index in frontend/src/sites.json describes acquisition metadata only. Keep it aligned with the imagery handoff.
+
 Keep source IDs, alert dates, image dates and evidence versions distinct. A later decision must preserve the earlier reviewer, timestamp, reason and evidence. Never auto-dismiss an alert based on a missing image or an empty mask.
