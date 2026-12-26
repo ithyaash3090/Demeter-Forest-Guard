@@ -18,6 +18,8 @@ from .models import (
     CaseDetailResponse,
     CasesListResponse,
     CaseSummary,
+    CoverageBreakdown,
+    DateTimelineSummary,
     DecisionRecord,
     FrameRecord,
     GridSpec,
@@ -485,9 +487,12 @@ def _row_to_decision(row: sqlite3.Row | None) -> DecisionRecord | None:
 
 
 def _row_to_summary(conn: sqlite3.Connection, row: sqlite3.Row) -> CaseSummary:
-    alert_count = conn.execute(
-        "SELECT COUNT(*) FROM case_alerts WHERE case_id = ?", (row["case_id"],)
-    ).fetchone()[0]
+    alert_stats = conn.execute(
+        "SELECT COUNT(*), COUNT(DISTINCT alert_date) FROM case_alerts WHERE case_id = ?",
+        (row["case_id"],),
+    ).fetchone()
+    alert_count = alert_stats[0]
+    distinct_alert_dates = alert_stats[1] or (1 if row["alert_date"] else 0)
     latest_row = conn.execute(
         """
         SELECT decision_id, case_id, action, reviewer, reason, notes, evidence_version, created_at
@@ -527,6 +532,7 @@ def _row_to_summary(conn: sqlite3.Connection, row: sqlite3.Row) -> CaseSummary:
         protected_area=row["protected_area"],
         nearby_fire_count=row["nearby_fire_count"],
         alert_count=alert_count,
+        distinct_alert_dates=distinct_alert_dates,
         latest_decision=_row_to_decision(latest_row),
     )
 
@@ -654,4 +660,86 @@ def get_case_detail(conn: sqlite3.Connection, case_id: str) -> CaseDetailRespons
         decisions=decisions,
         missing_inputs=missing_inputs,
         priority_breakdown=priority_breakdown,
+        dates_summary=_build_dates_summary(summary, frames, alerts),
+        coverage_breakdown=_build_coverage_breakdown(summary.metrics, frames),
+    )
+
+
+def _build_dates_summary(
+    summary: CaseSummary,
+    frames: list[FrameRecord],
+    alerts: list[SourceAlertRecord],
+) -> DateTimelineSummary:
+    distinct_alerts = sorted({a.alert_date for a in alerts}) or [summary.alert_date]
+    acq_map = {frame.role: frame.acquired for frame in frames}
+    first_alert = distinct_alerts[0]
+    last_alert = distinct_alerts[-1]
+    baseline_days = (first_alert - acq_map["A"]).days if "A" in acq_map else None
+    followup_days = (acq_map["C"] - last_alert).days if "C" in acq_map else None
+
+    return DateTimelineSummary(
+        alert_dates=distinct_alerts,
+        distinct_alert_date_count=len(distinct_alerts),
+        first_alert_date=first_alert,
+        last_alert_date=last_alert,
+        acquisition_dates=acq_map,
+        baseline_to_alert_days=baseline_days,
+        alert_to_followup_days=followup_days,
+    )
+
+
+def _build_coverage_breakdown(
+    metrics: ImageryMetrics,
+    frames: list[FrameRecord],
+) -> CoverageBreakdown:
+    has_followup = not frames or any(frame.role == "C" for frame in frames)
+    evaluation = evaluate_raw_counts(
+        flagged=metrics.flagged,
+        visible=metrics.visible,
+        persistent=metrics.persistent,
+        coverage_ab=metrics.coverage_ab,
+        coverage_followup=metrics.coverage_followup,
+        persistence=metrics.persistence,
+        has_followup=has_followup,
+        coverage_threshold=COVERAGE_THRESHOLD,
+    )
+    cov_ab_pct = round(evaluation.coverage_ab * 100.0, 2) if evaluation.coverage_ab is not None else None
+    cov_c_pct = (
+        round(evaluation.coverage_followup * 100.0, 2)
+        if evaluation.coverage_followup is not None
+        else None
+    )
+    pers_pct = round(evaluation.persistence * 100.0, 2) if evaluation.persistence is not None else None
+    passes_ab = evaluation.coverage_ab is not None and evaluation.coverage_ab >= COVERAGE_THRESHOLD
+    passes_c = (
+        evaluation.queue_state == "open_review"
+        or (
+            has_followup
+            and evaluation.coverage_followup is not None
+            and evaluation.coverage_followup >= COVERAGE_THRESHOLD
+        )
+    )
+
+    if evaluation.queue_state == "open_review":
+        explanation = "No initial A/B change flagged on usable imagery; kept open for officer review."
+    elif evaluation.hold_reasons:
+        explanation = "; ".join(evaluation.hold_reasons) + "."
+    elif evaluation.flagged and evaluation.visible is not None and evaluation.persistent is not None:
+        explanation = (
+            f"{evaluation.visible}/{evaluation.flagged} flagged pixels visible at follow-up "
+            f"({cov_c_pct:.1f}%); {evaluation.persistent}/{evaluation.visible} remain changed "
+            f"({pers_pct:.1f}% persistence)."
+        )
+    else:
+        explanation = "Coverage meets the 70% review gate."
+
+    return CoverageBreakdown(
+        coverage_ab_pct=cov_ab_pct,
+        coverage_followup_pct=cov_c_pct,
+        persistence_pct=pers_pct,
+        threshold_pct=round(COVERAGE_THRESHOLD * 100.0, 1),
+        passes_ab_gate=passes_ab,
+        passes_followup_gate=passes_c,
+        hold_reasons=list(evaluation.hold_reasons),
+        explanation=explanation,
     )
