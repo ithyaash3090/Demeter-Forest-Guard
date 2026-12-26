@@ -61,3 +61,29 @@ it("withholds mismatched versions and stale decisions", async () => {
 it("makes the empty history explicit", () => {
   expect(renderReport({ ...report, decision_history: [] })).toContain("No decisions recorded.");
 });
+
+it.each([
+  ["decision_id", 9], ["case_id", "BR012"], ["action", "dismiss"], ["reviewer", "Another reviewer"],
+  ["reason", "New reason"], ["notes", ""], ["created_at", "2026-12-26T19:01:00Z"], ["evidence_version", 2],
+] as const)("blocks a difference in %s in either copy of the history", async (key, value) => {
+  const changed = [{ ...row, [key]: value }];
+  for (const patch of [{ decision_history: changed }, { case: { ...record, decisions: changed } }]) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...report, ...patch })));
+    await expect(load()).rejects.toThrow();
+  }
+});
+
+it("rejects reordered decisions and stale sources even when the version is unchanged", async () => {
+  const next = { ...row, action: "dismiss" as const, notes: "", decision_id: 8 };
+  const rows = [row, next];
+  const current = { ...record, decisions: rows };
+  const snapshot = { ...report, case: current, decision_history: rows };
+  for (const patch of [
+    { decision_history: [next, row] },
+    { case: { ...current, frames: [{ ...record.frames[0], stac_id: "wrong-scene" }] } },
+    { case: { ...current, alerts: [{ source_alert_id: "extra", source: "demo", alert_date: "2026-10-21" }] } },
+  ]) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...snapshot, ...patch })));
+    await expect(loadReport(current, rows, new AbortController().signal)).rejects.toThrow();
+  }
+});

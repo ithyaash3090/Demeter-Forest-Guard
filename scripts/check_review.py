@@ -6,6 +6,8 @@ import argparse
 import json
 import re
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -14,7 +16,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi.staticfiles import StaticFiles
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Locator, Page, expect, sync_playwright
 
 from backend.app import create_app
 
@@ -175,7 +177,7 @@ def check_reload(page: Page) -> dict:
         assert before[key] == after[key], key
     for i, label in enumerate(("Monitor", "Request clearer imagery")):
         entry = entries.nth(i)
-        expect(entry.locator("strong")).to_have_text(label)
+        expect(entry.locator("strong")).to_have_text(f"{label} · {receipts[i]['reviewer']}")
         expect(entry.locator("time")).to_have_attribute("datetime", receipts[i]["created_at"])
         for field in ("reviewer", "reason", "notes"):
             if receipts[i][field]:
@@ -184,6 +186,99 @@ def check_reload(page: Page) -> dict:
     assert not get_case(page, "BR051")["decisions"]
     print("PASS BR021 | two receipts in save order after reload | original evidence retained")
     return after
+
+
+
+def check_history(entries: Locator, rows: list[dict], *, server_html: bool = False) -> None:
+    """Check saved values in order, including empty notes, whitespace and HTML-like text."""
+    labels = {"monitor": "Monitor", "request_imagery": "Request clearer imagery"}
+    expect(entries).to_have_count(len(rows))
+    for index, row in enumerate(rows):
+        entry = entries.nth(index)
+        expect(entry).to_be_visible()
+        expect(entry).to_have_attribute("data-decision-id", str(row["decision_id"]))
+        expect(entry).to_have_attribute("data-action", row["action"])
+        if not server_html:
+            expect(entry).to_have_attribute("data-case-id", row["case_id"])
+        heading = f"{labels[row['action']]} · {row['reviewer']}"
+        if server_html:
+            heading = f"#{row['decision_id']} · {heading}"
+        assert entry.locator("strong").first.text_content() == heading, (index, "reviewer or action")
+        connector = ": " if server_html else " · "
+        fields = [
+            f"{row['created_at']} · Evidence v{row['evidence_version']}",
+            f"Reason{connector}{row['reason']}",
+        ]
+        if row["notes"]:
+            fields.append(f"Notes{connector}{row['notes']}")
+        assert entry.locator("p").all_text_contents() == fields, (index, "decision details")
+
+
+def download(page: Page, case: dict, fmt: str) -> str:
+    with page.expect_download() as event:
+        page.get_by_role("button", name=f"Download {fmt.upper()}").click()
+    file = event.value
+    assert file.suggested_filename == f"Demeter-{case['case_id']}-v{case['version']}.{fmt}"
+    return file.path().read_text(encoding="utf-8")
+
+
+def check_exports(page: Page, case: dict, directory: Path) -> None:
+    rows = case["decisions"]
+    history = page.get_by_role("region", name="Decision history")
+    check_history(history.get_by_role("listitem"), rows)
+    page.set_viewport_size({"width": 375, "height": 812})
+    trigger = page.get_by_role("button", name="Preview report")
+    with page.expect_response(f"**/api/cases/{case['case_id']}/export") as response:
+        trigger.click()
+    assert response.value.status == 200
+    modal = page.get_by_role("dialog", name="Handover report")
+    preview = modal.frame_locator("iframe")
+    check_history(preview.locator("article"), rows)
+    html = download(page, case, "html")
+    assert html == modal.locator("iframe").get_attribute("srcdoc")
+    modal.get_by_role("button", name="JSON", exact=True).click()
+    raw = download(page, case, "json")
+    assert raw == modal.locator("pre").text_content()
+    payload = json.loads(raw)
+    assert payload == response.value.json()
+    assert payload["decision_history"] == rows == payload["case"]["decisions"]
+    for key in ("case_id", "version", "source_id", "alert_date", "alerts", "frames"):
+        assert payload["case"][key] == case[key], key
+    assert modal.evaluate("node => node.scrollWidth <= node.clientWidth")
+    page.keyboard.press("Escape")
+    expect(trigger).to_be_focused()
+    # Parse the downloaded document separately, with scripting disabled.
+    offline = page.context.browser.new_page(java_script_enabled=False)
+    try:
+        offline.set_content(html)
+        expect(offline.locator("h1")).to_have_text(f"Case {case['case_id']}")
+        expect(offline.locator("body")).to_contain_text(payload["exported_at"])
+        check_history(offline.locator("article"), rows)
+        print("PASS HTML + JSON | both files match their previews and the saved, ordered timeline")
+        server = page.request.get(f"/api/cases/{case['case_id']}/export?format=html")
+        expect(server).to_be_ok()
+        assert "text/html" in server.headers["content-type"]
+        offline.set_content(server.text())
+        expect(offline.locator("h1")).to_contain_text(case["case_id"])
+        check_history(offline.locator("article[data-decision-id]"), rows, server_html=True)
+        print("PASS FastAPI HTML | both decisions match the screen")
+
+        subprocess.run(
+            [sys.executable, "-m", "backend.exports", case["case_id"],
+             "--db", str(directory / "review.sqlite3"), "--out", str(directory)],
+            cwd=ROOT, check=True, timeout=60,
+        )
+        base = directory / f"{case['case_id']}-handover"
+        cli = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
+        assert cli["decision_history"] == cli["case"]["decisions"] == rows
+        assert cli["case"]["case_id"] == case["case_id"]
+        offline.set_content(base.with_suffix(".html").read_text(encoding="utf-8"))
+        expect(offline.locator("h1")).to_contain_text(case["case_id"])
+        check_history(offline.locator("article[data-decision-id]"), rows, server_html=True)
+        print("PASS backend.exports CLI | JSON and offline HTML match the screen")
+    finally:
+        offline.close()
+    assert get_case(page, case["case_id"])["decisions"] == rows
 
 
 def main() -> None:
@@ -202,7 +297,8 @@ def main() -> None:
             page.route("https://**", lambda route: route.abort())  # No external map traffic.
             page.goto("/", wait_until="domcontentloaded")
             check_sites(page, args.require_images)
-            check_reload(page)
+            case = check_reload(page)
+            check_exports(page, case, Path(tmp))
             assert not errors, errors
         finally:
             browser.close()
