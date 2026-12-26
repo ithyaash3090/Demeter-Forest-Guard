@@ -1,0 +1,468 @@
+"""SQLite initialization, seed loading, and case query helpers for Demeter."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+from imagery.demo import build as build_demo_case
+
+from .models import (
+    CasesListResponse,
+    CaseSummary,
+    DecisionRecord,
+    ImageryMetrics,
+    QueueState,
+)
+
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+SITES_JSON_PATH = Path(__file__).resolve().parents[1] / "frontend" / "src" / "sites.json"
+COVERAGE_THRESHOLD = 0.70
+
+
+def utc_now_iso() -> str:
+    """Return an ISO-8601 UTC timestamp string."""
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+@contextmanager
+def get_connection(db_path: Path | str) -> Iterator[sqlite3.Connection]:
+    """Open a SQLite connection with foreign keys and Row factory enabled."""
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db(db_path: Path | str) -> Path:
+    """Initialize the SQLite database schema at db_path."""
+    target = Path(db_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
+    with get_connection(target) as conn:
+        conn.executescript(schema_sql)
+    return target
+
+
+def derive_queue_state(metrics: dict) -> QueueState:
+    """Determine queue placement directly from raw counts and coverage ratios."""
+    cov_ab = metrics.get("coverage_ab")
+    cov_c = metrics.get("coverage_followup")
+    flagged = metrics.get("flagged")
+    visible = metrics.get("visible")
+
+    if cov_ab is None or cov_ab < COVERAGE_THRESHOLD:
+        return "needs_clearer_imagery"
+    if flagged is None:
+        return "needs_clearer_imagery"
+    if flagged == 0:
+        return "open_review"
+    if cov_c is None:
+        if visible is not None and flagged > 0:
+            cov_c = visible / flagged
+        else:
+            return "needs_clearer_imagery"
+    if cov_c < COVERAGE_THRESHOLD:
+        return "needs_clearer_imagery"
+    return "ranked"
+
+
+def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
+    """Insert or update a case, its frames, and its source alerts without dropping decisions."""
+    now = utc_now_iso()
+    metrics = payload["metrics"]
+    queue_state = payload.get("queue_state") or derive_queue_state(metrics)
+    imagery_state = metrics["state"]
+
+    conn.execute(
+        """
+        INSERT INTO cases (
+            case_id, site_id, title, source, source_id, evidence_version, alert_date,
+            latitude, longitude, queue_state, imagery_state, priority_score, priority_max,
+            hectares, coverage_ab, coverage_followup, persistence,
+            flagged_pixels, visible_pixels, persistent_pixels,
+            model_score, calibrated_confidence, protected_area, nearby_fire_count,
+            overlays_json, missing_inputs_json, priority_breakdown_json,
+            created_at, updated_at
+        ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?,
+            ?, ?
+        )
+        ON CONFLICT(case_id) DO UPDATE SET
+            site_id = excluded.site_id,
+            title = excluded.title,
+            source = excluded.source,
+            source_id = excluded.source_id,
+            evidence_version = excluded.evidence_version,
+            alert_date = excluded.alert_date,
+            latitude = excluded.latitude,
+            longitude = excluded.longitude,
+            queue_state = excluded.queue_state,
+            imagery_state = excluded.imagery_state,
+            priority_score = excluded.priority_score,
+            priority_max = excluded.priority_max,
+            hectares = excluded.hectares,
+            coverage_ab = excluded.coverage_ab,
+            coverage_followup = excluded.coverage_followup,
+            persistence = excluded.persistence,
+            flagged_pixels = excluded.flagged_pixels,
+            visible_pixels = excluded.visible_pixels,
+            persistent_pixels = excluded.persistent_pixels,
+            model_score = excluded.model_score,
+            calibrated_confidence = excluded.calibrated_confidence,
+            protected_area = excluded.protected_area,
+            nearby_fire_count = excluded.nearby_fire_count,
+            overlays_json = excluded.overlays_json,
+            missing_inputs_json = excluded.missing_inputs_json,
+            priority_breakdown_json = excluded.priority_breakdown_json,
+            updated_at = excluded.updated_at
+        """,
+        (
+            payload["case_id"],
+            payload.get("site_id"),
+            payload["title"],
+            payload["source"],
+            payload["source_id"],
+            payload.get("version", 1),
+            payload["alert_date"],
+            payload.get("latitude"),
+            payload.get("longitude"),
+            queue_state,
+            imagery_state,
+            payload.get("priority_score") if queue_state == "ranked" else None,
+            payload.get("priority_max", 100.0),
+            payload.get("hectares"),
+            metrics.get("coverage_ab"),
+            metrics.get("coverage_followup"),
+            metrics.get("persistence"),
+            metrics.get("flagged"),
+            metrics.get("visible"),
+            metrics.get("persistent"),
+            payload.get("model_score"),
+            payload.get("calibrated_confidence"),
+            payload.get("protected_area"),
+            payload.get("nearby_fire_count", 0),
+            json.dumps(payload.get("overlays", {})),
+            json.dumps(payload.get("missing_inputs", [])),
+            json.dumps(payload.get("priority_breakdown", [])),
+            now,
+            now,
+        ),
+    )
+
+    conn.execute("DELETE FROM case_frames WHERE case_id = ?", (payload["case_id"],))
+    for frame in payload.get("frames", []):
+        grid = frame["grid"]
+        conn.execute(
+            """
+            INSERT INTO case_frames (
+                case_id, role, acquired, stac_id, crs, size_json, transform_json,
+                pixel_size_m, image_path, valid_path
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload["case_id"],
+                frame["role"],
+                frame["acquired"],
+                frame.get("stac_id"),
+                grid["crs"],
+                json.dumps(grid["size"]),
+                json.dumps(grid["transform"]),
+                grid.get("pixel_size_m"),
+                frame["image"],
+                frame["valid"],
+            ),
+        )
+
+    alerts = payload.get("alerts") or [
+        {
+            "source_alert_id": payload["source_id"],
+            "source": payload["source"],
+            "alert_date": payload["alert_date"],
+            "latitude": payload.get("latitude"),
+            "longitude": payload.get("longitude"),
+            "changed_pixels": metrics.get("flagged"),
+            "ndvi_drop": None,
+        }
+    ]
+    for alert in alerts:
+        conn.execute(
+            """
+            INSERT INTO case_alerts (
+                case_id, source_alert_id, source, alert_date,
+                latitude, longitude, changed_pixels, ndvi_drop
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(case_id, source_alert_id) DO UPDATE SET
+                source = excluded.source,
+                alert_date = excluded.alert_date,
+                latitude = excluded.latitude,
+                longitude = excluded.longitude,
+                changed_pixels = excluded.changed_pixels,
+                ndvi_drop = excluded.ndvi_drop
+            """,
+            (
+                payload["case_id"],
+                alert["source_alert_id"],
+                alert["source"],
+                alert["alert_date"],
+                alert.get("latitude"),
+                alert.get("longitude"),
+                alert.get("changed_pixels"),
+                alert.get("ndvi_drop"),
+            ),
+        )
+
+
+def _site_frames_from_index(site_meta: dict) -> list[dict]:
+    """Build placeholder frame metadata aligned with frontend/src/sites.json."""
+    grid = {
+        "crs": "EPSG:4326",
+        "size": [512, 512],
+        "transform": [10.0, 0.0, 0.0, 0.0, -10.0, 5120.0],
+        "pixel_size_m": 10.0,
+    }
+    return [
+        {
+            "role": frame["role"],
+            "acquired": frame["acquired"],
+            "stac_id": frame.get("stac_id"),
+            "grid": grid,
+            "image": f"{frame['role']}.png",
+            "valid": f"{frame['role']}-valid.png",
+        }
+        for frame in site_meta["frames"]
+    ]
+
+
+def seed_default_cases(conn: sqlite3.Connection, imagery_dir: Path | None = None) -> None:
+    """Seed simulated imagery fixtures and Phase 1 demo site stubs if the DB is empty."""
+    existing = conn.execute("SELECT COUNT(*) FROM cases").fetchone()[0]
+    if existing > 0:
+        return
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        build_root = imagery_dir if imagery_dir is not None else Path(tmpdir)
+        for cloudy in (False, True):
+            manifest = build_demo_case(build_root, cloudy=cloudy)
+            cid = manifest["case_id"]
+            is_clear = not cloudy
+            manifest_payload = {
+                **manifest,
+                "site_id": cid,
+                "title": (
+                    "Simulated clear persistent change (90% coverage, 90% persistence)"
+                    if is_clear
+                    else "Simulated cloudy follow-up (60% coverage — held)"
+                ),
+                "source_id": f"{cid}-ALERT-01",
+                "priority_score": 76.0 if is_clear else None,
+                "priority_max": 90.0 if is_clear else 100.0,
+                "missing_inputs": ["protected_area"] if is_clear else ["clear_followup_imagery"],
+            }
+            upsert_case(conn, manifest_payload)
+
+    sites_index: dict = {}
+    if SITES_JSON_PATH.is_file():
+        sites_index = json.loads(SITES_JSON_PATH.read_text(encoding="utf-8"))
+
+    stub_configs = {
+        "BR051": {
+            "title": "BR051 · Vegetation drop vs. intact forest edge (Phase 1 seed)",
+            "source_id": "SEED-BR051-01",
+            "alert_date": "2024-07-24",
+            "priority_score": 84.0,
+            "priority_max": 100.0,
+            "hectares": None,
+            "nearby_fire_count": 1,
+            "metrics": {
+                "coverage_ab": 0.98,
+                "coverage_followup": 0.92,
+                "persistence": 0.88,
+                "flagged": 420,
+                "visible": 386,
+                "persistent": 340,
+                "state": "eligible",
+            },
+        },
+        "BR012": {
+            "title": "BR012 · Forest boundary clearing cluster (Phase 1 seed)",
+            "source_id": "SEED-BR012-01",
+            "alert_date": "2024-07-25",
+            "priority_score": 81.5,
+            "priority_max": 100.0,
+            "hectares": None,
+            "nearby_fire_count": 2,
+            "metrics": {
+                "coverage_ab": 0.96,
+                "coverage_followup": 0.89,
+                "persistence": 0.85,
+                "flagged": 310,
+                "visible": 276,
+                "persistent": 235,
+                "state": "eligible",
+            },
+        },
+        "BR021": {
+            "title": "BR021 / FG-02 · Paired alerts outside grove (Phase 1 seed)",
+            "source_id": "SEED-BR021-01",
+            "alert_date": "2024-07-22",
+            "priority_score": 68.0,
+            "priority_max": 100.0,
+            "hectares": None,
+            "nearby_fire_count": 0,
+            "metrics": {
+                "coverage_ab": 0.95,
+                "coverage_followup": 0.91,
+                "persistence": 0.72,
+                "flagged": 180,
+                "visible": 164,
+                "persistent": 118,
+                "state": "eligible",
+            },
+        },
+    }
+
+    for site_id, cfg in stub_configs.items():
+        if site_id not in sites_index:
+            continue
+        site_meta = sites_index[site_id]
+        upsert_case(
+            conn,
+            {
+                "case_id": site_id,
+                "site_id": site_id,
+                "title": cfg["title"],
+                "source": "simulated-seed",
+                "source_id": cfg["source_id"],
+                "version": site_meta.get("version", 1),
+                "alert_date": cfg["alert_date"],
+                "latitude": site_meta["latitude"],
+                "longitude": site_meta["longitude"],
+                "priority_score": cfg["priority_score"],
+                "priority_max": cfg["priority_max"],
+                "hectares": cfg["hectares"],
+                "nearby_fire_count": cfg["nearby_fire_count"],
+                "metrics": cfg["metrics"],
+                "frames": _site_frames_from_index(site_meta),
+            },
+        )
+
+
+def _row_to_decision(row: sqlite3.Row | None) -> DecisionRecord | None:
+    if row is None:
+        return None
+    return DecisionRecord(
+        decision_id=row["decision_id"],
+        case_id=row["case_id"],
+        action=row["action"],
+        reviewer=row["reviewer"],
+        reason=row["reason"],
+        notes=row["notes"],
+        evidence_version=row["evidence_version"],
+        created_at=row["created_at"],
+    )
+
+
+def _row_to_summary(conn: sqlite3.Connection, row: sqlite3.Row) -> CaseSummary:
+    alert_count = conn.execute(
+        "SELECT COUNT(*) FROM case_alerts WHERE case_id = ?", (row["case_id"],)
+    ).fetchone()[0]
+    latest_row = conn.execute(
+        """
+        SELECT decision_id, case_id, action, reviewer, reason, notes, evidence_version, created_at
+        FROM decisions
+        WHERE case_id = ?
+        ORDER BY decision_id DESC
+        LIMIT 1
+        """,
+        (row["case_id"],),
+    ).fetchone()
+
+    return CaseSummary(
+        case_id=row["case_id"],
+        site_id=row["site_id"],
+        title=row["title"],
+        source=row["source"],
+        source_id=row["source_id"],
+        version=row["evidence_version"],
+        alert_date=row["alert_date"],
+        latitude=row["latitude"],
+        longitude=row["longitude"],
+        queue_state=row["queue_state"],
+        priority_score=row["priority_score"],
+        priority_max=row["priority_max"],
+        hectares=row["hectares"],
+        metrics=ImageryMetrics(
+            coverage_ab=row["coverage_ab"],
+            coverage_followup=row["coverage_followup"],
+            persistence=row["persistence"],
+            flagged=row["flagged_pixels"],
+            visible=row["visible_pixels"],
+            persistent=row["persistent_pixels"],
+            state=row["imagery_state"],
+        ),
+        model_score=row["model_score"],
+        calibrated_confidence=row["calibrated_confidence"],
+        protected_area=row["protected_area"],
+        nearby_fire_count=row["nearby_fire_count"],
+        alert_count=alert_count,
+        latest_decision=_row_to_decision(latest_row),
+    )
+
+
+def list_cases(conn: sqlite3.Connection, queue: str | None = None) -> CasesListResponse:
+    """Return cases grouped into ranked, needs_clearer_imagery, and open_review queues."""
+    valid_queues = {"ranked", "needs_clearer_imagery", "open_review"}
+    if queue is not None and queue not in valid_queues:
+        raise ValueError(f"Unsupported queue filter: {queue}")
+
+    rows = conn.execute(
+        """
+        SELECT *
+        FROM cases
+        ORDER BY
+            CASE WHEN queue_state = 'ranked' THEN 0 WHEN queue_state = 'open_review' THEN 1 ELSE 2 END,
+            COALESCE(priority_score, -1.0) DESC,
+            case_id ASC
+        """
+    ).fetchall()
+
+    ranked: list[CaseSummary] = []
+    held: list[CaseSummary] = []
+    open_review: list[CaseSummary] = []
+
+    for row in rows:
+        if queue is not None and row["queue_state"] != queue:
+            continue
+        summary = _row_to_summary(conn, row)
+        if summary.queue_state == "ranked":
+            ranked.append(summary)
+        elif summary.queue_state == "needs_clearer_imagery":
+            held.append(summary)
+        else:
+            open_review.append(summary)
+
+    total = len(ranked) + len(held) + len(open_review)
+    return CasesListResponse(
+        ranked=ranked,
+        needs_clearer_imagery=held,
+        open_review=open_review,
+        total_cases=total,
+    )

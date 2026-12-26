@@ -38,6 +38,20 @@ Work is organized into **7 Phases** in [ROADMAP.md](ROADMAP.md), with **4 tasks 
 - **Across all 7 phases:** **28 PRs per member** (**112 PRs total**).
 - **Required CI & Merge Gate ([ci-checks.yml](.github/workflows/ci-checks.yml) & [ci.yml](.github/workflows/ci.yml)):** Every PR to `main` runs **Budget Quality Check** and **CI Quality Check**, followed by **Merge to Main CI Check** (alongside **PR checks**). Only when all checks thoroughly pass can the PR be merged into `main`, and **any team member can merge into `main`** (0 required reviewer approvals).
 
+## Run the frontend
+
+Use Node.js 20.19+ or 22.12+ and npm. From the repository root run
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. The React and Leaflet project uses [a shared site index](frontend/src/sites.json) for BR051, BR012 and BR021. Each entry gives a WGS84 centre and the Sentinel-2 scene ID and acquisition date for A, B and C. These are sample locations. The dates describe imagery only. The index comes from the Brazil sample credited under [Evidence and limits](#evidence-and-limits).
+
+From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to reproduce the frontend checks. Use `npm run preview` to open the production build locally.
+
 ## Local Dataset Setup (For All Teammates)
 
 Raw datasets live locally under `datasets/` and are excluded from Git via [.gitignore](.gitignore) (`datasets/`, `*.tif`, `*.zip`, `*.pth`, `*.pt`, `*.db`, `.venv/`, etc.) so the repository stays lean and passes the **Budget Quality Check**.
@@ -86,7 +100,7 @@ On Linux or macOS use `.venv/bin/python` for the last three commands. Open `buil
 
 ## Pull requests and delivery
 
-Use a feature branch and open a PR against `main`. [Demeter PR & Main CI Checks](.github/workflows/ci-checks.yml) enforces **Budget Quality Check**, **CI Quality Check**, and **Merge to Main CI Check**, while [Demeter CI](.github/workflows/ci.yml) checks the PR diff, lints workflows, runs the imagery tests and builds both simulated cases. Successful runs on `main` publish a seven-day simulated imagery artifact in GitHub Actions. This delivers test data only. The API and frontend still need build commands and hosting targets.
+Use a feature branch and open a PR against `main`. [Demeter PR & Main CI Checks](.github/workflows/ci-checks.yml) enforces **Budget Quality Check**, **CI Quality Check**, and **Merge to Main CI Check**, while [Demeter CI](.github/workflows/ci.yml) checks the PR diff, lints workflows, runs the imagery tests and builds both simulated cases. Successful runs on `main` publish a seven-day simulated imagery artifact in GitHub Actions. The frontend checks run in **CI Quality Check**. Hosting remains a later milestone.
 
 After the first successful run, a repository administrator can require **Budget Quality Check**, **CI Quality Check**, **Merge to Main CI Check**, and **PR checks** before merging, with 0 required reviewer approvals so any teammate can merge to `main`. See [AGENTS.md](AGENTS.md) for project context and handoff rules.
 
@@ -109,4 +123,4 @@ The proposed **investigation priority** gives up to 30 points for change strengt
 - **Alerts.** A separate sample has 845 candidate points derived from changes in the Sentinel-2 vegetation index (NDVI). Label these separately from [Global Forest Watch](https://data.globalforestwatch.org/datasets/gfw::integrated-deforestation-alerts/about) summaries and simulated reports. The points have no verified field outcomes.
 - **Evaluation.** Use [Forest-Change](https://huggingface.co/datasets/JimmyBrocko/Forest-Change) only if its terms permit the intended use. Keep [JL1-CD-Trees](https://huggingface.co/datasets/JimmyBrocko/JL1-CD-Trees) separate because its labels cover broader changes. Benchmark results cannot establish accuracy at the Brazilian sites.
 
-The team used ChatGPT and Codex to help with research, planning and documentation.
+The team used ChatGPT and Codex to help with research, planning, documentation, frontend development and tests.

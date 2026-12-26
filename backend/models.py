@@ -1,0 +1,182 @@
+"""Pydantic JSON contracts for cases, imagery handoffs, priority, and decisions."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+QueueState = Literal["ranked", "needs_clearer_imagery", "open_review"]
+ImageryState = Literal["eligible", "needs_clearer_imagery", "open_review"]
+FrameRole = Literal["A", "B", "C"]
+DecisionAction = Literal["escalate", "monitor", "request_imagery", "dismiss"]
+
+
+class GridSpec(BaseModel):
+    """Shared raster grid metadata matching imagery/README.md."""
+
+    crs: str = Field(min_length=1)
+    size: list[int] = Field(min_length=2, max_length=2)
+    transform: list[float] = Field(min_length=6, max_length=6)
+    pixel_size_m: float | None = None
+
+    @field_validator("size")
+    @classmethod
+    def validate_positive_dimensions(cls, value: list[int]) -> list[int]:
+        if value[0] <= 0 or value[1] <= 0:
+            raise ValueError("Grid dimensions must be positive")
+        return value
+
+
+class FrameRecord(BaseModel):
+    """Single dated observation frame (baseline A, change B, or follow-up C)."""
+
+    role: FrameRole
+    acquired: date
+    stac_id: str | None = None
+    grid: GridSpec
+    image: str = Field(min_length=1)
+    valid: str = Field(min_length=1)
+
+
+class OverlaySet(BaseModel):
+    """Relative asset paths for change outline and binary change overlays."""
+
+    outline: str | None = None
+    change: str | None = None
+    heatmap: str | None = None
+
+
+class ImageryMetrics(BaseModel):
+    """Raw pixel counts and unrounded coverage/persistence ratios."""
+
+    coverage_ab: float | None = Field(default=None, ge=0.0, le=1.0)
+    coverage_followup: float | None = Field(default=None, ge=0.0, le=1.0)
+    persistence: float | None = Field(default=None, ge=0.0, le=1.0)
+    flagged: int | None = Field(default=None, ge=0)
+    visible: int | None = Field(default=None, ge=0)
+    persistent: int | None = Field(default=None, ge=0)
+    state: ImageryState
+
+
+class SourceAlertRecord(BaseModel):
+    """Individual alert report grouped into a review case."""
+
+    source_alert_id: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    alert_date: date
+    latitude: float | None = None
+    longitude: float | None = None
+    changed_pixels: int | None = Field(default=None, ge=0)
+    ndvi_drop: float | None = None
+
+
+class PriorityBreakdownItem(BaseModel):
+    """Explainable factor contribution toward investigation priority."""
+
+    factor: str = Field(min_length=1)
+    awarded: float | None = None
+    max_points: float = Field(gt=0)
+    available: bool = True
+    detail: str = ""
+
+
+class DecisionRecord(BaseModel):
+    """Persisted reviewer decision entry preserving original evidence metadata."""
+
+    decision_id: int
+    case_id: str
+    action: DecisionAction
+    reviewer: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    notes: str = ""
+    evidence_version: int = Field(ge=1)
+    created_at: str = Field(min_length=1)
+
+
+class DecisionCreateRequest(BaseModel):
+    """Request payload for POST /api/cases/{case_id}/decision."""
+
+    action: DecisionAction
+    reviewer: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    notes: str = ""
+
+    @field_validator("reviewer", "reason")
+    @classmethod
+    def reject_blank_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field must not be blank")
+        return cleaned
+
+
+class CaseSummary(BaseModel):
+    """Queue item summary returned by GET /api/cases."""
+
+    case_id: str = Field(min_length=1)
+    site_id: str | None = None
+    title: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)
+    version: int = Field(ge=1)
+    alert_date: date
+    latitude: float | None = None
+    longitude: float | None = None
+    queue_state: QueueState
+    priority_score: float | None = None
+    priority_max: float = 100.0
+    hectares: float | None = None
+    metrics: ImageryMetrics
+    model_score: float | None = None
+    calibrated_confidence: float | None = None
+    protected_area: str | None = None
+    nearby_fire_count: int = 0
+    alert_count: int = 1
+    latest_decision: DecisionRecord | None = None
+
+
+class CasesListResponse(BaseModel):
+    """Top-level response for GET /api/cases."""
+
+    ranked: list[CaseSummary]
+    needs_clearer_imagery: list[CaseSummary]
+    open_review: list[CaseSummary]
+    total_cases: int
+
+
+class CaseDetailResponse(CaseSummary):
+    """Full inspection response for GET /api/cases/{case_id}."""
+
+    frames: list[FrameRecord]
+    overlays: OverlaySet = Field(default_factory=OverlaySet)
+    alerts: list[SourceAlertRecord] = Field(default_factory=list)
+    decisions: list[DecisionRecord] = Field(default_factory=list)
+    missing_inputs: list[str] = Field(default_factory=list)
+    priority_breakdown: list[PriorityBreakdownItem] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_chronological_frames(self) -> CaseDetailResponse:
+        if not self.frames:
+            return self
+        roles = [frame.role for frame in self.frames]
+        expected_prefix = ["A", "B", "C"][: len(roles)]
+        if roles != expected_prefix:
+            raise ValueError(f"Frames must follow A, B, C order; got {roles}")
+        for prev, curr in zip(self.frames, self.frames[1:]):
+            if not prev.acquired < curr.acquired:
+                raise ValueError("Frame acquisition dates must strictly increase (A < B < C)")
+        return self
+
+
+class CaseExportResponse(BaseModel):
+    """Structured JSON handover returned by GET /api/cases/{case_id}/export."""
+
+    exported_at: str
+    case: CaseDetailResponse
+    decision_history: list[DecisionRecord]
+    disclaimer: str = (
+        "Satellite observations and model/RGB scores support human triage only; "
+        "field verification or external evidence is required for legal conclusions."
+    )
