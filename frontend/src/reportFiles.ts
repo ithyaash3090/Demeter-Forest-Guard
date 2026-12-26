@@ -29,11 +29,18 @@ export async function loadReport(record: CaseRecord, rows: readonly Decision[], 
     report = await response.json();
   }
   const current = parseCase(report.case, record.case_id);
-  if (current.version !== record.version || current.source !== record.source ||
+  const frames = current.frames;
+  const displayed = record.frames;
+  if (!Array.isArray(frames) || !Array.isArray(displayed) || frames.length !== displayed.length ||
+      frames.some((frame, index) => !frame || frame.role !== displayed[index]?.role ||
+        frame.acquired !== displayed[index]?.acquired || frame.stac_id !== displayed[index]?.stac_id) ||
+      current.alerts.length !== record.alerts.length || current.alerts.some((alert, index) => {
+        const original = record.alerts[index];
+        return alert.source_alert_id !== original.source_alert_id || alert.source !== original.source ||
+          alert.alert_date !== original.alert_date;
+      }) ||
+      current.version !== record.version || current.source !== record.source ||
       current.source_id !== record.source_id || current.alert_date !== record.alert_date ||
-      !Array.isArray(current.frames) || current.frames.some(frame => !frame ||
-        typeof frame.role !== "string" || typeof frame.acquired !== "string" ||
-        (frame.stac_id !== null && typeof frame.stac_id !== "string")) ||
       typeof report.exported_at !== "string" || !Number.isFinite(Date.parse(report.exported_at)) ||
       typeof report.disclaimer !== "string" || !report.disclaimer.trim() ||
       !sameHistory(historyFor(current), rows) ||

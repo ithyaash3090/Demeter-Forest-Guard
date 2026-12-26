@@ -120,7 +120,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P4-T3: Multi-Decision Safety** | `[P4-T3]` Ensure successive decisions append in SQLite without overwriting prior history or evidence. | `[P4-T3]` Verify two successive saved decisions survive page reload and display in full order. | `[P4-T3]` Verify deterministic inference and calibration outputs across repeated snapshot runs. | `[P4-T3]` Verify overlay paths and spatial bounds remain stable across case reloads and exports. |
 | **P4-T4: Feature Freeze** | `[P4-T4]` Freeze API schemas and run full backend integration test suite. | `[P4-T4]` Compare exported HTML/JSON decision history field-by-field against on-screen state. | `[P4-T4]` Freeze model checkpoint, thresholds and validated evaluation metrics table. | `[P4-T4]` Freeze geospatial asset bundle and verify checksums/paths for all demo overlays. |
 
-- [ ] Phase 4 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 4 PRs completed: Ithyaash (0/4) · Pranav (4/4) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 

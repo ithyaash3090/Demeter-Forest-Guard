@@ -83,8 +83,9 @@ export function Review({ record }: { record: CaseRecord }) {
         <h3>Decision history</h3>
         {rows.length === 0 ? <p>No decisions recorded.</p> : (
           <ol>{rows.map(row => (
-            <li key={row.decision_id}>
-              <strong>{actions[row.action]}</strong> · {row.reviewer}
+            <li key={row.decision_id} data-decision-id={row.decision_id}
+              data-case-id={row.case_id} data-action={row.action}>
+              <strong>{actions[row.action]} · {row.reviewer}</strong>
               <p><time dateTime={row.created_at}>{row.created_at}</time> · Evidence v{row.evidence_version}</p>
               <p>Reason · {row.reason}</p>
               {row.notes && <p>Notes · {row.notes}</p>}
