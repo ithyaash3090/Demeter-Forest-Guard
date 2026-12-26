@@ -3,7 +3,7 @@ import type { Observation, Site } from "./sites";
 
 interface ReportFields {
   case_id: string;
-  queue_state: QueueState;
+  queue_state: QueueState | null;
   version: number;
   source: string | null;
   source_id: string | null;
@@ -14,7 +14,7 @@ interface ReportFields {
 // Match the report's nested case fields. The imagery source belongs to the site index.
 export function reportFields(
   site: Site,
-  queue_state: QueueState,
+  queue_state: QueueState | null,
   alert: Pick<ReportFields, "source" | "source_id" | "alert_date"> | undefined,
 ): ReportFields {
   return {
