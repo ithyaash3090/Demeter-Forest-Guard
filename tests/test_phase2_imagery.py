@@ -82,6 +82,29 @@ class AreaTests(unittest.TestCase):
         self.folder = fixture(self.root)
         self.case = json.loads((self.folder / "case.json").read_text())
 
+    @unittest.skipUnless(all(find_spec(name) for name in (
+        "backend.pipeline", "imagery.ndvi", "imagery.visibility", "imagery.outlines"
+    )), "Requires the packaged imagery importer and three raster producers")
+    def test_packaged_import_preserves_cloud_hold_and_separate_report(self):
+        from backend.db import get_connection, init_db
+        from backend.pipeline import ingest_packaged_imagery_bundle
+
+        out = self.root / "review"
+        result = run(self.folder, out)
+        db = self.root / "test.sqlite"
+        init_db(db)
+        with get_connection(db) as conn:
+            with self.assertRaisesRegex(ValueError, "alert_date"):
+                ingest_packaged_imagery_bundle(conn, out)
+            case = ingest_packaged_imagery_bundle(
+                conn, out, source_id="SIM-QA", alert_date="2025-07-15")
+        self.assertEqual(case.queue_state, "needs_clearer_imagery")
+        self.assertIsNone(case.priority_score)
+        self.assertEqual(case.metrics.persistence, result["metrics"]["persistence"])
+        self.assertEqual(case.metrics.coverage_followup, .5)
+        self.assertEqual([frame.role for frame in case.frames], list("ABC"))
+        self.assertIsNone(json.loads((out / "case.json").read_text())["alert_date"])
+
     def test_scale_requires_supporting_metadata_and_real_files(self):
         case = self.case
         self.assertEqual(verified_pixel_area(case, self.folder), 100)
@@ -112,6 +135,15 @@ class AreaTests(unittest.TestCase):
         self.assertEqual(result["spectral"]["candidate_AB"]["flagged_pixels"], 8)
         self.assertEqual(result["frames"]["C"]["coverage"]["shadow"]["pixels"], 1)
         with ZipFile(out / "review.zip") as archive:
+            api = json.loads(archive.read("case.json"))
+            self.assertIsNone(api["alert_date"])
+            self.assertEqual(api["metrics"]["state"], "needs_clearer_imagery")
+            self.assertEqual(api["hectares"], .08)
+            self.assertEqual([f["role"] for f in api["frames"]], list("ABC"))
+            for frame in api["frames"]:
+                self.assertIn(frame["valid"], result["sha256"])
+                self.assertIn(frame["image"], result["sha256"])
+            self.assertIn(api["overlays"]["outline"], result["sha256"])
             cells = json.loads(archive.read(result["cells"]["path"]))
             self.assertEqual(len(cells["features"]), 8)
             self.assertEqual(cells["source_manifest_sha256"], result["source_manifest_sha256"])
@@ -128,5 +160,6 @@ class AreaTests(unittest.TestCase):
         uncertain = run(self.folder, self.root / "uncertain")
         self.assertIsNone(uncertain["observed_persistent_hectares"])
         self.assertIsNone(uncertain["flagged_hectares"])
+        self.assertIsNone(json.loads((self.root / "uncertain/case.json").read_text())["hectares"])
         cells = json.loads((self.root / "uncertain/cells.geojson").read_text())
         self.assertTrue(all(f["geometry"] is None for f in cells["features"]))

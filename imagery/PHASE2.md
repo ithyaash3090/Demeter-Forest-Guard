@@ -47,6 +47,14 @@ checks the mask partition and reconciles every count before publishing.
 
 ## What each output means
 
+- The Phase 2 archive includes a separate `case.json` for the backend's
+  packaged imagery importer. It preserves A/B/C ordering, the initial B
+  outline, unrounded measurements and initial candidate hectares. Per-date
+  `valid.png` files encode spectral validity, which may be lower than SCL
+  usability. The packager checks both intersections against the candidate
+  rasters. Keep Phase 1 inputs and Phase 2 outputs in separate directories.
+  Supply an independently verified alert date and source ID at ingestion.
+  No alert is inferred from an image timestamp.
 - `ndvi.json` describes B08 and B04 indices and earlier-minus-later drops.
   Use only the offset-corrected Earth Search chips in this project. A common
   multiplicative scale cancels. A source zero or excluded class is unknown.
