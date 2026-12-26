@@ -17,7 +17,8 @@ def handoff(folder, source_id, report_date):
     if case.get("alert_date") is not None:
         raise ValueError("The evidence already has a report date")
     case.update(source_id=source_id.strip(), alert_date=date.fromisoformat(report_date).isoformat(),
-                hectares=None)
+                site_id=case["case_id"], title=f"{case['case_id']} imagery review",
+                missing_inputs=["initial_change_mask", "followup_coverage"], hectares=None)
     masks = []
     for frame in case["frames"][:2]:
         path = (folder / frame["valid"]).resolve()

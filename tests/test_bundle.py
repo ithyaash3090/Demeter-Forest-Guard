@@ -59,6 +59,29 @@ class BundleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             handoff(self.folder, "SIM-TEST", "2024-07-01")
 
+    def test_api_round_trip_holds_unscored_evidence(self):
+        from backend.db import get_connection, init_db, upsert_case
+        from backend.app import create_app
+        from fastapi.testclient import TestClient
+        from imagery.handoff import handoff
+        package(self.folder)
+        payload = handoff(self.folder, "SIM-TEST", "2024-08-01")
+        db = self.folder.parent / "integration.sqlite3"
+        init_db(db)
+        with get_connection(db) as conn:
+            upsert_case(conn, payload)
+            conn.commit()
+        with TestClient(create_app(db_path=db, imagery_dir=self.folder)) as client:
+            response = client.get("/api/cases/sample")
+            self.assertEqual(response.status_code, 200)
+            body = response.json()
+            self.assertEqual(body["queue_state"], "needs_clearer_imagery")
+            self.assertEqual(body["metrics"], payload["metrics"])
+            self.assertEqual(body["source_id"], "SIM-TEST")
+            self.assertIsNone(body["priority_score"])
+            self.assertEqual([f["image"] for f in body["frames"]],
+                             [f["image"] for f in payload["frames"]])
+
     def test_repeatable_zip_and_reject_bad_overlays(self):
         import os
         archive = package(self.folder)
