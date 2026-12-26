@@ -24,6 +24,10 @@ export interface CaseRecord {
   source: string;
   alerts: SourceReport[];
   metrics?: CaseMetrics;
+  coverage_breakdown?: {
+    threshold_pct: number;
+    hold_reasons: string[];
+  } | null;
   calibrated_confidence?: number | null;
   model_score?: number | null;
 }
