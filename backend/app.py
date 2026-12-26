@@ -25,11 +25,15 @@ from .models import (
     AlertGroupResponse,
     CaseDetailResponse,
     CaseExportResponse,
+    CaseIngestRequest,
     CasesListResponse,
     DecisionCreateRequest,
     DecisionRecord,
+    FiveCasesReadinessResponse,
+    FiveCaseStatusItem,
     SourceAlertRecord,
 )
+from .pipeline import evaluate_five_case_readiness, ingest_case_payload
 
 
 def _ensure_initialized(app: FastAPI) -> Path:
@@ -130,6 +134,40 @@ def create_app(
                 return list_cases(conn, queue=queue)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/cases/ingest", response_model=CaseDetailResponse, status_code=201)
+    def ingest_case(payload: CaseIngestRequest) -> CaseDetailResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            try:
+                return ingest_case_payload(conn, payload.model_dump(mode="json"))
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/pipeline/five-cases", response_model=FiveCasesReadinessResponse)
+    def get_five_cases_readiness() -> FiveCasesReadinessResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            statuses = evaluate_five_case_readiness(conn)
+        items = [
+            FiveCaseStatusItem(
+                case_id=s.case_id,
+                expected_queue=s.expected_queue,
+                actual_queue=s.actual_queue,
+                queue_matches=s.queue_matches,
+                frame_count=s.frame_count,
+                alert_count=s.alert_count,
+                distinct_alert_dates=s.distinct_alert_dates,
+                priority_score=s.priority_score,
+                confidence_available=s.confidence_available,
+                export_ready=s.export_ready,
+            )
+            for s in statuses
+        ]
+        return FiveCasesReadinessResponse(
+            ready=all(item.queue_matches and item.export_ready for item in items),
+            cases=items,
+        )
 
     @app.get("/api/cases/{case_id}", response_model=CaseDetailResponse)
     def get_case(case_id: str) -> CaseDetailResponse:
