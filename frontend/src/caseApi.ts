@@ -1,3 +1,5 @@
+import type { QueueState } from "./cases";
+
 export interface SourceReport {
   source_alert_id: string;
   source: string;
@@ -16,7 +18,23 @@ export interface CaseMetrics {
   state: "eligible" | "needs_clearer_imagery" | "open_review";
 }
 
+export interface PriorityFactor {
+  factor: string;
+  available: boolean;
+  awarded: number | null;
+  max_points: number;
+  detail: string;
+}
+
 export interface CaseRecord {
+  queue_state?: QueueState;
+  priority_score?: number | null;
+  priority_max?: number;
+  raw_priority_points?: number | null;
+  available_priority_max?: number;
+  priority_breakdown?: PriorityFactor[];
+  missing_inputs?: string[];
+  confidence_available?: boolean;
   case_id: string;
   source_id: string;
   alert_date: string;
