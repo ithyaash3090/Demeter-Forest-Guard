@@ -1,0 +1,81 @@
+-- SQLite schema for Demeter - Forest Guard alert triage.
+-- Keeps source IDs, alert dates, acquisition dates, and evidence versions distinct.
+-- Decisions are append-only so prior reviews and evidence remain recoverable.
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS cases (
+    case_id TEXT PRIMARY KEY,
+    site_id TEXT,
+    title TEXT NOT NULL,
+    source TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    evidence_version INTEGER NOT NULL DEFAULT 1,
+    alert_date TEXT NOT NULL,
+    latitude REAL,
+    longitude REAL,
+    queue_state TEXT NOT NULL CHECK (queue_state IN ('ranked', 'needs_clearer_imagery', 'open_review')),
+    imagery_state TEXT NOT NULL,
+    priority_score REAL,
+    priority_max REAL DEFAULT 100.0,
+    hectares REAL,
+    coverage_ab REAL,
+    coverage_followup REAL,
+    persistence REAL,
+    flagged_pixels INTEGER,
+    visible_pixels INTEGER,
+    persistent_pixels INTEGER,
+    model_score REAL,
+    calibrated_confidence REAL,
+    protected_area TEXT,
+    nearby_fire_count INTEGER NOT NULL DEFAULT 0,
+    overlays_json TEXT NOT NULL DEFAULT '{}',
+    missing_inputs_json TEXT NOT NULL DEFAULT '[]',
+    priority_breakdown_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS case_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    source_alert_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    alert_date TEXT NOT NULL,
+    latitude REAL,
+    longitude REAL,
+    changed_pixels INTEGER,
+    ndvi_drop REAL,
+    UNIQUE (case_id, source_alert_id)
+);
+
+CREATE TABLE IF NOT EXISTS case_frames (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('A', 'B', 'C')),
+    acquired TEXT NOT NULL,
+    stac_id TEXT,
+    crs TEXT NOT NULL,
+    size_json TEXT NOT NULL,
+    transform_json TEXT NOT NULL,
+    pixel_size_m REAL,
+    image_path TEXT NOT NULL,
+    valid_path TEXT NOT NULL,
+    UNIQUE (case_id, role)
+);
+
+CREATE TABLE IF NOT EXISTS decisions (
+    decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    action TEXT NOT NULL CHECK (action IN ('escalate', 'monitor', 'request_imagery', 'dismiss')),
+    reviewer TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    evidence_version INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
+CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
+CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
+CREATE INDEX IF NOT EXISTS idx_decisions_case_id ON decisions (case_id, decision_id ASC);
