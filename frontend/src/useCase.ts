@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { type CaseResult, fetchCase } from "./caseApi";
+import { type CaseResult, fetchCase, readSignal } from "./caseApi";
 
 const loading = { status: "loading" } as const;
 
-export function useCase(id: string | null): CaseResult | null {
+export function useCase(id: string | null, attempt = 0): CaseResult | null {
   const [request, setRequest] = useState<{ id: string; result: CaseResult } | null>(null);
   useEffect(() => {
     setRequest(null);
     if (!id) return;
     const controller = new AbortController();
-    void fetchCase(id, controller.signal).then(
+    void fetchCase(id, readSignal(controller.signal, attempt)).then(
       record => {
         if (!controller.signal.aborted) setRequest({ id, result: { status: "ready", record } });
       },
@@ -18,7 +18,7 @@ export function useCase(id: string | null): CaseResult | null {
       },
     );
     return () => controller.abort();
-  }, [id]);
+  }, [id, attempt]);
 
   if (!id) return null;
   return request?.id === id ? request.result : loading;

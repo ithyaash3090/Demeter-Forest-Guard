@@ -59,7 +59,10 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
         ))}
       </details>
       {children}
-      {record && aligned && <Review key={record.case_id} record={record} />}
+      {record && record.frames === undefined && (
+        <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
+      )}
+      {record?.frames && aligned && <Review key={record.case_id} record={record} />}
     </section>
   );
 }

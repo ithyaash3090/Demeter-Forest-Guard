@@ -61,9 +61,13 @@ export async function saveDecision(record: CaseRecord, rows: readonly Decision[]
   const response = await fetch(`/api/cases/${encodeURIComponent(record.case_id)}/decision`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      ...input, expected_version: record.version,
+      expected_last_decision_id: rows.at(-1)?.decision_id ?? 0,
+    }),
     signal: AbortSignal.timeout(15000),
   });
+  if (response.status === 409) return { status: "changed" } as const;
   if (response.status === 422) return { status: "invalid" } as const;
   if (!response.ok) throw new Error("Unconfirmed save");
   const saved: unknown = await response.json();

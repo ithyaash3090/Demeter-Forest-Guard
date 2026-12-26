@@ -118,3 +118,31 @@ it("reopens the selected case without dropping unrelated query or fragment value
   render(<App />);
   expect(selector().value).toBe("");
 });
+
+it("recovers unavailable services independently without clearing the draft decision", async () => {
+  const user = userEvent.setup();
+  let live = false;
+  const entry = {
+    case_id: "BR051", version: 1, frames: sites.BR051.frames, source_id: "sim-01",
+    source: "simulated", alert_date: "2024-07-24", alerts: [], decisions: [], queue_state: "open_review",
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (live && url === "/api/cases/BR051") return Response.json(entry);
+    if (live && url === "/api/cases") {
+      return Response.json({ ranked: [], needs_clearer_imagery: [], open_review: [entry] });
+    }
+    return new Response(null, { status: 503 });
+  }));
+  render(<App />);
+  const retry = await screen.findByRole("button", { name: "Retry case" });
+  expect(screen.queryByRole("button", { name: "Save decision" })).toBeNull();
+  expect(screen.getByText(/sample placements/)).toBeTruthy();
+  live = true;
+  await user.click(retry);
+  const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
+  await user.type(reason, "Keep this draft");
+  await user.click(screen.getByRole("button", { name: "Retry queues" }));
+  expect(await screen.findByText(/API queues for indexed sites/)).toBeTruthy();
+  expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Keep this draft");
+  expect(screen.queryByRole("button", { name: "Retry queues" })).toBeNull();
+});

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { readSignal } from "./caseApi";
 import { type QueueState, queues, samples } from "./cases";
 import { type SiteId, siteIds } from "./sites";
 
@@ -26,15 +27,17 @@ export function indexedGroups(payload: unknown): Groups {
   return groups;
 }
 
-export function useQueues() {
+export function useQueues(attempt = 0) {
   const [groups, setGroups] = useState<Groups | null>(null);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
+    setOffline(false);
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/cases", { signal: controller.signal });
+        const signal = readSignal(controller.signal, attempt);
+        const response = await fetch("/api/cases", { signal, cache: "no-store" });
         if (!response.ok) throw new Error("Queues unavailable");
         const result = indexedGroups(await response.json());
         if (!controller.signal.aborted) setGroups(result);
@@ -43,7 +46,7 @@ export function useQueues() {
       }
     })();
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   return { groups: groups ?? fixtures, sample: !groups, offline };
 }

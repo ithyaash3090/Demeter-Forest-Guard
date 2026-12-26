@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { readSignal } from "./caseApi";
 import { dateLabel, type Observation, type Role } from "./sites";
 
 const labels = { A: "Baseline", B: "Comparison", C: "Follow-up" };
@@ -33,14 +34,19 @@ function fraction(value: unknown) {
 
 export function ImageInspection({ caseId, frames }: { caseId: string; frames: readonly Observation[] }) {
   const [role, setRole] = useState<Role>("A");
+  const [attempt, setAttempt] = useState(0);
   const [previews, setPreviews] = useState<Preview[] | null>(null);
   const folder = `${import.meta.env.BASE_URL}evidence/${encodeURIComponent(caseId)}`;
 
   useEffect(() => {
+    setPreviews(null);
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch(`${folder}/previews.json`, { signal: controller.signal });
+        const response = await fetch(`${folder}/previews.json`, {
+          signal: readSignal(controller.signal, attempt),
+          cache: "no-store",
+        });
         if (!response.ok) throw new Error("Preview index unavailable");
         const data = await response.json();
         if (!controller.signal.aborted) {
@@ -51,7 +57,7 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
       }
     })();
     return () => controller.abort();
-  }, [caseId, folder]);
+  }, [caseId, folder, attempt]);
 
   const frame = frames.find(entry => entry.role === role);
   const matches = previews?.filter(entry => entry?.role === role && frame &&
@@ -74,13 +80,19 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
       </fieldset>
       <p aria-live="polite">{descriptions[role]}</p>
       {previews === null && <p role="status">Loading imagery…</p>}
-      {previews !== null && !preview && <p role="status">No matching preview is available for this acquisition.</p>}
-      {preview && <PreviewLayers key={`${folder}/${role}`} folder={folder} preview={preview} />}
+      {previews !== null && !preview && (
+        <div className="service-note">
+          <span role="status">No matching preview is available for this acquisition.</span>
+          <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry imagery</button>
+        </div>
+      )}
+      {preview && <PreviewLayers key={`${folder}/${role}/${attempt}`} folder={folder} preview={preview}
+        onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function PreviewLayers({ folder, preview }: { folder: string; preview: Preview }) {
+function PreviewLayers({ folder, preview, onRetry }: { folder: string; preview: Preview; onRetry: () => void }) {
   const [enabled, setEnabled] = useState<Layer[]>(["image"]);
   const [failed, setFailed] = useState<Layer[]>([]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -92,7 +104,12 @@ function PreviewLayers({ folder, preview }: { folder: string; preview: Preview }
   return (
     <div className="inspection-body">
       <figure>
-        {noImage ? <p role="status">Image unavailable. Switch dates to continue reviewing.</p> : (
+        {noImage ? (
+          <div className="service-note">
+            <span role="status">Image unavailable. Switch dates to continue reviewing.</span>
+            <button type="button" onClick={onRetry}>Retry imagery</button>
+          </div>
+        ) : (
           <div className="preview-stack">
             <img src={`${folder}/${preview.layers.image}`} alt={`${labels[preview.role]} satellite RGB preview`}
               style={{ visibility: enabled.includes("image") ? "visible" : "hidden" }}
@@ -140,7 +157,12 @@ function PreviewLayers({ folder, preview }: { folder: string; preview: Preview }
         {enabled.includes("fire") && typeof preview.fire_count === "number" &&
           <p>{preview.fire_count} VIIRS detections in the Pará sample from B through C.</p>}
         {enabled.length === 0 && <p role="status">Select a layer to display.</p>}
-        {!noImage && failed.length > 0 && <p role="status">A layer could not load or did not match the image dimensions.</p>}
+        {!noImage && failed.length > 0 && (
+          <div className="service-note">
+            <span role="status">A layer could not load or did not match the image dimensions.</span>
+            <button type="button" onClick={onRetry}>Reload imagery</button>
+          </div>
+        )}
       </div>
     </div>
   );
