@@ -39,11 +39,16 @@ def validate_case(case):
         raise ValueError("Invalid origin")
     if len({frame["stac_id"] for frame in frames}) != 3:
         raise ValueError("Expected three distinct scenes")
+    used = set()
     for frame in frames:
-        if not frame["stac_id"].strip():
-            raise ValueError("Missing scene ID")
-        for key in ("image", "valid", "cloud", "rgb", "scl"):
+        scene = re.fullmatch(r"S2[A-Z]_[0-9]{2}[A-Z]{3}_([0-9]{8})_[0-9]+_L2A", frame["stac_id"])
+        if not scene or scene.group(1) != frame["acquired"].replace("-", ""):
+            raise ValueError("Earth Search scene ID disagrees with acquisition date")
+        for key in ("image", "valid", "cloud", "cloud_mask", "rgb", "scl", "red", "green", "blue", "nir"):
             asset_path(frame[key])
+            if frame[key] in used:
+                raise ValueError("A file cannot represent two layers or dates")
+            used.add(frame[key])
         for key in ("valid_fraction", "cloud_fraction"):
             if not 0 <= frame[key] <= 1:
                 raise ValueError("Tile fractions must be between zero and one")

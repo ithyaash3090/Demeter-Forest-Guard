@@ -12,6 +12,8 @@ Run `python -m imagery.contract path/to/case.json` to check the JSON contract. T
 | grid.crs, size, pixel_size_m | WGS84 UTM EPSG string, [width, height] in pixels, 10 metres. |
 | grid.transform | Rasterio order [10, 0, west, 0, -10, north] in projected metres. |
 | frames[].rgb, scl | True-color and scene classification GeoTIFFs. |
+| frames[].red, green, blue, nir | Distinct spectral files for each date. The date in the Earth Search scene ID must match acquired. |
+| frames[].cloud_mask | Binary cloud PNG, distinct from the transparent overlay. |
 | frames[].image, valid, cloud | RGB preview, binary usable mask and transparent cloud overlay PNGs. |
 | frames[].valid_fraction, cloud_fraction | Fractions of the entire tile. Shadows and nodata can make their sum below one. |
 | overlays | Map each role to its cloud overlay path. Change layers arrive in Phase 2. |
