@@ -7,13 +7,18 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from .clustering import AlertPoint, group_alerts_dbscan
 from .db import get_case_detail, get_connection, init_db, list_cases, seed_default_cases
 from .models import (
+    AlertClusterSummary,
+    AlertGroupRequest,
+    AlertGroupResponse,
     CaseDetailResponse,
     CaseExportResponse,
     CasesListResponse,
     DecisionCreateRequest,
     DecisionRecord,
+    SourceAlertRecord,
 )
 
 
@@ -54,6 +59,58 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "demeter-forest-guard"}
+
+    @app.post("/api/alerts/group", response_model=AlertGroupResponse)
+    def group_alerts(payload: AlertGroupRequest) -> AlertGroupResponse:
+        points = [
+            AlertPoint(
+                source_alert_id=item.source_alert_id,
+                source=item.source,
+                alert_date=item.alert_date.isoformat(),
+                latitude=item.latitude,
+                longitude=item.longitude,
+                changed_pixels=item.changed_pixels,
+                ndvi_drop=item.ndvi_drop,
+                site_id=item.site_id,
+            )
+            for item in payload.alerts
+        ]
+        clusters = group_alerts_dbscan(
+            points,
+            radius_m=payload.radius_m,
+            window_days=payload.window_days,
+        )
+        summaries = [
+            AlertClusterSummary(
+                cluster_id=cluster.cluster_id,
+                alerts=[
+                    SourceAlertRecord(
+                        source_alert_id=a.source_alert_id,
+                        source=a.source,
+                        alert_date=a.alert_date,
+                        latitude=a.latitude,
+                        longitude=a.longitude,
+                        changed_pixels=a.changed_pixels,
+                        ndvi_drop=a.ndvi_drop,
+                    )
+                    for a in cluster.alerts
+                ],
+                distinct_dates=list(cluster.distinct_dates),
+                distinct_date_count=cluster.distinct_date_count,
+                center_lat=cluster.center_lat,
+                center_lon=cluster.center_lon,
+                first_alert_date=cluster.first_alert_date,
+                last_alert_date=cluster.last_alert_date,
+                is_singleton=cluster.is_singleton,
+            )
+            for cluster in clusters
+        ]
+        return AlertGroupResponse(
+            clusters=summaries,
+            total_alerts=len(payload.alerts),
+            cluster_count=len(summaries),
+            singleton_count=sum(1 for c in summaries if c.is_singleton),
+        )
 
     @app.get("/api/cases", response_model=CasesListResponse)
     def get_cases(queue: str | None = Query(default=None)) -> CasesListResponse:

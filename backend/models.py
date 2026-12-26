@@ -180,3 +180,47 @@ class CaseExportResponse(BaseModel):
         "Satellite observations and model/RGB scores support human triage only; "
         "field verification or external evidence is required for legal conclusions."
     )
+
+
+class AlertPointInput(BaseModel):
+    """Input alert point for spatial-temporal DBSCAN grouping."""
+
+    source_alert_id: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    alert_date: date
+    latitude: float
+    longitude: float
+    changed_pixels: int | None = Field(default=None, ge=0)
+    ndvi_drop: float | None = None
+    site_id: str | None = None
+
+
+class AlertGroupRequest(BaseModel):
+    """Request payload for POST /api/alerts/group."""
+
+    alerts: list[AlertPointInput]
+    radius_m: float = Field(default=500.0, gt=0.0)
+    window_days: int = Field(default=14, ge=0)
+
+
+class AlertClusterSummary(BaseModel):
+    """Grouped alert cluster or isolated singleton output."""
+
+    cluster_id: str
+    alerts: list[SourceAlertRecord]
+    distinct_dates: list[date]
+    distinct_date_count: int
+    center_lat: float
+    center_lon: float
+    first_alert_date: date
+    last_alert_date: date
+    is_singleton: bool
+
+
+class AlertGroupResponse(BaseModel):
+    """Response payload for POST /api/alerts/group."""
+
+    clusters: list[AlertClusterSummary]
+    total_alerts: int
+    cluster_count: int
+    singleton_count: int
