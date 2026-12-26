@@ -58,3 +58,39 @@ class BundleTests(unittest.TestCase):
             handoff(self.folder, "", "2024-08-01")
         with self.assertRaises(ValueError):
             handoff(self.folder, "SIM-TEST", "2024-07-01")
+
+    def test_repeatable_zip_and_reject_bad_overlays(self):
+        import os
+        archive = package(self.folder)
+        original = archive.read_bytes()
+        os.utime(self.folder / "A-valid.png", (1700000000, 1700000000))
+        self.assertEqual(package(self.folder).read_bytes(), original)
+        path = self.folder / "previews.json"
+        case = json.loads(path.read_text())
+        case["overlays"]["B"] = case["frames"][0]["cloud"]
+        path.write_text(json.dumps(case))
+        with self.assertRaisesRegex(ValueError, "overlay"):
+            package(self.folder)
+        self.assertEqual(archive.read_bytes(), original)
+
+    def test_class_map_and_untrusted_labels(self):
+        path = self.folder / "previews.json"
+        case = json.loads(path.read_text())
+        case["case_id"] = "<unexpected>"
+        for frame in case["frames"]:
+            frame["classification"] = frame["role"] + "-classes.png"
+            Image.new("RGB", (2, 2)).save(self.folder / frame["classification"])
+        path.write_text(json.dumps(case))
+        with zipfile.ZipFile(package(self.folder)) as archive:
+            html = archive.read("index.html")
+            self.assertNotIn(b"<unexpected>", html)
+            self.assertIn(b"Scene classes", html)
+            self.assertEqual(len(archive.namelist()), 35)
+
+    def test_layer_cannot_escape_folder(self):
+        path = self.folder / "previews.json"
+        case = json.loads(path.read_text())
+        case["frames"][0]["image"] = "../outside.png"
+        path.write_text(json.dumps(case))
+        with self.assertRaisesRegex(ValueError, "Invalid bundle path"):
+            package(self.folder)

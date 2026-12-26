@@ -13,7 +13,7 @@ foreach ($variant in "clear","cloudy") {
 }
 ```
 
-Open clear.zip or cloudy.zip under build/phase1/para_hotspot_xingu. Unpack before serving. Resolve relative paths from case.json. The archives share a case ID. Cache them separately by followup and verify the SHA-256 hashes of the 30 assets. The cloud overlay uses white with partial opacity. The binary cloud mask uses 255 for cloud. The validity mask uses 255 for usable, including SCL 7 to match the installer. Shadows are invalid but separate from clouds.
+Open clear.zip or cloudy.zip under build/phase1/para_hotspot_xingu. Unpack before serving. Resolve relative paths from case.json. The archives share a case ID. Cache them separately by followup and verify the SHA-256 hashes of the 33 assets when class maps are included (30 for earlier previews). The cloud overlay uses white with partial opacity. The binary cloud mask uses 255 for cloud. The validity mask uses 255 for usable, including SCL 7 to match the installer. Shadows are invalid but separate from clouds.
 
 | Role | Original STAC scene | Valid pixels | Cloud pixels |
 | --- | --- | ---: | ---: |
@@ -22,7 +22,7 @@ Open clear.zip or cloudy.zip under build/phase1/para_hotspot_xingu. Unpack befor
 | C clear | S2A_22MDB_20260926_0_L2A | 97.99% | 0.64% |
 | C cloudy | S2B_22MDB_20261208_0_L2A | 0.00% | 99.81% |
 
-Open `index.html` after extraction to compare the three dates offline. The preview shows the RGB image, usable pixels and cloud pixels on separate rows. It also links to the evidence manifest.
+Open `index.html` after extraction to compare the three dates offline. Switch between RGB, usability, cloud and scene classes. Select a point to compare it across all dates. Arrow keys move one pixel at a time. It also links to the evidence manifest.
 
 These are whole-tile statistics for this download. The follow-up gate in later phases uses the initially flagged pixels. The grid is 512 × 512 pixels in EPSG:32722, 10 m per pixel. Resampling Sentinel-2 classifications to this grid does not improve their native resolution. Matching grids alone cannot rule out residual shifts in the imagery.
 
