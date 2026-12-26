@@ -13,6 +13,8 @@ from .evidence import validate_sequence
 
 def classify(scl):
     # Match the team installer, including SCL 7 (unclassified).
+    if np.any((scl < 0) | (scl > 11)):
+        raise ValueError("Unexpected Sentinel-2 SCL class")
     return np.isin(scl, [4, 5, 6, 7]), np.isin(scl, [8, 9, 10])
 
 
@@ -25,7 +27,7 @@ def render(folder, frame):
             raise ValueError("Layer outside case folder")
         with rasterio.open(path) as src:
             if (src.count != count or src.dtypes[0] != "uint8"
-                    or src.crs.to_string() != grid["crs"]
+                    or not src.crs or src.crs.to_string() != grid["crs"]
                     or [src.width, src.height] != grid["size"]
                     or list(src.transform)[:6] != grid["transform"]):
                 raise ValueError(f"Unexpected raster grid or format for {path}")
@@ -40,7 +42,10 @@ def render(folder, frame):
     for name, values in outputs.items():
         paths[name] = f"{frame['role']}/{name}.png"
         Image.fromarray(values).save(folder / paths[name])
-    return dict(frame, **paths, valid_fraction=float(valid.mean()), cloud_fraction=float(cloud.mean()),
+    counts = np.bincount(scl.ravel(), minlength=12)
+    return dict(frame, **paths, scl_counts={str(i): int(n) for i, n in enumerate(counts)},
+                valid_pixels=int(valid.sum()), cloud_pixels=int(cloud.sum()),
+                valid_fraction=float(valid.mean()), cloud_fraction=float(cloud.mean()),
                 shadow_fraction=float((scl == 3).mean()), nodata_fraction=float((scl == 0).mean()),
                 unclassified_fraction=float((scl == 7).mean()))
 

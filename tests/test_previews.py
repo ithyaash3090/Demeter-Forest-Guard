@@ -15,6 +15,8 @@ class PreviewTests(unittest.TestCase):
         valid, cloud = classify(np.arange(12))
         self.assertEqual(np.flatnonzero(valid).tolist(), [4, 5, 6, 7])
         self.assertEqual(np.flatnonzero(cloud).tolist(), [8, 9, 10])
+        with self.assertRaises(ValueError):
+            classify(np.array([255], dtype="uint8"))
 
     def test_pixels_and_shifted_grid(self):
         with TemporaryDirectory() as tmp:
@@ -30,6 +32,10 @@ class PreviewTests(unittest.TestCase):
                          grid=dict(size=[2, 2], crs="EPSG:32722", transform=list(t)[:6]))
             result = render(folder, frame)
             self.assertEqual(result["valid_fraction"], 0.25)
+            self.assertEqual(result["valid_pixels"], 1)
+            self.assertEqual(result["cloud_pixels"], 1)
+            self.assertEqual(result["scl_counts"]["3"], 1)
+            self.assertEqual(sum(result["scl_counts"].values()), 4)
             with Image.open(folder / result["valid"]) as valid:
                 self.assertEqual(list(valid.tobytes()), [0, 0, 255, 0])
             with Image.open(folder / result["cloud"]) as cloud:
