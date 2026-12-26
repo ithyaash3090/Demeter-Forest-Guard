@@ -1,11 +1,19 @@
 import { FlaskConical, Trees } from "lucide-react";
 import { useState } from "react";
-import { CaseList, titles } from "./CaseList";
+import { CaseDetail } from "./CaseDetail";
+import { CaseList } from "./CaseList";
+import { siteLabel } from "./cases";
 import { SiteMap } from "./SiteMap";
 import { type SiteId, siteIds } from "./sites";
 
 export function App() {
-  const [selected, select] = useState<SiteId | null>(null);
+  const [selected, setSelected] = useState<SiteId | null>("BR051");
+  const [overview, setOverview] = useState(true);
+
+  function select(id: SiteId | null) {
+    setSelected(id);
+    setOverview(id === null);
+  }
   return (
     <>
       <header className="masthead">
@@ -17,20 +25,21 @@ export function App() {
         <div className="toolbar">
           <div>
             <h1>Forest alert review</h1>
-            <p>Brazil · Sentinel-2 imagery</p>
+            <p>Brazil · {siteIds.length} sites · Simulated review queues</p>
           </div>
           <label>Site
             <select value={selected ?? ""} onChange={event => {
               select(siteIds.find(id => id === event.target.value) ?? null);
             }}>
               <option value="">All sites</option>
-              {siteIds.map(id => <option key={id} value={id}>{id} · {titles[id]}</option>)}
+              {siteIds.map(id => <option key={id} value={id}>{siteLabel(id)}</option>)}
             </select>
           </label>
         </div>
         <div className="workspace">
           <CaseList selected={selected} onSelect={select} />
-          <SiteMap selected={selected} onSelect={select} />
+          <SiteMap selected={selected} overview={overview} onSelect={select} />
+          <CaseDetail selected={selected} />
         </div>
       </main>
     </>

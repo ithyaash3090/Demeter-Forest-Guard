@@ -55,7 +55,7 @@ The proposed FastAPI routes are `GET /api/cases`, `GET /api/cases/{id}`, `POST /
 | **P1-T3: Triage Primitives** | `[P1-T3]` Implement `GET /api/cases/{id}` returning observation dates and source alert metadata. | `[P1-T3]` Build ranked vs. held queue layout and case detail panel with sample data. | `[P1-T3]` Implement RGB difference baseline change detector and raw change score output. | `[P1-T3]` Generate initial cloud/validity masks and export aligned raster preview tiles. |
 | **P1-T4: Phase 1 Checkpoint** | `[P1-T4]` Add contract tests confirming shared case IDs, dates and source labels across modules. | `[P1-T4]` Align frontend state with agreed queue labels and report export field names. | `[P1-T4]` Publish change-map dimensions, scale contract and unavailable-confidence flag. | `[P1-T4]` Deliver complete sample case bundle (ID, 3 dates, scale, masks, overlay paths). |
 
-- [ ] Phase 1 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 1 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { dateLabel, roles, siteIds, sites } from "./sites";
 
 describe("Sentinel-2 site handoff", () => {
-  it("keeps all three named sites and nine distinct source scenes", () => {
-    expect([...siteIds].sort()).toEqual(["BR012", "BR021", "BR051"]);
+  it("keeps the five demo sites and fifteen distinct source scenes", () => {
+    expect([...siteIds].sort()).toEqual(["BR012", "BR021", "BR051", "para_hotspot_xingu", "tumucumaque_pa"]);
     const scenes = siteIds.flatMap(id => sites[id].frames.map(frame => frame.stac_id));
-    expect(new Set(scenes).size).toBe(9);
+    expect(new Set(scenes).size).toBe(15);
   });
 
   it.each(siteIds)("%s has ordered dates and WGS84 coordinates in Brazil", (id) => {
@@ -19,7 +19,7 @@ describe("Sentinel-2 site handoff", () => {
     for (const { acquired, stac_id } of frames) {
       expect(acquired > previous).toBe(true);
       expect(new Date(acquired).toISOString().slice(0, 10)).toBe(acquired);
-      expect(stac_id).toContain(`_${acquired.replaceAll("-", "")}T`);
+      expect(stac_id).toContain(`_${acquired.replaceAll("-", "")}`);
       previous = acquired;
     }
   });
