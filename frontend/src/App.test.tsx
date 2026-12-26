@@ -56,3 +56,28 @@ it("separates held and open cases from ranked samples and updates their evidence
   expect(detail.getByText("25 Oct 2026")).toBeTruthy();
   expect(detail.queryByText("S2B_22MDB_20261208_0_L2A")).toBeNull();
 });
+
+it("uses the API queue placement and keeps reported dates separate from imagery", async () => {
+  const held = { case_id: "BR051", queue_state: "needs_clearer_imagery" };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/cases") {
+      return new Response(JSON.stringify({ ranked: [], needs_clearer_imagery: [held], open_review: [] }));
+    }
+    if (url === "/api/cases/BR051") {
+      return new Response(JSON.stringify({
+        ...held, source_id: "ALERT-A", source: "simulated", alert_date: "2024-08-05",
+        version: 3, alerts: [], metrics: { state: "needs_clearer_imagery" },
+      }));
+    }
+    return new Response(null, { status: 404 });
+  }));
+  render(<App />);
+  const queue = within(screen.getByRole("region", { name: "Needs clearer imagery" }));
+  expect(await queue.findByRole("button", { name: /BR051.*Needs clearer imagery/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /BR051.*position/ })).toBeNull();
+  const detail = within(screen.getByRole("region", { name: "Case details" }));
+  expect(await detail.findByText("5 Aug 2024")).toBeTruthy();
+  expect(detail.getByText("12 Jul 2023")).toBeTruthy();
+  expect(detail.getByText("Case BR051 · Evidence v3")).toBeTruthy();
+  expect(detail.queryByText(/SEED-BR051/)).toBeNull();
+});

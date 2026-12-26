@@ -7,12 +7,16 @@ import { EvidenceMetrics } from "./EvidenceMetrics";
 import { SiteMap } from "./SiteMap";
 import { SourceReports } from "./SourceReports";
 import { useCase } from "./useCase";
+import { queueNames, useQueues } from "./useQueues";
 import { type SiteId, siteIds } from "./sites";
 
 export function App() {
   const [selected, setSelected] = useState<SiteId | null>("BR051");
   const [overview, setOverview] = useState(true);
   const caseResult = useCase(selected);
+  const { groups, sample, offline } = useQueues();
+  const placement = selected && queueNames.find(state => groups[state].includes(selected));
+  const record = caseResult?.status === "ready" ? caseResult.record : undefined;
 
   function select(id: SiteId | null) {
     setSelected(id);
@@ -29,7 +33,7 @@ export function App() {
         <div className="toolbar">
           <div>
             <h1>Forest alert review</h1>
-            <p>Brazil · {siteIds.length} sites · Simulated review queues</p>
+            <p>Brazil · {siteIds.length} sites · {sample ? "Simulated review queues" : "API queues for indexed sites"}</p>
           </div>
           <label>Site
             <select value={selected ?? ""} onChange={event => {
@@ -41,10 +45,10 @@ export function App() {
           </label>
         </div>
         <div className="workspace">
-          <CaseList selected={selected} onSelect={select} />
+          <CaseList selected={selected} onSelect={select} groups={groups} offline={offline} />
           <SiteMap selected={selected} overview={overview} onSelect={select}
             selectedReportCount={caseResult?.status === "ready" ? caseResult.record.alerts.length : undefined} />
-          <CaseDetail selected={selected}>
+          <CaseDetail selected={selected} placement={placement ?? null} record={record}>
             {caseResult && <SourceReports result={caseResult} />}
             {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
           </CaseDetail>
