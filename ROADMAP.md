@@ -90,7 +90,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P2-T3: Multi-Date Inspection** | `[P2-T3]` Expose image acquisition vs. alert dates and coverage breakdowns in `GET /api/cases/{id}`. | `[P2-T3]` Implement A/B/C date switcher and layer toggles (imagery, cloud, outline, heatmap, fire). | `[P2-T3]` Generate change-score maps from Siamese U-Net and RGB difference for side-by-side comparison. | `[P2-T3]` Generate geo-aligned change outlines and overlay PNG/GeoJSON assets for A, B and C. |
 | **P2-T4: Phase 2 Checkpoint** | `[P2-T4]` Add tests verifying A < B < C order enforcement and misaligned-grid rejection. | `[P2-T4]` Verify switching A/B/C dates on one footprint updates coverage & persistence explanations. | `[P2-T4]` Validate model vs. RGB-diff output alignment against Bavan's raster dimensions. | `[P2-T4]` Enforce ground-scale verification and leave hectares blank when scale is unreliable. |
 
-- [ ] Phase 2 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 2 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
