@@ -11,8 +11,10 @@ from fastapi.responses import HTMLResponse
 
 from .clustering import AlertPoint, group_alerts_dbscan
 from .db import (
+    DecisionConflictError,
     get_case_detail,
     get_connection,
+    get_decision_audit_history,
     init_db,
     list_cases,
     record_decision,
@@ -27,6 +29,7 @@ from .models import (
     CaseExportResponse,
     CaseIngestRequest,
     CasesListResponse,
+    DecisionAuditHistoryResponse,
     DecisionCreateRequest,
     DecisionRecord,
     FiveCasesReadinessResponse,
@@ -178,11 +181,23 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
         return case
 
+    @app.get("/api/cases/{case_id}/decisions", response_model=DecisionAuditHistoryResponse)
+    def get_case_decisions(case_id: str) -> DecisionAuditHistoryResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            history = get_decision_audit_history(conn, case_id)
+        if history is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return history
+
     @app.post("/api/cases/{case_id}/decision", response_model=DecisionRecord, status_code=201)
     def post_decision(case_id: str, payload: DecisionCreateRequest) -> DecisionRecord:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
-            decision = record_decision(conn, case_id, payload)
+            try:
+                decision = record_decision(conn, case_id, payload)
+            except DecisionConflictError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
         if decision is None:
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
         return decision

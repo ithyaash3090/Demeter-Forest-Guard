@@ -21,8 +21,10 @@ from .models import (
     CaseSummary,
     CoverageBreakdown,
     DateTimelineSummary,
+    DecisionAuditHistoryResponse,
     DecisionCreateRequest,
     DecisionRecord,
+    EvidenceSnapshotRecord,
     FrameRecord,
     GridSpec,
     ImageryMetrics,
@@ -37,6 +39,30 @@ from .validation import validate_frame_sequence_and_grid
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 SITES_JSON_PATH = Path(__file__).resolve().parents[1] / "frontend" / "src" / "sites.json"
+
+
+class DecisionConflictError(ValueError):
+    """Raised when a decision submission conflicts with the current case state."""
+
+
+def _record_evidence_snapshot(conn: sqlite3.Connection, case_id: str, captured_at: str) -> None:
+    """Capture an immutable evidence snapshot for (case_id, evidence_version) if absent."""
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO evidence_snapshots (
+            case_id, evidence_version, source, source_id, alert_date, queue_state,
+            priority_score, coverage_ab, coverage_followup, persistence,
+            flagged_pixels, visible_pixels, persistent_pixels, captured_at
+        )
+        SELECT
+            case_id, evidence_version, source, source_id, alert_date, queue_state,
+            priority_score, coverage_ab, coverage_followup, persistence,
+            flagged_pixels, visible_pixels, persistent_pixels, ?
+        FROM cases
+        WHERE case_id = ?
+        """,
+        (captured_at, case_id),
+    )
 
 
 def utc_now_iso() -> str:
@@ -239,6 +265,7 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
     )
 
     conn.execute("DELETE FROM case_frames WHERE case_id = ?", (payload["case_id"],))
+    _record_evidence_snapshot(conn, payload["case_id"], now)
     for frame in payload.get("frames", []):
         grid = frame["grid"]
         conn.execute(
@@ -827,8 +854,27 @@ def record_decision(
     if row is None:
         return None
 
-    created_at = utc_now_iso()
     evidence_version = int(row["evidence_version"])
+    if payload.expected_version is not None and payload.expected_version != evidence_version:
+        raise DecisionConflictError(
+            f"Evidence version conflict for '{case_id}': expected v{payload.expected_version}, "
+            f"current is v{evidence_version}."
+        )
+
+    if payload.expected_last_decision_id is not None:
+        latest_row = conn.execute(
+            "SELECT COALESCE(MAX(decision_id), 0) FROM decisions WHERE case_id = ?",
+            (case_id,),
+        ).fetchone()
+        latest_id = int(latest_row[0]) if latest_row is not None else 0
+        if payload.expected_last_decision_id != latest_id:
+            raise DecisionConflictError(
+                f"Decision history conflict for '{case_id}': expected latest decision_id="
+                f"{payload.expected_last_decision_id}, current is {latest_id}."
+            )
+
+    created_at = utc_now_iso()
+    _record_evidence_snapshot(conn, case_id, created_at)
     cursor = conn.execute(
         """
         INSERT INTO decisions (
@@ -858,4 +904,67 @@ def record_decision(
         notes=payload.notes.strip(),
         evidence_version=evidence_version,
         created_at=created_at,
+    )
+
+
+def get_decision_audit_history(
+    conn: sqlite3.Connection,
+    case_id: str,
+) -> DecisionAuditHistoryResponse | None:
+    """Return all append-only decisions and captured evidence revisions for a case."""
+    case_row = conn.execute(
+        "SELECT evidence_version FROM cases WHERE case_id = ?",
+        (case_id,),
+    ).fetchone()
+    if case_row is None:
+        return None
+
+    decision_rows = conn.execute(
+        """
+        SELECT decision_id, case_id, action, reviewer, reason, notes, evidence_version, created_at
+        FROM decisions
+        WHERE case_id = ?
+        ORDER BY decision_id ASC
+        """,
+        (case_id,),
+    ).fetchall()
+    decisions = [_row_to_decision(row) for row in decision_rows if row is not None]
+
+    snapshot_rows = conn.execute(
+        """
+        SELECT case_id, evidence_version, source, source_id, alert_date, queue_state,
+               priority_score, coverage_ab, coverage_followup, persistence,
+               flagged_pixels, visible_pixels, persistent_pixels, captured_at
+        FROM evidence_snapshots
+        WHERE case_id = ?
+        ORDER BY evidence_version ASC
+        """,
+        (case_id,),
+    ).fetchall()
+    snapshots = [
+        EvidenceSnapshotRecord(
+            case_id=s["case_id"],
+            evidence_version=s["evidence_version"],
+            source=s["source"],
+            source_id=s["source_id"],
+            alert_date=s["alert_date"],
+            queue_state=s["queue_state"],
+            priority_score=s["priority_score"],
+            coverage_ab=s["coverage_ab"],
+            coverage_followup=s["coverage_followup"],
+            persistence=s["persistence"],
+            flagged_pixels=s["flagged_pixels"],
+            visible_pixels=s["visible_pixels"],
+            persistent_pixels=s["persistent_pixels"],
+            captured_at=s["captured_at"],
+        )
+        for s in snapshot_rows
+    ]
+
+    return DecisionAuditHistoryResponse(
+        case_id=case_id,
+        current_evidence_version=int(case_row["evidence_version"]),
+        decision_count=len(decisions),
+        decisions=decisions,
+        evidence_snapshots=snapshots,
     )

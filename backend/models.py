@@ -102,6 +102,8 @@ class DecisionCreateRequest(BaseModel):
     reviewer: str = Field(min_length=1)
     reason: str = Field(min_length=1)
     notes: str = ""
+    expected_version: int | None = Field(default=None, ge=1)
+    expected_last_decision_id: int | None = Field(default=None, ge=0)
 
     @field_validator("reviewer", "reason")
     @classmethod
@@ -110,6 +112,35 @@ class DecisionCreateRequest(BaseModel):
         if not cleaned:
             raise ValueError("Field must not be blank")
         return cleaned
+
+
+class EvidenceSnapshotRecord(BaseModel):
+    """Immutable evidence state captured for an evidence_version."""
+
+    case_id: str
+    evidence_version: int = Field(ge=1)
+    source: str
+    source_id: str
+    alert_date: date
+    queue_state: QueueState
+    priority_score: float | None = None
+    coverage_ab: float | None = None
+    coverage_followup: float | None = None
+    persistence: float | None = None
+    flagged_pixels: int | None = None
+    visible_pixels: int | None = None
+    persistent_pixels: int | None = None
+    captured_at: str
+
+
+class DecisionAuditHistoryResponse(BaseModel):
+    """Full append-only decision history and captured evidence revisions for a case."""
+
+    case_id: str
+    current_evidence_version: int = Field(ge=1)
+    decision_count: int = Field(ge=0)
+    decisions: list[DecisionRecord]
+    evidence_snapshots: list[EvidenceSnapshotRecord]
 
 
 class CaseSummary(BaseModel):
