@@ -17,6 +17,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from ml.change_map_contract import DEFAULT_UNAVAILABLE_REASON, ChangeMapGrid
+from ml.config import ThresholdAndCalibrationConfig
+from ml.provenance import (
+    InferenceProvenance,
+    ThresholdSelectionSource,
+    build_inference_provenance,
+)
 from ml.rgb_diff import BoolMask, RGBDiffResult, RGBGrid, compute_rgb_diff
 from ml.siamese_unet import (
     TORCH_AVAILABLE,
@@ -49,9 +55,15 @@ class ChangeMapSummary(BaseModel):
     changed_pixel_count: int = Field(ge=0)
     valid_pixel_count: int = Field(ge=0)
     changed_fraction: float | None = Field(default=None, ge=0.0, le=1.0)
+    provenance: InferenceProvenance | None = None
 
     @classmethod
-    def from_rgb_diff(cls, result: RGBDiffResult) -> ChangeMapSummary:
+    def from_rgb_diff(
+        cls,
+        result: RGBDiffResult,
+        *,
+        provenance: InferenceProvenance | None = None,
+    ) -> ChangeMapSummary:
         """Adapt an :class:`RGBDiffResult` into a unified summary."""
         return cls(
             model_name=result.model_name,
@@ -65,6 +77,7 @@ class ChangeMapSummary(BaseModel):
             changed_pixel_count=result.changed_pixel_count,
             valid_pixel_count=result.valid_pixel_count,
             changed_fraction=result.changed_fraction,
+            provenance=provenance or result.provenance,
         )
 
 
@@ -98,6 +111,7 @@ class SideBySideComparison(BaseModel):
     siamese_available: bool
     siamese_unavailable_reason: str | None = None
     agreement: SideBySideAgreement | None = None
+    provenance: InferenceProvenance | None = None
 
 
 class MultiDateComparisonResult(BaseModel):
@@ -165,6 +179,7 @@ def _summarize_score_map(
     *,
     decision_threshold: float,
     valid_mask: BoolMask | None,
+    provenance: InferenceProvenance | None = None,
 ) -> ChangeMapSummary:
     height = len(raw_scores)
     width = len(raw_scores[0])
@@ -215,6 +230,7 @@ def _summarize_score_map(
         changed_pixel_count=changed_count,
         valid_pixel_count=valid_count,
         changed_fraction=changed_fraction,
+        provenance=provenance,
     )
 
 
@@ -248,6 +264,14 @@ def compute_siamese_change_map(
     valid_mask: BoolMask | None = None,
     device: Literal["auto", "cpu", "cuda"] = "auto",
     pretrained_encoder: bool = False,
+    model_version: str | None = None,
+    threshold_selected_on: ThresholdSelectionSource = "baseline_heuristic",
+    threshold_selection_criterion: str | None = None,
+    threshold_reference_split: str | None = None,
+    calibration_config: ThresholdAndCalibrationConfig | None = None,
+    evidence_version: int | None = None,
+    dataset_id: str | None = None,
+    dataset_revision: str | None = None,
 ) -> ChangeMapSummary:
     """Run Siamese U-Net inference on an RGB pair and return a raw change-score map."""
     if not (0.0 <= decision_threshold <= 1.0):
@@ -276,11 +300,26 @@ def compute_siamese_change_map(
         scores_t = net.predict_raw_score_map(before_t, after_t)
     raw_scores = scores_t[0, 0].detach().cpu().tolist()
 
+    provenance = build_inference_provenance(
+        model_name="siamese_unet_resnet34",
+        model_version=model_version,
+        checkpoint_path=checkpoint_path,
+        decision_threshold=decision_threshold,
+        threshold_selected_on=threshold_selected_on,
+        threshold_selection_criterion=threshold_selection_criterion,
+        threshold_reference_split=threshold_reference_split,
+        calibration_config=calibration_config,
+        evidence_version=evidence_version,
+        dataset_id=dataset_id,
+        dataset_revision=dataset_revision,
+    )
+
     return _summarize_score_map(
         "siamese_unet_resnet34",
         raw_scores,
         decision_threshold=decision_threshold,
         valid_mask=valid_mask,
+        provenance=provenance,
     )
 
 
@@ -349,16 +388,18 @@ def compare_change_maps(
     device: Literal["auto", "cpu", "cuda"] = "auto",
     pretrained_encoder: bool = False,
     fallback_to_rgb: bool = True,
+    rgb_model_version: str | None = None,
+    siamese_model_version: str | None = None,
+    threshold_selected_on: ThresholdSelectionSource = "baseline_heuristic",
+    threshold_selection_criterion: str | None = None,
+    threshold_reference_split: str | None = None,
+    calibration_config: ThresholdAndCalibrationConfig | None = None,
+    evidence_version: int | None = None,
+    dataset_id: str | None = None,
+    dataset_revision: str | None = None,
 ) -> SideBySideComparison:
     """Generate RGB-diff and Siamese U-Net change-score maps for side-by-side comparison."""
     width, height = _validate_rgb_pair(before, after, valid_mask, grid)
-    rgb_result = compute_rgb_diff(
-        before,
-        after,
-        decision_threshold=rgb_threshold,
-        valid_mask=valid_mask,
-    )
-    rgb_summary = ChangeMapSummary.from_rgb_diff(rgb_result)
 
     siamese_summary: ChangeMapSummary | None = None
     siamese_available = False
@@ -375,9 +416,16 @@ def compare_change_maps(
             valid_mask=valid_mask,
             device=device,
             pretrained_encoder=pretrained_encoder,
+            model_version=siamese_model_version,
+            threshold_selected_on=threshold_selected_on,
+            threshold_selection_criterion=threshold_selection_criterion,
+            threshold_reference_split=threshold_reference_split,
+            calibration_config=calibration_config,
+            evidence_version=evidence_version,
+            dataset_id=dataset_id,
+            dataset_revision=dataset_revision,
         )
         siamese_available = True
-        agreement = _compute_agreement(rgb_summary, siamese_summary, valid_mask)
     else:
         if not fallback_to_rgb:
             _require_torch()
@@ -386,6 +434,32 @@ def compare_change_maps(
         unavailable_reason = (
             f"{missing} unavailable; showing RGB difference baseline only."
         )
+
+    rgb_result = compute_rgb_diff(
+        before,
+        after,
+        decision_threshold=rgb_threshold,
+        valid_mask=valid_mask,
+        model_version=rgb_model_version,
+        threshold_selected_on=threshold_selected_on,
+        threshold_selection_criterion=threshold_selection_criterion,
+        threshold_reference_split=threshold_reference_split,
+        calibration_config=calibration_config,
+        fallback_used=not siamese_available,
+        fallback_reason=unavailable_reason,
+        evidence_version=evidence_version,
+        dataset_id=dataset_id,
+        dataset_revision=dataset_revision,
+    )
+    rgb_summary = ChangeMapSummary.from_rgb_diff(rgb_result)
+    if siamese_summary is not None:
+        agreement = _compute_agreement(rgb_summary, siamese_summary, valid_mask)
+
+    primary_provenance = (
+        siamese_summary.provenance
+        if siamese_summary is not None
+        else rgb_summary.provenance
+    )
 
     return SideBySideComparison(
         case_id=case_id,
@@ -398,6 +472,7 @@ def compare_change_maps(
         siamese_available=siamese_available,
         siamese_unavailable_reason=unavailable_reason,
         agreement=agreement,
+        provenance=primary_provenance,
     )
 
 

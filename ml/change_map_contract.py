@@ -12,13 +12,15 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from ml.provenance import (
+    DEFAULT_UNAVAILABLE_REASON,
+    InferenceProvenance,
+    build_inference_provenance,
+)
+
 CONTRACT_VERSION = 1
 DEFAULT_SCORE_RANGE: tuple[float, float] = (0.0, 1.0)
 DEFAULT_DECISION_THRESHOLD = 0.5
-DEFAULT_UNAVAILABLE_REASON = (
-    "Uncalibrated change score only; probability calibration has not been "
-    "validated on held-out data."
-)
 
 # Canonical Phase 1 evaluation grid presets aligned with ROADMAP.md.
 PHASE1_GRID_PRESETS: dict[str, dict[str, object]] = {
@@ -66,6 +68,7 @@ class ChangeMapContract(BaseModel):
     confidence_reason: str | None = None
     decision_threshold: float = Field(ge=0.0, le=1.0)
     score_range: tuple[float, float] = DEFAULT_SCORE_RANGE
+    provenance: InferenceProvenance | None = None
 
     @model_validator(mode="after")
     def _validate_confidence_flag(self) -> ChangeMapContract:
@@ -95,8 +98,16 @@ def build_default_uncalibrated_contract(
     model_name: str = "rgb_diff_baseline",
     decision_threshold: float = DEFAULT_DECISION_THRESHOLD,
     confidence_reason: str = DEFAULT_UNAVAILABLE_REASON,
+    provenance: InferenceProvenance | None = None,
 ) -> ChangeMapContract:
     """Create a Phase 1 contract declaring unavailable calibrated confidence."""
+    resolved_provenance = provenance or build_inference_provenance(
+        model_name=model_name,
+        decision_threshold=decision_threshold,
+        score_type="raw_change_score",
+        confidence_available=False,
+        confidence_reason=confidence_reason,
+    )
     return ChangeMapContract(
         case_id=case_id,
         model_name=model_name,
@@ -110,4 +121,5 @@ def build_default_uncalibrated_contract(
         confidence_available=False,
         confidence_reason=confidence_reason,
         decision_threshold=decision_threshold,
+        provenance=resolved_provenance,
     )
