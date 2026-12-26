@@ -10,6 +10,18 @@ from ml.compare_change_maps import (
     compute_siamese_change_map,
     load_siamese_checkpoint,
 )
+from ml.confidence import (
+    CALIBRATED_CONFIDENCE_LABEL,
+    CHANGE_SCORE_ONLY_LABEL,
+    ConfidenceAvailabilitySummary,
+    ConfidenceDisplayPayload,
+    apply_confidence_gate_to_case_dict,
+    confidence_payload_from_change_map,
+    confidence_payload_from_contract,
+    format_score_display_text,
+    resolve_confidence_availability,
+    summarize_confidence_availability,
+)
 from ml.config import (
     ChangeMapGridContract,
     DatasetPermissionRecord,
@@ -46,6 +58,8 @@ from ml.siamese_unet import (
 )
 
 __all__ = [
+    "CALIBRATED_CONFIDENCE_LABEL",
+    "CHANGE_SCORE_ONLY_LABEL",
     "TORCH_AVAILABLE",
     "MODEL_VERSIONS",
     "PROVENANCE_SCHEMA_VERSION",
@@ -53,6 +67,8 @@ __all__ = [
     "CalibrationProvenance",
     "ChangeMapGridContract",
     "ChangeMapSummary",
+    "ConfidenceAvailabilitySummary",
+    "ConfidenceDisplayPayload",
     "DatasetPermissionRecord",
     "DatasetSplitConfig",
     "EpochMetrics",
@@ -66,6 +82,7 @@ __all__ = [
     "ThresholdAndCalibrationConfig",
     "ThresholdProvenance",
     "TrainingConfig",
+    "apply_confidence_gate_to_case_dict",
     "attach_provenance_to_output",
     "build_inference_provenance",
     "build_provenance_from_config",
@@ -75,11 +92,16 @@ __all__ = [
     "compute_file_sha256",
     "compute_provenance_id",
     "compute_siamese_change_map",
+    "confidence_payload_from_change_map",
+    "confidence_payload_from_contract",
     "default_ml_config",
     "ensure_dataset_permitted",
+    "format_score_display_text",
     "load_ml_config",
     "load_siamese_checkpoint",
     "metrics_from_counts",
+    "resolve_confidence_availability",
     "run_training_pipeline",
+    "summarize_confidence_availability",
     "verify_output_provenance",
 ]
