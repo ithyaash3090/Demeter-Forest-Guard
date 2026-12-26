@@ -1,4 +1,5 @@
 import type { CaseRecord } from "./caseApi";
+import { Priority } from "./Priority";
 
 const DEFAULT_COVERAGE_GATE = 0.7;
 type Metric = number | null | undefined;
@@ -45,7 +46,7 @@ export function EvidenceMetrics({ record }: { record: CaseRecord }) {
         </div>
         <div>
           <dt>Calibrated confidence</dt>
-          <dd>{percentage(record.calibrated_confidence)}</dd>
+          <dd>{percentage(record.confidence_available === false ? null : record.calibrated_confidence)}</dd>
         </div>
         {record.model_score != null && Number.isFinite(record.model_score) && (
           <div>
@@ -66,6 +67,7 @@ export function EvidenceMetrics({ record }: { record: CaseRecord }) {
       {metrics?.state === "open_review" && metrics.flagged === 0 && (
         <p>The initial change mask is empty. Keep the alert open for review.</p>
       )}
+      <Priority record={record} />
     </section>
   );
 }
