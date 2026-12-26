@@ -1,0 +1,78 @@
+{
+  "release": "forest-change-v1",
+  "dataset_id": "Forest-Change",
+  "dataset_revision": "e8b25bf09c85ec85633d1b1b554f7bb23e47724d",
+  "archive_sha256": "424931a075f00f8cf21d4d2f622df688de559494844df4876b59bde13d3d855d",
+  "evaluation_sha256": "e4cfa5e6217faa8f7da8cc9fdc6c92538e35a45bcfce1de023d0c3017da3acd0",
+  "split_counts": {
+    "train": 232,
+    "val": 49,
+    "test": 53
+  },
+  "linked_groups": 25,
+  "scope_limitation": "Benchmark accuracy on Forest-Change cannot establish accuracy at Brazilian Sentinel-2 sites.",
+  "evaluation_split": "test",
+  "threshold_selected_on": "validation_only",
+  "threshold_on_calibrated": true,
+  "calibration_fitted_on": "validation_only",
+  "models": {
+    "rgb_diff_baseline": {
+      "model_version": "rgb-diff-1.0.0",
+      "checkpoint_sha256": null,
+      "provenance_id": "prov-98aba4022e9c1dcf",
+      "decision_threshold": 0.16,
+      "parameters": {
+        "method": "platt",
+        "slope": 1.56981092,
+        "intercept": 1.339545
+      },
+      "metrics": {
+        "tp": 59054,
+        "fp": 231273,
+        "tn": 11701027,
+        "fn": 219846,
+        "iou": 0.115753,
+        "precision": 0.203405,
+        "recall": 0.211739,
+        "f1": 0.207488,
+        "false_positive_rate": 0.019382
+      },
+      "cpu_pixel_delta": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 0
+      },
+      "reference_p95_ms": 6.2269
+    },
+    "siamese_unet_resnet34": {
+      "model_version": "siamese-unet-resnet34-1.0.0",
+      "checkpoint_sha256": "c90aa0106438e8849ad02ed29a818007ff94f4daa3915a3678d7e377acb995a6",
+      "provenance_id": "prov-269c3180cad89656",
+      "decision_threshold": 0.17,
+      "parameters": {
+        "method": "platt",
+        "slope": 1.41083708,
+        "intercept": -2.03008842
+      },
+      "metrics": {
+        "tp": 66846,
+        "fp": 126462,
+        "tn": 11805838,
+        "fn": 212054,
+        "iou": 0.164904,
+        "precision": 0.3458,
+        "recall": 0.239677,
+        "f1": 0.283121,
+        "false_positive_rate": 0.010598
+      },
+      "cpu_pixel_delta": {
+        "tp": 12,
+        "fp": 47,
+        "tn": -47,
+        "fn": -12
+      },
+      "reference_p95_ms": 335.9758
+    }
+  }
+}
