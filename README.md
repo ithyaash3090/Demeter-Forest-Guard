@@ -54,7 +54,9 @@ The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sent
 
 From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to reproduce the frontend checks. Use `npm run preview` to open the production build locally.
 
-The Phase 1 UI uses the API queue states `ranked`, `needs_clearer_imagery` and `open_review`. The case panel uses the report fields `case_id`, `version`, `source`, `source_id`, `alert_date` and `frames`. Each frame shows its `acquired` date and `stac_id`. Source details distinguish the simulated alert record from the Sentinel-2 imagery. Xingu and Tumucumaque have no independent alert date in these samples. Phase 4 connects the export route and its `exported_at`, `case`, `decision_history` and `disclaimer` fields.
+The Phase 1 UI uses the API queue states `ranked`, `needs_clearer_imagery` and `open_review`. The case panel uses the report fields `case_id`, `version`, `source`, `source_id`, `alert_date` and `frames`. Each frame shows its `acquired` date and `stac_id`. Source details distinguish the simulated alert record from the Sentinel-2 imagery. Xingu and Tumucumaque have no independent alert date in these samples. The live service supplies simulated alert dates for these two sites.
+
+Choose **Preview report** under Decision history. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
 
 ### Compare three dates locally
 
