@@ -82,7 +82,21 @@ class ChangeMapContract(BaseModel):
                 raise ValueError(
                     "confidence_reason is required when confidence_available is False"
                 )
+        elif self.score_type != "calibrated_probability":
+            raise ValueError(
+                "When confidence_available is True, score_type must be "
+                "'calibrated_probability'"
+            )
         return self
+
+    @property
+    def display_mode(self) -> Literal["change_score_only", "change_score_and_confidence"]:
+        """UI display mode implied by ``confidence_available``."""
+        return (
+            "change_score_and_confidence"
+            if self.confidence_available
+            else "change_score_only"
+        )
 
 
 def build_default_uncalibrated_contract(
