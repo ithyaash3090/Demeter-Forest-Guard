@@ -1,10 +1,11 @@
 import { MousePointerClick, Satellite } from "lucide-react";
 import type { ReactNode } from "react";
 import { queues, samples } from "./cases";
+import { ImageInspection } from "./ImageInspection";
 import { reportFields } from "./report";
 import { dateLabel, type SiteId, sites } from "./sites";
 
-const roleNames = { A: "Baseline", B: "Comparison", C: "Follow-up" };
+import "./inspection.css";
 
 export function CaseDetail({ selected, children }: { selected: SiteId | null; children?: ReactNode }) {
   if (!selected) {
@@ -26,17 +27,7 @@ export function CaseDetail({ selected, children }: { selected: SiteId | null; ch
         <span className={`status ${report.queue_state}`}>{queues[report.queue_state]}</span>
       </div>
       <p>{prompt}</p>
-      <ol className="frames">
-        {report.frames.map(({ role, acquired }) => (
-          <li key={role}>
-            <b>{role}</b>
-            <div>
-              {roleNames[role]}
-              <time dateTime={acquired}>{dateLabel(acquired)}</time>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} />
       <details key={selected}>
         <summary><Satellite aria-hidden="true" size={16} />{site.source} · Source details</summary>
         <p>Case {report.case_id} · Evidence v{report.version}</p>

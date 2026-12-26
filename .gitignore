@@ -44,3 +44,4 @@ credentials.json
 *.key
 .DS_Store
 Thumbs.db
+frontend/public/evidence/
