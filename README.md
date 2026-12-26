@@ -74,6 +74,20 @@ Select a date with the arrow keys. **Usable tile** and **Cloud cover** refer to 
 
 The cloud mask follows the [imagery classification policy](imagery/previews.py). The heatmap and outline use the [raw RGB difference baseline](ml/rgb_diff.py) against A, excluding unusable pixels on either date. The outline uses the detector’s default 0.5 threshold. A fire layer appears on C only when the existing [Global Forest Watch VIIRS sample](https://data.globalforestwatch.org/) for Pará in Q4 2026 includes points inside the tile from B through C. Missing detections in this limited sample cannot establish an absence of fire. Keep the underlying source terms and attribution with the imagery and fire data.
 
+### Five-case browser check
+
+After installing the backend requirements and building the frontend, run these optional checks from the repo root in your virtual environment. Playwright is only needed for this walkthrough.
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python -m scripts.check_review
+```
+
+The check serves the production build and FastAPI together on a temporary loopback port. It uses a new SQLite database and blocks external map tiles. It checks queue placement, source alerts, acquisition metadata, priority and report identity across BR051, BR012, Xingu, BR021 (FG-02) and Tumucumaque. A mismatch between supplied API frames and the site index pauses review and export.
+
+For a visual asset check, stage the previews **before** building and run `python -m scripts.check_review --require-images`. This checks decoded RGB images and aligned overlays at all 15 dates, including the clouded Xingu follow-up where change layers must be unavailable.
+
 ## Local Dataset Setup (For All Teammates)
 
 Raw datasets live locally under `datasets/` and are excluded from Git via [.gitignore](.gitignore) (`datasets/`, `*.tif`, `*.zip`, `*.pth`, `*.pt`, `*.db`, `.venv/`, etc.) so the repository stays lean and passes the **Budget Quality Check**.

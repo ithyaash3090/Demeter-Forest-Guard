@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { sites } from "./sites";
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class {
@@ -80,4 +81,21 @@ it("uses the API queue placement and keeps reported dates separate from imagery"
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
   expect(detail.getByText("Case BR051 · Evidence v3")).toBeTruthy();
   expect(detail.queryByText(/SEED-BR051/)).toBeNull();
+});
+
+it("keeps the case open but prevents acting on an acquisition from another site", async () => {
+  const record = {
+    case_id: "BR051", version: sites.BR051.version, source_id: "seed-01", source: "simulated",
+    alert_date: "2024-07-24", alerts: [], decisions: [],
+    frames: sites.BR051.frames.map(frame => frame.role === "C" ? sites.BR012.frames[2] : frame),
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url === "/api/cases/BR051"
+    ? Response.json(record) : new Response(null, { status: 404 })));
+  render(<App />);
+  const detail = within(screen.getByRole("region", { name: "Case details" }));
+  expect(await detail.findByText(/Saved evidence differs/)).toBeTruthy();
+  expect(detail.getByText("seed-01")).toBeTruthy();
+  expect(detail.queryByRole("region", { name: "Image inspection" })).toBeNull();
+  expect(detail.queryByRole("button", { name: "Save decision" })).toBeNull();
+  expect(detail.queryByRole("button", { name: "Preview report" })).toBeNull();
 });

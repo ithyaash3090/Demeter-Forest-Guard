@@ -4,6 +4,7 @@ import type { CaseRecord } from "./caseApi";
 import { type QueueState, queues, samples } from "./cases";
 import { ImageInspection } from "./ImageInspection";
 import { reportFields } from "./report";
+import { Review } from "./Review";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 import "./inspection.css";
@@ -27,6 +28,13 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
 
   const { title, prompt, alert } = samples[selected];
   const site = sites[selected];
+  const aligned = record?.frames === undefined || (
+    Array.isArray(record.frames) && record.version === site.version &&
+    record.frames.length === site.frames.length && site.frames.every((frame, index) => {
+      const live = record.frames?.[index];
+      return live?.role === frame.role && live.acquired === frame.acquired && live.stac_id === frame.stac_id;
+    })
+  );
   const report = reportFields(site, placement, record ?? alert);
   return (
     <section className="detail" aria-label="Case details" aria-live="polite">
@@ -37,7 +45,8 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
           : <span className="status open_review">Outside API queue</span>}
       </div>
       <p>{prompt}</p>
-      <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} />
+      {!aligned && <p role="alert">Saved evidence differs from the image index for this site. Review and export are paused until the images match.</p>}
+      {aligned && <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} />}
       <details key={selected}>
         <summary><Satellite aria-hidden="true" size={16} />{site.source} · Source details</summary>
         <p>Case {report.case_id} · Evidence v{record?.version ?? report.version}</p>
@@ -45,11 +54,12 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
         <p>Alert date · {report.alert_date
           ? <time dateTime={report.alert_date}>{dateLabel(report.alert_date)}</time>
           : "Unavailable"}</p>
-        {report.frames.map(({ role, stac_id }) => (
+        {aligned && report.frames.map(({ role, stac_id }) => (
           <p key={role}>{role} · <code>{stac_id}</code></p>
         ))}
       </details>
       {children}
+      {record && aligned && <Review key={record.case_id} record={record} />}
     </section>
   );
 }
