@@ -37,3 +37,5 @@ The case manifest intentionally leaves the alert date null. To produce a separat
 ## Single-command build
 
 With all four imagery PRs together and local inputs installed, run `python -m imagery.phase1 BR051`. For the alternate cloudy sample use `python -m imagery.phase1 para_hotspot_xingu --cloudy`. Each run checks the grid, validates metadata, rebuilds the ZIP, extracts it into a temporary directory and checks every digest. Use `python -m unittest discover -s tests -v` to exercise the same path on a miniature offline fixture without any satellite downloads.
+
+The single-command build follows the shared index by default. Xingu currently selects the December cloudy acquisition, and Tumucumaque selects the October clear acquisition. Use `--clear` or `--cloudy` to request an installer alternative. A different follow-up never changes the original index. The July sites have one C date each.

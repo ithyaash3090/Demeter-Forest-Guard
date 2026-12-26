@@ -49,3 +49,28 @@ class IntegrationTests(unittest.TestCase):
                 self.assertIsNone(manifest["alert_date"])
             original = archive.read_bytes()
             self.assertEqual(run("TEST", root, root / "results").read_bytes(), original)
+
+
+class RoutingTests(unittest.TestCase):
+    def test_july_and_cloudy_installer_can_share_one_index(self):
+        from imagery.phase1 import resolve_inputs
+        index = {"BR051": {}, "xingu": {"frames": [{}, {}, {"stac_id": "C2"}]}}
+        with TemporaryDirectory() as tmp:
+            datasets = Path(tmp)
+            folder = datasets / "brazil_hackathon"
+            folder.mkdir()
+            obs = dict(C_clear=dict(stac_id="C1", datetime="2026-09-26T12:00:00Z"),
+                       C_cloudy=dict(stac_id="C2"))
+            (folder / "manifest.json").write_text(json.dumps(
+                {"sites": [dict(site_id="xingu", observations=obs)]}))
+            self.assertEqual(resolve_inputs("xingu", index, None, datasets), (folder, True, index))
+            _, cloudy, alt = resolve_inputs("xingu", index, "clear", datasets)
+            self.assertFalse(cloudy)
+            self.assertEqual(alt["xingu"]["frames"][2]["stac_id"], "C1")
+            self.assertEqual(index["xingu"]["frames"][2]["stac_id"], "C2")
+            self.assertEqual(resolve_inputs("BR051", index)[0].name, "july_256")
+            with self.assertRaises(ValueError):
+                resolve_inputs("BR051", index, "cloudy")
+            index["xingu"]["frames"][2]["stac_id"] = "missing"
+            with self.assertRaises(ValueError):
+                resolve_inputs("xingu", index, None, datasets)
