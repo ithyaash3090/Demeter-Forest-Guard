@@ -92,6 +92,16 @@ For keyboard review, use **Tab** to reach the site selector and the arrow keys t
 
 For a visual asset check, stage the previews **before** building and run `python -m scripts.check_review --require-images`. This checks decoded RGB images and aligned overlays at all 15 dates, including the clouded Xingu follow-up where change layers must be unavailable.
 
+### Production demo and walkthrough
+
+Run `python -m scripts.serve_review` from the repository root after the frontend build. This serves the compiled app and FastAPI together at `http://127.0.0.1:8000`. Stop any existing service on that port first or choose `--port 8010`. The default SQLite file is `build/review-demo.sqlite3`. Pass `--db` or set `DEMETER_DB_PATH` to a persistent file outside the frontend build. Reuse that path on restart.
+
+For a team host, mount persistent storage and put access control in front of the demo. The API accepts reviewer input without authenticating users. Use only approved preview files and simulated decisions. The server accepts `PORT` and an explicit `--host` bind address. A local check does not establish that the hosted service or its storage is working.
+
+With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in `build/`. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
+
+The browser and API tests exercise local builds. Before hosted sign-off, reopen the deployed URL in a clean browser and repeat the five-site, keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that the original decisions are still there.
+
 ## Local Dataset Setup (For All Teammates)
 
 Raw datasets live locally under `datasets/` and are excluded from Git via [.gitignore](.gitignore) (`datasets/`, `*.tif`, `*.zip`, `*.pth`, `*.pt`, `*.db`, `.venv/`, etc.) so the repository stays lean and passes the **Budget Quality Check**.
