@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_permissions": [
+    {
+      "dataset_id": "Forest-Change",
+      "source_url": "https://huggingface.co/datasets/JimmyBrocko/Forest-Change",
+      "license": "MIT",
+      "pinned_revision": "e8b25bf09c85ec85633d1b1b554f7bb23e47724d",
+      "sha256": "424931a075f00f8cf21d4d2f622df688de559494844df4876b59bde13d3d855d",
+      "permitted_for_training": true,
+      "permitted_for_evaluation": true,
+      "keep_separate_from_forest_change": false,
+      "requires_group_isolation": true,
+      "scope_limitation": "Benchmark accuracy on Forest-Change cannot establish accuracy at Brazilian Sentinel-2 sites."
+    },
+    {
+      "dataset_id": "JL1-CD-Trees",
+      "source_url": "https://huggingface.co/datasets/JimmyBrocko/JL1-CD-Trees",
+      "license": "MIT (verify upstream circleLZY/JL1-CD terms before commercial or redistribution use)",
+      "pinned_revision": null,
+      "sha256": null,
+      "permitted_for_training": false,
+      "permitted_for_evaluation": false,
+      "keep_separate_from_forest_change": true,
+      "requires_group_isolation": true,
+      "scope_limitation": "Labels cover broader sub-meter tree and urban changes; keep strictly separate from Forest-Change and Brazilian alert triage."
+    }
+  ],
+  "primary_split": {
+    "dataset_id": "Forest-Change",
+    "linked_groups": 25,
+    "train_pairs": 232,
+    "val_pairs": 49,
+    "test_pairs": 53,
+    "enforce_group_isolation": true,
+    "isolated_from_brazil_sites": true
+  },
+  "auxiliary_datasets": [
+    "JL1-CD-Trees"
+  ],
+  "change_map": {
+    "width": 512,
+    "height": 512,
+    "pixel_size_m": 10.0,
+    "crs_family": "UTM",
+    "nodata_value": null
+  },
+  "model": {
+    "primary_model": "rgb_diff_baseline",
+    "encoder": "resnet34",
+    "shared_weights": true,
+    "input_channels": 3,
+    "rgb_fallback_enabled": true
+  },
+  "calibration": {
+    "score_type": "raw_change_score",
+    "decision_threshold": 0.5,
+    "threshold_selected_on": "baseline_heuristic",
+    "calibration_method": "none",
+    "calibration_fitted_on": "none",
+    "confidence_available": false
+  }
+}
