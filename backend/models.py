@@ -134,7 +134,33 @@ class CaseSummary(BaseModel):
     protected_area: str | None = None
     nearby_fire_count: int = 0
     alert_count: int = 1
+    distinct_alert_dates: int = 1
     latest_decision: DecisionRecord | None = None
+
+
+class DateTimelineSummary(BaseModel):
+    """Explicit separation between report alert dates and image acquisition dates."""
+
+    alert_dates: list[date]
+    distinct_alert_date_count: int
+    first_alert_date: date
+    last_alert_date: date
+    acquisition_dates: dict[FrameRole, date]
+    baseline_to_alert_days: int | None = None
+    alert_to_followup_days: int | None = None
+
+
+class CoverageBreakdown(BaseModel):
+    """Explainable coverage, persistence, and <70% threshold breakdown."""
+
+    coverage_ab_pct: float | None = None
+    coverage_followup_pct: float | None = None
+    persistence_pct: float | None = None
+    threshold_pct: float = 70.0
+    passes_ab_gate: bool
+    passes_followup_gate: bool
+    hold_reasons: list[str] = Field(default_factory=list)
+    explanation: str
 
 
 class CasesListResponse(BaseModel):
@@ -155,6 +181,8 @@ class CaseDetailResponse(CaseSummary):
     decisions: list[DecisionRecord] = Field(default_factory=list)
     missing_inputs: list[str] = Field(default_factory=list)
     priority_breakdown: list[PriorityBreakdownItem] = Field(default_factory=list)
+    dates_summary: DateTimelineSummary | None = None
+    coverage_breakdown: CoverageBreakdown | None = None
 
     @model_validator(mode="after")
     def validate_chronological_frames(self) -> CaseDetailResponse:
