@@ -6,6 +6,16 @@ export interface SourceReport {
   longitude: number | null;
 }
 
+export interface CaseMetrics {
+  coverage_ab: number | null;
+  coverage_followup: number | null;
+  persistence: number | null;
+  flagged: number | null;
+  visible: number | null;
+  persistent: number | null;
+  state: "eligible" | "needs_clearer_imagery" | "open_review";
+}
+
 export interface CaseRecord {
   case_id: string;
   source_id: string;
@@ -13,6 +23,9 @@ export interface CaseRecord {
   version: number;
   source: string;
   alerts: SourceReport[];
+  metrics?: CaseMetrics;
+  calibrated_confidence?: number | null;
+  model_score?: number | null;
 }
 
 export type CaseResult =

@@ -150,3 +150,11 @@ details code { overflow-wrap: anywhere; }
 .source-reports ul { list-style: none; padding: 0; }
 .source-reports li { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 14px; }
 .source-reports code { overflow-wrap: anywhere; }
+
+.evidence-metrics { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+.evidence-metrics h3 { margin: 0; font-size: 15px; }
+.evidence-metrics dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; margin-bottom: 0; }
+.evidence-metrics dl div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.evidence-metrics dt { font-size: 13px; }
+.evidence-metrics dd { margin: 6px 0 0; font-size: 19px; font-weight: 650; }
+.evidence-metrics .metric-description { font-weight: 400; font-size: 12px; color: var(--muted); }
