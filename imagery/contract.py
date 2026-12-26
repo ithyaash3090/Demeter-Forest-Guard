@@ -41,7 +41,7 @@ def _validate(case, index):
             if case[key] != site[key]:
                 raise ValueError(f"Shared index differs on {key}")
         for f, ref in zip(frames, site["frames"], strict=True):
-            if (f["role"], f["acquired"], f["index_scene_id"]) != (
+            if (f["role"], f["acquired"], f.get("index_scene_id", f["stac_id"])) != (
                 ref["role"], ref["acquired"], ref["stac_id"]
             ):
                 raise ValueError("Frame does not match the shared index")

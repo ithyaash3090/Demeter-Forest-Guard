@@ -63,6 +63,16 @@ class ContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside"):
             validate_case(case, index)
 
+    def test_native_catalog_ids_and_alternate_followup(self):
+        case = sample()
+        case["bbox_wgs84"] = [-53, -8, -52, -7]
+        refs = [dict(frame) for frame in case["frames"]]
+        index = {"TEST": dict(case, frames=refs, latitude=-7.5, longitude=-52.5)}
+        validate_case(case, index)
+        refs[2]["stac_id"] = "S2B_22MDB_20250701_0_L2A"
+        with self.assertRaisesRegex(ValueError, "shared index"):
+            validate_case(case, index)
+
     def test_detect_tampering(self):
         import hashlib
         from pathlib import Path
