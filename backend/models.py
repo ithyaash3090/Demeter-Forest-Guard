@@ -127,10 +127,14 @@ class CaseSummary(BaseModel):
     queue_state: QueueState
     priority_score: float | None = None
     priority_max: float = 100.0
+    raw_priority_points: float | None = None
+    available_priority_max: float = 100.0
     hectares: float | None = None
     metrics: ImageryMetrics
     model_score: float | None = None
     calibrated_confidence: float | None = None
+    confidence_available: bool = False
+    confidence_note: str | None = None
     protected_area: str | None = None
     nearby_fire_count: int = 0
     alert_count: int = 1
