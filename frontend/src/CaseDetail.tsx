@@ -37,7 +37,7 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
   );
   const report = reportFields(site, placement, record ?? alert);
   return (
-    <section className="detail" aria-label="Case details" aria-live="polite">
+    <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
       <div className="detail-heading">
         <h2>{title}</h2>
         {report.queue_state
@@ -62,7 +62,7 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}
-      {record?.frames && aligned && <Review key={record.case_id} record={record} />}
+      {record?.frames && aligned && <Review key={`review-${record.case_id}`} record={record} />}
     </section>
   );
 }

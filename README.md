@@ -88,6 +88,8 @@ python -m scripts.check_review
 
 The check serves the production build and FastAPI together on a temporary loopback port. It uses a new SQLite database and blocks external map tiles. It checks queue placement, source alerts, acquisition metadata, priority and report identity across BR051, BR012, Xingu, BR021 (FG-02) and Tumucumaque. The check then saves two simulated reviews on BR021, reloads the page and compares the timeline with both API receipts and the original evidence. Only the site identifier is kept in the URL. On a phone-sized viewport, the walkthrough downloads both files and checks the case and decision IDs, action, reviewer, reason, notes, timestamp and evidence version against the screen. It also checks the FastAPI HTML response and runs `python -m backend.exports` against the disposable database, reading both CLI files back before cleanup. A mismatch between supplied API frames and the site index pauses review and export.
 
+For keyboard review, use **Tab** to reach the site selector and the arrow keys to choose a site. Press **Tab** again and **Enter** on **Skip to case evidence**. Use arrow keys on acquisition dates, **Space** on layers, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
+
 For a visual asset check, stage the previews **before** building and run `python -m scripts.check_review --require-images`. This checks decoded RGB images and aligned overlays at all 15 dates, including the clouded Xingu follow-up where change layers must be unavailable.
 
 ## Local Dataset Setup (For All Teammates)

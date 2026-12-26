@@ -146,3 +146,23 @@ it("recovers unavailable services independently without clearing the draft decis
   expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Keep this draft");
   expect(screen.queryByRole("button", { name: "Retry queues" })).toBeNull();
 });
+
+it("provides a keyboard route past the map and identifies the selected case in text", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const selector = screen.getByRole("combobox", { name: "Site" });
+  await user.tab();
+  expect(document.activeElement).toBe(selector);
+  await user.tab();
+  const jump = screen.getByRole("link", { name: "Skip to case evidence" });
+  expect(document.activeElement).toBe(jump);
+  const detail = screen.getByRole("region", { name: "Case details" });
+  expect(jump.getAttribute("href")).toBe(`#${detail.id}`);
+  expect(detail.tabIndex).toBe(-1);
+  await user.selectOptions(selector, "BR021");
+  const selected = screen.getByRole("button", { name: /BR021 Grove perimeter/ });
+  expect(within(selected).getByText("Selected")).toBeTruthy();
+  await user.selectOptions(selector, "");
+  expect(screen.queryByRole("link", { name: "Skip to case evidence" })).toBeNull();
+  expect(screen.queryByText("Selected")).toBeNull();
+});
