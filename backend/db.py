@@ -21,6 +21,7 @@ from .models import (
     CaseSummary,
     CoverageBreakdown,
     DateTimelineSummary,
+    DecisionCreateRequest,
     DecisionRecord,
     FrameRecord,
     GridSpec,
@@ -810,4 +811,51 @@ def _build_coverage_breakdown(
         passes_followup_gate=passes_c,
         hold_reasons=list(evaluation.hold_reasons),
         explanation=explanation,
+    )
+
+
+def record_decision(
+    conn: sqlite3.Connection,
+    case_id: str,
+    payload: DecisionCreateRequest,
+) -> DecisionRecord | None:
+    """Append a reviewer decision to SQLite without overwriting earlier history or alerts."""
+    row = conn.execute(
+        "SELECT evidence_version FROM cases WHERE case_id = ?",
+        (case_id,),
+    ).fetchone()
+    if row is None:
+        return None
+
+    created_at = utc_now_iso()
+    evidence_version = int(row["evidence_version"])
+    cursor = conn.execute(
+        """
+        INSERT INTO decisions (
+            case_id, action, reviewer, reason, notes, evidence_version, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            case_id,
+            payload.action,
+            payload.reviewer,
+            payload.reason,
+            payload.notes.strip(),
+            evidence_version,
+            created_at,
+        ),
+    )
+    conn.execute(
+        "UPDATE cases SET updated_at = ? WHERE case_id = ?",
+        (created_at, case_id),
+    )
+    return DecisionRecord(
+        decision_id=int(cursor.lastrowid),
+        case_id=case_id,
+        action=payload.action,
+        reviewer=payload.reviewer,
+        reason=payload.reason,
+        notes=payload.notes.strip(),
+        evidence_version=evidence_version,
+        created_at=created_at,
     )
