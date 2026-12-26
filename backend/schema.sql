@@ -75,7 +75,44 @@ CREATE TABLE IF NOT EXISTS decisions (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS evidence_snapshots (
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    evidence_version INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    alert_date TEXT NOT NULL,
+    queue_state TEXT NOT NULL,
+    priority_score REAL,
+    coverage_ab REAL,
+    coverage_followup REAL,
+    persistence REAL,
+    flagged_pixels INTEGER,
+    visible_pixels INTEGER,
+    persistent_pixels INTEGER,
+    captured_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, evidence_version)
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_decision_update
+BEFORE UPDATE ON decisions
+BEGIN
+    SELECT RAISE(ABORT, 'decisions table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_decision_delete
+BEFORE DELETE ON decisions
+BEGIN
+    SELECT RAISE(ABORT, 'decisions table is append-only; deletes are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_snapshot_update
+BEFORE UPDATE ON evidence_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'evidence_snapshots table is immutable; updates are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
 CREATE INDEX IF NOT EXISTS idx_decisions_case_id ON decisions (case_id, decision_id ASC);
+CREATE INDEX IF NOT EXISTS idx_snapshots_case_id ON evidence_snapshots (case_id, evidence_version ASC);
