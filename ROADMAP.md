@@ -105,7 +105,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P3-T3: Decision Workflow** | `[P3-T3]` Implement `POST /api/cases/{id}/decision` (escalate, monitor, request image, dismiss + reason). | `[P3-T3]` Build dismissal & decision form requiring a reason while preserving the original alert. | `[P3-T3]` Attach model version, threshold and calibration provenance tags to inference outputs. | `[P3-T3]` Render styled change heatmaps and boundary overlays for all priority demo sites. |
 | **P3-T4: Phase 3 Checkpoint** | `[P3-T4]` Test cloudy unranked gating and verify duplicate same-day pins do not inflate priority. | `[P3-T4]` Build decision history timeline showing reviewer, timestamp, reason and evidence version. | `[P3-T4]` Report held-out IoU, precision, recall, F1 and false-positive rate on test split. | `[P3-T4]` Package BR051, BR012, Xingu, BR021/FG-02 and Tumucumaque imagery bundles for API. |
 
-- [ ] Phase 3 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 3 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
