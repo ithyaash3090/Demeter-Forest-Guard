@@ -1,0 +1,191 @@
+name: Demeter PR & Main CI Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - edited
+  push:
+    branches:
+      - main
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  budget-quality-check:
+    name: Budget Quality Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run budget quality check
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python .github/scripts/budget_check.py
+
+  ci-quality-check:
+    name: CI Quality Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run core repository & documentation quality checks
+        run: python .github/scripts/quality_check.py
+
+      - name: Run Python lint and test suite (when present)
+        shell: bash
+        run: |
+          if [ -f "requirements.txt" ]; then
+            python -m pip install --upgrade pip
+            pip install -r requirements.txt
+          elif [ -f "backend/requirements.txt" ]; then
+            python -m pip install --upgrade pip
+            pip install -r backend/requirements.txt
+          elif [ -f "imagery/requirements.txt" ]; then
+            python -m pip install --upgrade pip
+            pip install -r imagery/requirements.txt
+          fi
+
+          if python -m ruff --version >/dev/null 2>&1; then
+            python -m ruff check .
+          fi
+
+          if [ -d "tests" ]; then
+            python -m unittest discover -s tests -v
+          fi
+
+          if [ -d "backend/tests" ] || find . -maxdepth 3 \( -name "test_*.py" -o -name "*_test.py" \) | grep -q .; then
+            if python -m pytest --version >/dev/null 2>&1; then
+              python -m pytest
+            fi
+          fi
+
+      - name: Detect Node.js frontend project
+        id: node_detect
+        shell: bash
+        run: |
+          if [ -f "package.json" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ -f "frontend/package.json" ]; then
+            echo "dir=frontend" >> "$GITHUB_OUTPUT"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js (when frontend exists)
+        if: steps.node_detect.outputs.found == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run frontend lint, test and build (when present)
+        if: steps.node_detect.outputs.found == 'true'
+        working-directory: ${{ steps.node_detect.outputs.dir }}
+        shell: bash
+        run: |
+          if [ -f "package-lock.json" ]; then
+            npm ci
+          else
+            npm install
+          fi
+          npm run --if-present lint
+          npm run --if-present typecheck
+          npm test --if-present
+          npm run --if-present build
+
+  merge-to-main-check:
+    name: Merge to Main CI Check
+    needs:
+      - budget-quality-check
+      - ci-quality-check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify upstream CI checks passed thoroughly
+        shell: bash
+        run: |
+          echo "Budget Quality Check: ${{ needs.budget-quality-check.result }}"
+          echo "CI Quality Check: ${{ needs.ci-quality-check.result }}"
+          if [ "${{ needs.budget-quality-check.result }}" != "success" ] || [ "${{ needs.ci-quality-check.result }}" != "success" ]; then
+            echo "Cannot merge to main: both Budget Quality Check and CI Quality Check must pass."
+            exit 1
+          fi
+
+      - name: Checkout repository for merge readiness verification
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify merge readiness against main
+        shell: bash
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --check
+          python .github/scripts/quality_check.py
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if [ "${PR_DRAFT}" = "true" ]; then
+              echo "Draft PRs cannot be merged to main."
+              exit 1
+            fi
+            if echo "${PR_TITLE}" | grep -iEq '(^|[^a-z])(WIP|DO NOT MERGE)([^a-z]|$)'; then
+              echo "PR title marks it as not ready to merge: ${PR_TITLE}"
+              exit 1
+            fi
+
+            git fetch origin main
+            if ! git merge-tree --write-tree origin/main "${PR_HEAD_SHA}" >/dev/null 2>&1; then
+              echo "Merge conflict detected when testing merge into origin/main."
+              exit 1
+            fi
+            echo "Trial merge into origin/main succeeded cleanly with zero conflicts."
+          fi
+
+      - name: Publish merge gate summary
+        shell: bash
+        run: |
+          {
+            echo "### Merge to Main CI Check"
+            echo "- **Budget Quality Check:** \`${{ needs.budget-quality-check.result }}\`"
+            echo "- **CI Quality Check:** \`${{ needs.ci-quality-check.result }}\`"
+            echo "- **Merge Readiness:** **PASSED** — Any team member may merge into \`main\`."
+          } >> "$GITHUB_STEP_SUMMARY"

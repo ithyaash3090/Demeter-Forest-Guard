@@ -1,6 +1,18 @@
+## Task & Phase Reference
+
+- **Phase:** `Phase <1-7>`
+- **Task ID:** `P<1-7>-T<1-4>`
+- **Member:** `<Ithyaash S / Pranav Prasad K / Dwaragesh K / Bavan Vijaya Raja M K>`
+
 ## Change and handoff
 
 What changed, which case did you use, and who needs to update their integration?
+
+## CI & Merge Readiness
+
+- [ ] **Budget Quality Check** passes (within file/diff size budget, no cache/secrets/build artifacts)
+- [ ] **CI Quality Check** passes (docs/links, lint, syntax, and tests)
+- [ ] **Merge to Main CI Check** passes (clean merge with `main`, no WIP/draft status)
 
 ## Verification
 

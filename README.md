@@ -1,23 +1,62 @@
 # Demeter - Forest Guard
 
-**Team Texperts · HLT-EI-13 · Forest-cover alert triage**
+**Forest-cover alert triage** · HyperLearningTech Winter Hackathon ’26
 
-HyperLearningTech Winter Hackathon ’26 · Environmental Innovation
+## Project & Team Identity
+
+| Field | Details |
+| --- | --- |
+| **Team Name** | **Team Texperts** |
+| **Problem Statement ID** | **HLT-EI-13** |
+| **Category** | **Environmental Innovation** |
+| **Team Lead** | **Ithyaash S** |
+| **Repository Roadmap** | [ROADMAP.md](ROADMAP.md) (7 Phases · 4 Tasks/Phase · 4 PRs/Phase per Member) |
 
 **Which alerts warrant a field visit?** Demeter will help forest officers compare satellite images, see whether a change persists and record why they chose to investigate, wait or dismiss an alert.
 
 At **BR051 in Brazil**, the share of pixels classified as vegetation fell from **95.3%** in July 2023 to **15.2%** in July 2025. The fields turned brown while the forest edge remained visible. The vegetation class includes crops and grass. An officer needs to see *where* the change occurred before sending a team.
 
-This is the proposed workflow. The [build roadmap](ROADMAP.md) lists each team member’s handoffs, milestones and acceptance tests.
+This is the proposed workflow. The [build roadmap](ROADMAP.md) lists the 7 execution phases, 4 tasks per phase, per-member PR workflow, handoffs, milestones and acceptance tests.
 
-## Team and responsibilities
+## Team Members, Lead & Roles
 
-| Team member | Responsibilities | Why this matters |
-| --- | --- | --- |
-| **Ithyaash S** | **Team lead and backend.** Owns alert grouping, scoring, FastAPI, SQLite and integration. | Officers can see why a case ranks highly and recover every earlier decision. |
-| **Pranav Prasad K** | **Product, frontend and demo.** Builds the React and Leaflet map, queues, image controls and report export. Leads the walkthrough. | Officers can check the original images, explain a decision and hand the case to a colleague. |
-| **Dwaragesh K** | **Machine learning and calibration.** Compares a Siamese U-Net with RGB difference and tests on held-out images. | Reviewers can see what the model misses and when a confidence percentage is justified. |
-| **Bavan Vijaya Raja M K** | **Geospatial analysis and imagery.** Owns the [three-date imagery handoff](#bavans-imagery-plan), valid-pixel masks, coverage checks and overlays. | Officers can see where change occurred and whether the follow-up was clear enough to judge it. |
+**Team Lead:** **Ithyaash S** leads **Team Texperts**, coordinating architecture, integration checkpoints, backend delivery and final submission sign-off.
+
+| Team Member | Role | Responsibilities | Why This Matters |
+| --- | --- | --- | --- |
+| **Ithyaash S** | **Team Lead & Backend** | Leads the team and integration checkpoints; owns alert grouping, scoring, FastAPI, SQLite and exports. | Officers can see why a case ranks highly and recover every earlier decision. |
+| **Pranav Prasad K** | **Product, Frontend & Demo** | Builds the React and Leaflet map, queues, image controls and report export. Leads the walkthrough. | Officers can check the original images, explain a decision and hand the case to a colleague. |
+| **Dwaragesh K** | **Machine Learning & Calibration** | Compares a Siamese U-Net with RGB difference and tests on held-out images. | Reviewers can see what the model misses and when a confidence percentage is justified. |
+| **Bavan Vijaya Raja M K** | **Geospatial Analysis & Imagery** | Owns the [three-date imagery handoff](#bavans-imagery-plan), valid-pixel masks, coverage checks and overlays. | Officers can see where change occurred and whether the follow-up was clear enough to judge it. |
+
+## Execution Cadence & PR Workflow
+
+Work is organized into **7 Phases** in [ROADMAP.md](ROADMAP.md), with **4 tasks per phase**:
+
+- Every team member (**Ithyaash S**, **Pranav Prasad K**, **Dwaragesh K**, **Bavan Vijaya Raja M K**) creates **1 Pull Request (PR) for each task** in their area of ownership.
+- **Per phase:** 4 tasks × 1 PR per member = **4 PRs per member** (**16 PRs per phase** across the team).
+- **Across all 7 phases:** **28 PRs per member** (**112 PRs total**).
+- **Required CI & Merge Gate ([ci-checks.yml](.github/workflows/ci-checks.yml) & [ci.yml](.github/workflows/ci.yml)):** Every PR to `main` runs **Budget Quality Check** and **CI Quality Check**, followed by **Merge to Main CI Check** (alongside **PR checks**). Only when all checks thoroughly pass can the PR be merged into `main`, and **any team member can merge into `main`** (0 required reviewer approvals).
+
+## Local Dataset Setup (For All Teammates)
+
+Raw datasets live locally under `datasets/` and are excluded from Git via [.gitignore](.gitignore) (`datasets/`, `*.tif`, `*.zip`, `*.pth`, `*.pt`, `*.db`, `.venv/`, etc.) so the repository stays lean and passes the **Budget Quality Check**.
+
+Each teammate can install the exact same datasets locally from the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-datasets.txt
+python scripts/setup_datasets.py --all
+```
+
+To verify your local `datasets/` bundle (`datasets/brazil_hackathon/` ~42.7 MB + `datasets/Forest-Change/Forest-Change-dataset.zip` ~22.5 MB):
+
+```powershell
+python scripts/setup_datasets.py --verify
+```
 
 ## Bavan's imagery plan
 
@@ -47,9 +86,9 @@ On Linux or macOS use `.venv/bin/python` for the last three commands. Open `buil
 
 ## Pull requests and delivery
 
-Use a feature branch and open a PR against `main`. [Demeter CI](.github/workflows/ci.yml) checks the PR diff, lints workflows, runs the imagery tests and builds both cases. Successful runs on `main` publish a seven-day simulated imagery artifact in GitHub Actions. This delivers test data only. The API and frontend still need build commands and hosting targets.
+Use a feature branch and open a PR against `main`. [Demeter PR & Main CI Checks](.github/workflows/ci-checks.yml) enforces **Budget Quality Check**, **CI Quality Check**, and **Merge to Main CI Check**, while [Demeter CI](.github/workflows/ci.yml) checks the PR diff, lints workflows, runs the imagery tests and builds both simulated cases. Successful runs on `main` publish a seven-day simulated imagery artifact in GitHub Actions. This delivers test data only. The API and frontend still need build commands and hosting targets.
 
-After the first successful run, a repository administrator can require **PR checks** before merging. See [AGENTS.md](AGENTS.md) for project context and handoff rules.
+After the first successful run, a repository administrator can require **Budget Quality Check**, **CI Quality Check**, **Merge to Main CI Check**, and **PR checks** before merging, with 0 required reviewer approvals so any teammate can merge to `main`. See [AGENTS.md](AGENTS.md) for project context and handoff rules.
 
 ## How an officer will review a case
 
@@ -70,4 +109,4 @@ The proposed **investigation priority** gives up to 30 points for change strengt
 - **Alerts.** A separate sample has 845 candidate points derived from changes in the Sentinel-2 vegetation index (NDVI). Label these separately from [Global Forest Watch](https://data.globalforestwatch.org/datasets/gfw::integrated-deforestation-alerts/about) summaries and simulated reports. The points have no verified field outcomes.
 - **Evaluation.** Use [Forest-Change](https://huggingface.co/datasets/JimmyBrocko/Forest-Change) only if its terms permit the intended use. Keep [JL1-CD-Trees](https://huggingface.co/datasets/JimmyBrocko/JL1-CD-Trees) separate because its labels cover broader changes. Benchmark results cannot establish accuracy at the Brazilian sites.
 
-The team used ChatGPT and Codex to help with research, planning, documentation, imagery fixtures, tests and CI setup.
+The team used ChatGPT and Codex to help with research, planning and documentation.

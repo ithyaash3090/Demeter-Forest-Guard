@@ -1,15 +1,46 @@
+# Datasets & generated geospatial / ML artifacts (keep local; install via scripts/setup_datasets.py)
+datasets/
+data/
+data/raw/
+Forest-Change/
+Forest-Change-dataset/
+Forest-Change-dataset.zip
+*.zip
+*.tif
+*.tiff
+*.parquet
+*.part
+*.pth
+*.pt
+*.safetensors
+*.sqlite*
+*.db
+runs/
+tmp/
+
+# Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+
+# Frontend / Node
+node_modules/
+.next/
+
+# Secrets & OS files
 .env
 .env.*
 !.env.example
-node_modules/
-dist/
-build/
-data/raw/
-*.sqlite*
-*.tiff
-*.tif
+credentials.json
+*.pem
+*.key
 .DS_Store
+Thumbs.db
