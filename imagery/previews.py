@@ -10,6 +10,19 @@ from PIL import Image
 
 from .evidence import validate_sequence
 
+CLASSES = (
+    "No data", "Defective", "Dark area", "Cloud shadow", "Vegetation",
+    "Bare or built", "Water", "Unclassified", "Medium cloud", "High cloud",
+    "Cirrus", "Snow or ice",
+)
+COLORS = ("101820", "EE5599", "39334D", "766697", "19764E", "E8B973",
+          "1675B5", "888F98", "CAD2D9", "FFFFFF", "9CE0F0", "E8FCFF")
+
+
+def class_map(scl):
+    palette = np.array([list(bytes.fromhex(color)) for color in COLORS], dtype=np.uint8)
+    return palette[scl]
+
 
 def classify(scl):
     # Match the team installer, including SCL 7 (unclassified).
@@ -36,14 +49,23 @@ def render(folder, frame):
     valid, cloud = classify(scl)
     rgba = np.zeros((*scl.shape, 4), dtype=np.uint8)
     rgba[cloud] = [255, 255, 255, 175]
-    outputs = dict(image=layers["rgb"].transpose(1, 2, 0), valid=valid.astype("uint8") * 255,
+    outputs = dict(image=layers["rgb"].transpose(1, 2, 0), classification=class_map(scl),
+                   valid=valid.astype("uint8") * 255,
                    cloud=rgba, cloud_mask=cloud.astype("uint8") * 255)
     paths = {}
+    destination = folder / frame["role"]
+    if destination.is_symlink() or not destination.resolve().is_relative_to(folder.resolve()):
+        raise ValueError("Preview folder is outside the case")
+    destination.mkdir(exist_ok=True)
     for name, values in outputs.items():
         paths[name] = f"{frame['role']}/{name}.png"
-        Image.fromarray(values).save(folder / paths[name])
+        output = folder / paths[name]
+        if output.is_symlink():
+            raise ValueError("Preview cannot replace a linked file")
+        Image.fromarray(values).save(output)
     counts = np.bincount(scl.ravel(), minlength=12)
     return dict(frame, **paths, scl_counts={str(i): int(n) for i, n in enumerate(counts)},
+                vegetation_fraction=float(counts[4] / scl.size),
                 valid_pixels=int(valid.sum()), cloud_pixels=int(cloud.sum()),
                 valid_fraction=float(valid.mean()), cloud_fraction=float(cloud.mean()),
                 shadow_fraction=float((scl == 3).mean()), nodata_fraction=float((scl == 0).mean()),
@@ -56,6 +78,8 @@ def previews(folder):
     case["frames"] = [render(folder, f) for f in case["frames"]]
     case["overlays"] = {f["role"]: f["cloud"] for f in case["frames"]}
     case["mask_policy"] = {"valid_scl": [4, 5, 6, 7], "cloud_scl": [8, 9, 10]}
+    case["scl_legend"] = [{"value": i, "label": label, "color": "#" + COLORS[i]}
+                          for i, label in enumerate(CLASSES)]
     (folder / "previews.json").write_text(json.dumps(case, indent=2) + "\n", encoding="utf-8")
     return case
 
