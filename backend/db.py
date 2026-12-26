@@ -12,6 +12,7 @@ from pathlib import Path
 
 from imagery.demo import build as build_demo_case
 
+from .clustering import AlertPoint, group_alerts_dbscan
 from .models import (
     CaseDetailResponse,
     CasesListResponse,
@@ -333,6 +334,26 @@ def seed_default_cases(conn: sqlite3.Connection, imagery_dir: Path | None = None
             "priority_max": 100.0,
             "hectares": None,
             "nearby_fire_count": 0,
+            "alerts": [
+                {
+                    "source_alert_id": "SEED-BR021-01",
+                    "source": "simulated-seed",
+                    "alert_date": "2024-07-22",
+                    "latitude": -9.4273945,
+                    "longitude": -50.2190203,
+                    "changed_pixels": 110,
+                    "ndvi_drop": 0.28,
+                },
+                {
+                    "source_alert_id": "SEED-BR021-02",
+                    "source": "simulated-seed",
+                    "alert_date": "2024-07-28",
+                    "latitude": -9.4252360,
+                    "longitude": -50.2190203,
+                    "changed_pixels": 70,
+                    "ndvi_drop": 0.24,
+                },
+            ],
             "metrics": {
                 "coverage_ab": 0.95,
                 "coverage_followup": 0.91,
@@ -343,12 +364,82 @@ def seed_default_cases(conn: sqlite3.Connection, imagery_dir: Path | None = None
                 "state": "eligible",
             },
         },
+        "para_hotspot_xingu": {
+            "title": "Xingu · Cloudy follow-up held for clearer imagery",
+            "source_id": "SEED-XINGU-01",
+            "alert_date": "2026-09-16",
+            "priority_score": None,
+            "priority_max": 100.0,
+            "hectares": None,
+            "nearby_fire_count": 3,
+            "missing_inputs": ["clear_followup_imagery"],
+            "metrics": {
+                "coverage_ab": 0.9999,
+                "coverage_followup": 0.0,
+                "persistence": None,
+                "flagged": 240,
+                "visible": 0,
+                "persistent": None,
+                "state": "needs_clearer_imagery",
+            },
+        },
+        "tumucumaque_pa": {
+            "title": "Tumucumaque · Protected area baseline check",
+            "source_id": "SEED-TUMUCUMAQUE-01",
+            "alert_date": "2026-10-21",
+            "priority_score": None,
+            "priority_max": 100.0,
+            "hectares": None,
+            "protected_area": "Parque Nacional Montanhas do Tumucumaque",
+            "nearby_fire_count": 0,
+            "metrics": {
+                "coverage_ab": 0.9879,
+                "coverage_followup": None,
+                "persistence": None,
+                "flagged": 0,
+                "visible": None,
+                "persistent": None,
+                "state": "open_review",
+            },
+        },
     }
 
     for site_id, cfg in stub_configs.items():
         if site_id not in sites_index:
             continue
         site_meta = sites_index[site_id]
+        raw_alerts = cfg.get("alerts")
+        grouped_alerts = raw_alerts
+        if raw_alerts:
+            clusters = group_alerts_dbscan(
+                [
+                    AlertPoint(
+                        source_alert_id=a["source_alert_id"],
+                        source=a["source"],
+                        alert_date=a["alert_date"],
+                        latitude=a["latitude"],
+                        longitude=a["longitude"],
+                        changed_pixels=a.get("changed_pixels"),
+                        ndvi_drop=a.get("ndvi_drop"),
+                        site_id=site_id,
+                    )
+                    for a in raw_alerts
+                ]
+            )
+            if clusters:
+                grouped_alerts = [
+                    {
+                        "source_alert_id": m.source_alert_id,
+                        "source": m.source,
+                        "alert_date": m.alert_date,
+                        "latitude": m.latitude,
+                        "longitude": m.longitude,
+                        "changed_pixels": m.changed_pixels,
+                        "ndvi_drop": m.ndvi_drop,
+                    }
+                    for m in clusters[0].alerts
+                ]
+
         upsert_case(
             conn,
             {
@@ -364,7 +455,10 @@ def seed_default_cases(conn: sqlite3.Connection, imagery_dir: Path | None = None
                 "priority_score": cfg["priority_score"],
                 "priority_max": cfg["priority_max"],
                 "hectares": cfg["hectares"],
+                "protected_area": cfg.get("protected_area"),
                 "nearby_fire_count": cfg["nearby_fire_count"],
+                "missing_inputs": cfg.get("missing_inputs", []),
+                "alerts": grouped_alerts,
                 "metrics": cfg["metrics"],
                 "frames": _site_frames_from_index(site_meta),
             },
