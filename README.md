@@ -110,6 +110,27 @@ To verify your local `datasets/` bundle (`datasets/brazil_hackathon/` ~42.7 MB +
 python scripts/setup_datasets.py --verify
 ```
 
+## Verify the Forest-Change release
+
+The [v1 release record](ml/forest_change_v1.json) pins the Siamese U-Net checkpoint digest, dataset revision, validation-fitted Platt parameters, thresholds and test counts. Both detectors used the same 53 held-out pairs. The U-Net missed about 76% of labeled change pixels. These results cannot establish accuracy at Brazilian sites or rule out change in an empty mask.
+
+| Detector | Calibrated threshold | IoU | Precision | Recall | F1 | False positive rate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| RGB difference | 0.16 | 0.115753 | 0.203405 | 0.211739 | 0.207488 | 0.019382 |
+| Siamese U-Net | 0.17 | 0.164904 | 0.345800 | 0.239677 | 0.283121 | 0.010598 |
+
+Use the original P3-T4 weights and evaluation JSON, the [P4-T2 CPU profile](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/59) for both models, and the [pinned Forest-Change archive](ml/DATASET_PERMISSIONS.md). The archive and weights stay local. Preserve the original evaluation bytes, including line endings. Retraining or reformatting the JSON can change a digest.
+
+```sh
+python -m ml.release --checkpoint build/ml_benchmark/siamese_p3t4.pt --evaluation build/ml_benchmark/forest_change_p3t4.json --cpu build/ml_benchmark/cpu.json --out build/forest-change-v1
+```
+
+The command verifies saved evidence without running inference or fitting new thresholds. It rebuilds the 25 linked groups, checks for image leakage, recomputes metrics from confusion counts, and checks CPU pair IDs, mask totals and timings. The CPU run recorded 12 more true positives and 47 more false positives for U-Net than the original evaluation. The cause is unresolved. The validator preserves these differences separately and blocks any other aggregate count changes.
+
+Omit `--out` for a read-only check. A successful check with `--out` creates `release.json` and `release.md` together in a new directory. A mismatch exits nonzero and leaves earlier reports intact. Latency varies by machine. Add `--max-p95-ms` with a positive limit to enforce a score-map timing budget on both models. Otherwise the report shows changes from the recorded p95 for review. Keep v1 unchanged when reviewing a new model or a new evaluation.
+
+Run `python -m unittest discover -s tests -p test_ml_release.py -v` to exercise the release checks with synthetic inputs and no downloaded weights.
+
 ## Bavan's imagery plan
 
 Start with **BR051** as one complete case. Give Ithyaash and Pranav the simulated cases below while waiting for source imagery. Keep the RGB comparison working independently of model training.
