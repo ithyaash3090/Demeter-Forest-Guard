@@ -13,6 +13,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 
@@ -98,4 +99,22 @@ it("keeps the case open but prevents acting on an acquisition from another site"
   expect(detail.queryByRole("region", { name: "Image inspection" })).toBeNull();
   expect(detail.queryByRole("button", { name: "Save decision" })).toBeNull();
   expect(detail.queryByRole("button", { name: "Preview report" })).toBeNull();
+});
+
+it("reopens the selected case without dropping unrelated query or fragment values", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, "", "/?mode=demo&case=unknown#reviews");
+  const app = render(<App />);
+  const selector = () => screen.getByRole("combobox", { name: "Site" }) as HTMLSelectElement;
+  expect(selector().value).toBe("BR051");
+  await user.selectOptions(selector(), "BR021");
+  expect(location.search).toBe("?mode=demo&case=BR021");
+  expect(location.hash).toBe("#reviews");
+  app.unmount();
+  const reopened = render(<App />);
+  expect(selector().value).toBe("BR021");
+  await user.selectOptions(selector(), "");
+  reopened.unmount();
+  render(<App />);
+  expect(selector().value).toBe("");
 });

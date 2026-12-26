@@ -37,7 +37,7 @@ export function Review({ record }: { record: CaseRecord }) {
     }
     setStatus("saving");
     try {
-      const result = await saveDecision(record, {
+      const result = await saveDecision(record, rows, {
         action: action as Action, reviewer, reason, notes: value("notes"),
       });
       if (result.status !== "saved") {

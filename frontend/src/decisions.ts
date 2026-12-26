@@ -41,11 +41,21 @@ export function historyFor(record: CaseRecord): readonly Decision[] | null {
   return ids.size === rows.length ? rows : null;
 }
 
-export async function saveDecision(record: CaseRecord, input: DecisionInput) {
+export function sameHistory(rows: readonly Decision[] | null, expected: readonly Decision[]) {
+  return rows?.length === expected.length && rows.every((row, i) => {
+    const other = expected[i];
+    return !!row && row.decision_id === other.decision_id && row.case_id === other.case_id &&
+      row.action === other.action && row.reviewer === other.reviewer && row.created_at === other.created_at &&
+      row.reason === other.reason && row.notes === other.notes && row.evidence_version === other.evidence_version;
+  });
+}
+
+export async function saveDecision(record: CaseRecord, rows: readonly Decision[], input: DecisionInput) {
   // The server assigns the evidence revision. Recheck it before sending a write.
   const current = await fetchCase(record.case_id, AbortSignal.timeout(15000));
   const history = historyFor(current);
-  if (!history || current.source_id !== record.source_id || current.version !== record.version) {
+  if (!history || !sameHistory(history, rows) || current.source_id !== record.source_id ||
+      current.version !== record.version) {
     return { status: "changed" } as const;
   }
   const response = await fetch(`/api/cases/${encodeURIComponent(record.case_id)}/decision`, {

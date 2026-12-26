@@ -82,3 +82,16 @@ it("preserves history and blocks duplicate writes when a receipt belongs to a di
   await user.click(screen.getByRole("button", { name: "Save decision" }));
   expect(api).toHaveBeenCalledTimes(2);
 });
+
+it("asks the reviewer to reload if someone else saved a decision before submission", async () => {
+  const api = vi.fn().mockResolvedValueOnce(Response.json({ ...record, decisions: [prior, receipt] }));
+  vi.stubGlobal("fetch", api);
+  render(<Review record={record} />);
+  const user = await fill();
+  await user.type(screen.getByLabelText("Reason"), payload.reason);
+  await user.click(screen.getByRole("button", { name: "Save decision" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/history changed/);
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect((screen.getByRole("button", { name: "Preview report" }) as HTMLButtonElement).disabled).toBe(true);
+});
