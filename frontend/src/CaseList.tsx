@@ -1,11 +1,6 @@
-import { ChevronRight, MapPin } from "lucide-react";
-import { dateLabel, type SiteId, siteIds, sites } from "./sites";
-
-export const titles: Record<SiteId, string> = {
-  BR051: "Seasonal fields",
-  BR012: "Forest boundary",
-  BR021: "Grove perimeter",
-};
+import { ChevronRight, Cloud, ScanEye } from "lucide-react";
+import { type QueueState, queues, samples } from "./cases";
+import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
   selected: SiteId | null;
@@ -15,20 +10,36 @@ interface Props {
 export function CaseList({ selected, onSelect }: Props) {
   return (
     <section className="case-list" aria-label="Sample cases">
-      <h2>Review sites <span className="count">{siteIds.length}</span></h2>
-      {siteIds.map((id) => (
-        <button className="case-row" type="button" key={id}
-          aria-label={`${id} ${titles[id]}, last image ${dateLabel(sites[id].frames[2].acquired)}`}
-          aria-pressed={selected === id} onClick={() => onSelect(id)}>
-          <MapPin size={20} aria-hidden="true" />
-          <span>
-            <small>{id}</small>
-            <strong>{titles[id]}</strong>
-            <span className="last-image">Last image · {dateLabel(sites[id].frames[2].acquired)}</span>
-          </span>
-          <ChevronRight size={18} aria-hidden="true"/>
-        </button>
-      ))}
+      <h2>Review queue</h2>
+      {(Object.keys(queues) as QueueState[]).map(state => {
+        const entries = (Object.keys(samples) as SiteId[]).filter(
+          id => samples[id].queue_state === state,
+        );
+        return (
+          <section key={state} aria-label={queues[state]}>
+            <h3>{queues[state]} <span className="count">{entries.length}</span></h3>
+            {entries.map((id, i) => {
+              const { title, label } = samples[id];
+              const last = dateLabel(sites[id].frames[2].acquired);
+              return (
+                <button className="case-row" type="button" key={id}
+                  aria-label={`${id} ${title}, last image ${last}`}
+                  aria-pressed={selected === id} onClick={() => onSelect(id)}>
+                  <span className={`symbol ${state}`} aria-hidden="true">
+                    {state === "ranked" ? i + 1 :
+                      state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
+                  </span>
+                  <span>
+                    <strong>{title}</strong>
+                    <span className="last-image">{label === title ? "Last image" : label} · {last}</span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </section>
+        );
+      })}
     </section>
   );
 }

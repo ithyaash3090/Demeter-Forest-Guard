@@ -13,11 +13,17 @@ from pathlib import Path
 from imagery.demo import build as build_demo_case
 
 from .models import (
+    CaseDetailResponse,
     CasesListResponse,
     CaseSummary,
     DecisionRecord,
+    FrameRecord,
+    GridSpec,
     ImageryMetrics,
+    OverlaySet,
+    PriorityBreakdownItem,
     QueueState,
+    SourceAlertRecord,
 )
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
@@ -465,4 +471,89 @@ def list_cases(conn: sqlite3.Connection, queue: str | None = None) -> CasesListR
         needs_clearer_imagery=held,
         open_review=open_review,
         total_cases=total,
+    )
+
+
+def get_case_detail(conn: sqlite3.Connection, case_id: str) -> CaseDetailResponse | None:
+    """Return full case metadata, dated frames, grouped alerts, and decisions."""
+    row = conn.execute("SELECT * FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+    if row is None:
+        return None
+
+    summary = _row_to_summary(conn, row)
+    frame_rows = conn.execute(
+        """
+        SELECT role, acquired, stac_id, crs, size_json, transform_json,
+               pixel_size_m, image_path, valid_path
+        FROM case_frames
+        WHERE case_id = ?
+        ORDER BY CASE role WHEN 'A' THEN 0 WHEN 'B' THEN 1 ELSE 2 END
+        """,
+        (case_id,),
+    ).fetchall()
+
+    frames = [
+        FrameRecord(
+            role=f_row["role"],
+            acquired=f_row["acquired"],
+            stac_id=f_row["stac_id"],
+            grid=GridSpec(
+                crs=f_row["crs"],
+                size=json.loads(f_row["size_json"]),
+                transform=json.loads(f_row["transform_json"]),
+                pixel_size_m=f_row["pixel_size_m"],
+            ),
+            image=f_row["image_path"],
+            valid=f_row["valid_path"],
+        )
+        for f_row in frame_rows
+    ]
+
+    alert_rows = conn.execute(
+        """
+        SELECT source_alert_id, source, alert_date, latitude, longitude, changed_pixels, ndvi_drop
+        FROM case_alerts
+        WHERE case_id = ?
+        ORDER BY alert_date ASC, id ASC
+        """,
+        (case_id,),
+    ).fetchall()
+    alerts = [
+        SourceAlertRecord(
+            source_alert_id=a_row["source_alert_id"],
+            source=a_row["source"],
+            alert_date=a_row["alert_date"],
+            latitude=a_row["latitude"],
+            longitude=a_row["longitude"],
+            changed_pixels=a_row["changed_pixels"],
+            ndvi_drop=a_row["ndvi_drop"],
+        )
+        for a_row in alert_rows
+    ]
+
+    decision_rows = conn.execute(
+        """
+        SELECT decision_id, case_id, action, reviewer, reason, notes, evidence_version, created_at
+        FROM decisions
+        WHERE case_id = ?
+        ORDER BY decision_id ASC
+        """,
+        (case_id,),
+    ).fetchall()
+    decisions = [_row_to_decision(d_row) for d_row in decision_rows if d_row is not None]
+
+    overlays = OverlaySet(**json.loads(row["overlays_json"]))
+    missing_inputs = json.loads(row["missing_inputs_json"])
+    priority_breakdown = [
+        PriorityBreakdownItem(**item) for item in json.loads(row["priority_breakdown_json"])
+    ]
+
+    return CaseDetailResponse(
+        **summary.model_dump(),
+        frames=frames,
+        overlays=overlays,
+        alerts=alerts,
+        decisions=decisions,
+        missing_inputs=missing_inputs,
+        priority_breakdown=priority_breakdown,
     )
