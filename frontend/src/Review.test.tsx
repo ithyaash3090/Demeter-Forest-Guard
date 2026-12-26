@@ -1,0 +1,84 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import type { CaseRecord } from "./caseApi";
+import { Review } from "./Review";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const prior = {
+  case_id: "BR021", decision_id: 7, action: "monitor", reviewer: "Ana",
+  created_at: "2026-12-26T16:00:00Z", reason: "Check grove boundary", notes: "Revisit",
+  evidence_version: 1,
+};
+
+const record: CaseRecord = {
+  case_id: "BR021", source_id: "FG-02", alert_date: "2024-07-22", source: "simulated-seed",
+  version: 2, alerts: [], decisions: [prior],
+};
+
+const payload = { action: "dismiss", reviewer: "Bo", reason: "Change outside the grove", notes: "" };
+const receipt = { ...prior, ...payload, decision_id: 8, evidence_version: 2, created_at: "2026-12-26T17:00:00Z" };
+
+async function fill() {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Reviewer"), " Bo ");
+  await user.selectOptions(screen.getByLabelText("Action"), "dismiss");
+  await user.type(screen.getByLabelText("Reason"), "   ");
+  return user;
+}
+
+it("requires a meaningful dismissal reason and appends the API receipt to earlier evidence", async () => {
+  const api = vi.fn().mockResolvedValueOnce(Response.json(record))
+    .mockResolvedValueOnce(Response.json(receipt, { status: 201 }));
+  vi.stubGlobal("fetch", api);
+  render(<Review record={record} />);
+  const user = await fill();
+  const save = screen.getByRole("button", { name: "Save decision" });
+  await user.click(save);
+  expect(api).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toMatch(/reason/);
+  await user.type(screen.getByLabelText("Reason"), payload.reason);
+  await user.click(save);
+  expect(await screen.findByText("Decision saved.")).toBeTruthy();
+  expect(api.mock.calls[1][0]).toBe("/api/cases/BR021/decision");
+  expect(api.mock.calls[1][1].method).toBe("POST");
+  expect(JSON.parse(api.mock.calls[1][1].body)).toEqual(payload);
+  const rows = within(screen.getByRole("region", { name: "Decision history" })).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  for (const [index, entry] of [prior, receipt].entries()) {
+    for (const value of [entry.reviewer, entry.created_at, entry.reason, `Evidence v${entry.evidence_version}`]) {
+      expect(rows[index].textContent).toContain(value);
+    }
+  }
+  expect(rows[0].textContent).toContain("Revisit");
+  expect(record.decisions).toEqual([prior]);
+});
+
+it("stops before posting when an updated case has different evidence", async () => {
+  const api = vi.fn().mockResolvedValueOnce(Response.json({ ...record, version: 3 }));
+  vi.stubGlobal("fetch", api);
+  render(<Review record={record} />);
+  const user = await fill();
+  await user.type(screen.getByLabelText("Reason"), payload.reason);
+  await user.click(screen.getByRole("button"));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Reload the case/);
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it("preserves history and blocks duplicate writes when a receipt belongs to a different case", async () => {
+  const api = vi.fn().mockResolvedValueOnce(Response.json(record))
+    .mockResolvedValueOnce(Response.json({ ...receipt, case_id: "BR051" }));
+  vi.stubGlobal("fetch", api);
+  render(<Review record={record} />);
+  const user = await fill();
+  await user.type(screen.getByLabelText("Reason"), payload.reason);
+  await user.click(screen.getByRole("button"));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Could not confirm/);
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  await user.click(screen.getByRole("button"));
+  expect(api).toHaveBeenCalledTimes(2);
+});

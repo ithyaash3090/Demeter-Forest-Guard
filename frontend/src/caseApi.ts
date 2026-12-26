@@ -48,6 +48,7 @@ export interface CaseRecord {
   } | null;
   calibrated_confidence?: number | null;
   model_score?: number | null;
+  decisions?: unknown[];
 }
 
 export type CaseResult =
