@@ -2,6 +2,7 @@ import { divIcon, type FitBoundsOptions, latLngBounds, type LatLngTuple } from "
 import { Scan } from "lucide-react";
 import { useEffect, useState } from "react";
 import { MapContainer, Marker, TileLayer, useMap, ZoomControl } from "react-leaflet";
+import { samples } from "./cases";
 import { type SiteId, siteIds, sites } from "./sites";
 
 function position(id: SiteId): LatLngTuple {
@@ -10,7 +11,7 @@ function position(id: SiteId): LatLngTuple {
 }
 
 const bounds = latLngBounds(siteIds.map(position));
-const fitOptions: FitBoundsOptions = { padding: [52, 54], animate: false };
+const fitOptions: FitBoundsOptions = { padding: [70, 62], animate: false };
 
 function Viewport({ focus }: { focus: SiteId | null }) {
   const map = useMap();
@@ -32,27 +33,31 @@ function Viewport({ focus }: { focus: SiteId | null }) {
 
 function pin(id: SiteId, selected: boolean) {
   const label = document.createElement("span");
-  label.textContent = id;
+  label.textContent = samples[id].label;
+  // Offset the neighbouring labels so each marker remains selectable at overview zoom.
+  if (id === "BR012" || id === "tumucumaque_pa") label.className = "west";
+  if (id === "para_hotspot_xingu") label.className = "east";
   return divIcon({
     className: selected ? "pin active" : "pin",
     html: label,
-    iconSize: [34, 34],
+    iconSize: [28, 28],
   });
 }
 
 interface Props {
   selected: SiteId | null;
+  overview: boolean;
   onSelect: (id: SiteId | null) => void;
 }
 
-export function SiteMap({ selected, onSelect }: Props) {
+export function SiteMap({ selected, overview, onSelect }: Props) {
   const [missingTiles, setMissingTiles] = useState(false);
   // Refit even when the user pans away from the overview and selects it again.
   const [reset, setReset] = useState(0);
 
   return (
     <section className="map" aria-label="Site map">
-      <MapContainer bounds={bounds} boundsOptions={fitOptions} minZoom={3}
+      <MapContainer bounds={bounds} boundsOptions={fitOptions} minZoom={4} zoomSnap={0.25}
         maxZoom={18} zoomControl={false} scrollWheelZoom={false}>
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -62,8 +67,8 @@ export function SiteMap({ selected, onSelect }: Props) {
             tileerror: () => setMissingTiles(true),
           }}
         />
-        <ZoomControl position="bottomright" />
-        <Viewport focus={selected} key={reset} />
+        <ZoomControl position="topleft" />
+        <Viewport focus={overview ? null : selected} key={reset} />
         {siteIds.map((id) => (
           <Marker key={id} position={position(id)}
             title={`View site ${id}`} icon={pin(id, id === selected)}
