@@ -31,9 +31,10 @@ function Viewport({ focus }: { focus: SiteId | null }) {
   return null;
 }
 
-function pin(id: SiteId, selected: boolean) {
+function pin(id: SiteId, selected: boolean, reportCount?: number) {
   const label = document.createElement("span");
-  label.textContent = samples[id].label;
+  label.textContent = reportCount && reportCount > 1
+    ? `${samples[id].label} · ${reportCount} reports` : samples[id].label;
   // Offset the neighbouring labels so each marker remains selectable at overview zoom.
   if (id === "BR012" || id === "tumucumaque_pa") label.className = "west";
   if (id === "para_hotspot_xingu") label.className = "east";
@@ -47,10 +48,11 @@ function pin(id: SiteId, selected: boolean) {
 interface Props {
   selected: SiteId | null;
   overview: boolean;
+  selectedReportCount?: number;
   onSelect: (id: SiteId | null) => void;
 }
 
-export function SiteMap({ selected, overview, onSelect }: Props) {
+export function SiteMap({ selected, overview, onSelect, selectedReportCount }: Props) {
   const [missingTiles, setMissingTiles] = useState(false);
   // Refit even when the user pans away from the overview and selects it again.
   const [reset, setReset] = useState(0);
@@ -71,7 +73,7 @@ export function SiteMap({ selected, overview, onSelect }: Props) {
         <Viewport focus={overview ? null : selected} key={reset} />
         {siteIds.map((id) => (
           <Marker key={id} position={position(id)}
-            title={`View site ${id}`} icon={pin(id, id === selected)}
+            title={`View site ${id}`} icon={pin(id, id === selected, id === selected ? selectedReportCount : undefined)}
             eventHandlers={{ click: () => onSelect(id) }}
           />
         ))}

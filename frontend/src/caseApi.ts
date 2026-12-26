@@ -1,0 +1,39 @@
+export interface SourceReport {
+  source_alert_id: string;
+  source: string;
+  alert_date: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface CaseRecord {
+  case_id: string;
+  source_id: string;
+  alert_date: string;
+  version: number;
+  source: string;
+  alerts: SourceReport[];
+}
+
+export type CaseResult =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "ready"; record: CaseRecord };
+
+export async function fetchCase(id: string, signal: AbortSignal): Promise<CaseRecord> {
+  const res = await fetch(`/api/cases/${encodeURIComponent(id)}`, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!res.ok) throw new Error(`Case request failed (${res.status})`);
+  const data = await res.json();
+  if (data?.case_id !== id || !Array.isArray(data.alerts) ||
+      typeof data.alert_date !== "string" || typeof data.source_id !== "string" ||
+      typeof data.source !== "string" || !Number.isInteger(data.version) ||
+      data.alerts.some((report: SourceReport) => !report ||
+        typeof report.source_alert_id !== "string" || typeof report.source !== "string" ||
+        typeof report.alert_date !== "string" || !Number.isFinite(Date.parse(report.alert_date)))) {
+    throw new Error("Case response has invalid source reports");
+  }
+  return data;
+}

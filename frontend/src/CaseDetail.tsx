@@ -1,11 +1,12 @@
 import { MousePointerClick, Satellite } from "lucide-react";
+import type { ReactNode } from "react";
 import { queues, samples } from "./cases";
 import { reportFields } from "./report";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 const roleNames = { A: "Baseline", B: "Comparison", C: "Follow-up" };
 
-export function CaseDetail({ selected }: { selected: SiteId | null }) {
+export function CaseDetail({ selected, children }: { selected: SiteId | null; children?: ReactNode }) {
   if (!selected) {
     return (
       <div className="empty-detail">
@@ -47,6 +48,7 @@ export function CaseDetail({ selected }: { selected: SiteId | null }) {
           <p key={role}>{role} · <code>{stac_id}</code></p>
         ))}
       </details>
+      {children}
     </section>
   );
 }
