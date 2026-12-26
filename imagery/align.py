@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import rasterio
@@ -29,6 +30,8 @@ def warp(source, target, reference, categorical=False):
     with rasterio.open(source) as src:
         if not src.crs:
             raise ValueError(f"No CRS on {source}")
+        if categorical and (src.count != 1 or src.dtypes != ("uint8",)):
+            raise ValueError("Expected a single byte classification band")
         left, bottom, right, top = transform_bounds(src.crs, reference.crs, *src.bounds)
         r = reference.bounds
         if left >= r.right or right <= r.left or top <= r.bottom or bottom >= r.top:
@@ -48,7 +51,7 @@ def warp(source, target, reference, categorical=False):
 
 
 def align(site, root, output, cloudy=False):
-    if not site or site in (".", "..") or Path(site).name != site:
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", site):
         raise ValueError("Expected one site ID")
     catalog = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     sites = {s["site_id"]: s for s in catalog["sites"]}
@@ -60,9 +63,13 @@ def align(site, root, output, cloudy=False):
     frames = []
     with rasterio.open(base / roles[0] / BANDS["rgb"]) as reference:
         grid = grid_of(reference)
+        bounds = transform_bounds(reference.crs, "EPSG:4326", *reference.bounds)
         for letter, role in zip("ABC", roles):
             item = observations[role]
+            if item["datetime"][:10].replace("-", "") not in item["stac_id"].split("_"):
+                raise ValueError(f"Catalog scene date mismatch for {role}")
             frames.append(dict(role=letter, acquired=item["datetime"][:10],
+                               acquired_utc=item["datetime"],
                                stac_id=item["stac_id"], grid=grid, source_role=role,
                                scene_cloud_pct=item.get("scene_cloud_cover")))
         validate_sequence(frames)
@@ -77,7 +84,7 @@ def align(site, root, output, cloudy=False):
                 warp(src, path, reference, categorical=key == "scl")
                 frame[key] = path.relative_to(output).as_posix()
     result = dict(case_id=site, source="Sentinel-2 L2A", version=1, alert_date=None,
-                  frames=frames, followup=roles[-1])
+                  frames=frames, followup=roles[-1], bbox_wgs84=list(bounds))
     (output / "aligned.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
 

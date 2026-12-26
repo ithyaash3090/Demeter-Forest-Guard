@@ -6,10 +6,19 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 
-from imagery.align import grid_of, warp
+from imagery.align import align, grid_of, warp
 
 
 class AlignmentTests(unittest.TestCase):
+    def test_unknown_sites_cannot_silently_fall_back(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "manifest.json").write_text('{"sites":[{"site_id":"para_hotspot_xingu"}]}')
+            for site in ["BR051", "../outside"]:
+                with self.assertRaises(ValueError):
+                    align(site, root, root / "output")
+            self.assertFalse((root / "output").exists())
+
     def test_labels_shift_and_nonoverlap(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
