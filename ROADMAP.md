@@ -42,9 +42,29 @@ The proposed FastAPI routes are `GET /api/cases`, `GET /api/cases/{id}`, `POST /
 
 ---
 
+## Imagery handoffs across the seven phases
+
+**Bavan owns the evidence an officer sees on the map.** Pranav provides the site index and checks the displayed layers. Ithyaash consumes the case files and applies the ranking rules. Dwaragesh returns a change map on the same grid. A visible difference alone cannot establish illegal logging.
+
+| Phase | Imagery deliverable | Acceptance check |
+| --- | --- | --- |
+| 1 | A reproducible Xingu sample, plus a cloudy alternative | Compare the same footprint on three dates. Resolve every preview and mask from the case manifest. |
+| 2 | NDVI differences, visibility and change boundaries | Count only pixels visible on both dates. Check 69% and 70% coverage separately. Leave hectares blank without a reliable scale. |
+| 3 | Five cases with heatmaps, fire context and protected-area evidence | Keep unknown context distinct from zero detections. Flag the cloudy Xingu follow-up for a clearer image. |
+| 4 | Versioned assets for the API and UI | Reopen an exported case and verify that dates, bounds and file hashes still match. |
+| 5 | Independent checks on a second device | Compare the displayed values with a direct raster count. Check missing C and empty initial masks. |
+| 6 | Corrections, attribution and known limits | Document any residual alignment error and the 2024 cutoff for Hansen loss data. |
+| 7 | Final imagery handoff | Rehearse layer switching and verify that every hosted asset and credit is available to reviewers. |
+
+**Site identity matters.** The current team installer indexes Xingu as `para_hotspot_xingu`. Use that ID through the API and UI. For BR051, BR012 and BR021 use the [shared site index](frontend/src/sites.json). Match the date, sensor and tile, retaining the original label alongside the catalog identifier. Keep their July observations separate from the four installer sites.
+
 ## 7-Phase Execution Roadmap
 
 ### Phase 1: Foundation, Contracts & Baseline Setup *(26 Dec, 10:00 PM – 12:00 AM IST)*
+
+**Imagery checkpoint.** BR051 uses 12 July 2023, 21 July 2024 and 21 July 2025. The 256 × 256 crop at 10 m reproduces the vegetation shares in the README. Keep this inferred footprint separate from the wider context view. See the [handoff instructions](imagery/PHASE1.md).
+
+For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare C on 26 September 2026 with the cloudy alternative on 8 December 2026. Both use a 512 × 512 grid at 10 m in EPSG:32722. Confirm the original scene IDs before comparing repeat runs because the live catalog may change. The acquisition dates do not establish an independent report date.
 
 **Integration check (Midnight, led by Ithyaash):** All four members use the same case ID, dates and source labels.
 
