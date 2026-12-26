@@ -3,6 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from PIL import Image
+
 from scripts.stage_frontend_previews import stage_site
 
 
@@ -19,7 +21,7 @@ class FrontendPreviewTests(unittest.TestCase):
         self.candidates = {}
         for frame in self.site["frames"]:
             path = self.root / f"{frame['role']}.png"
-            path.write_bytes(frame["role"].encode())
+            Image.new("RGB", (8, 8), (ord(frame["role"]), 0, 0)).save(path)
             self.candidates["BR051", frame["stac_id"]] = (frame["acquired"], path, (1, 2, 3))
 
     def test_staging_preserves_role_and_date(self):
@@ -28,7 +30,8 @@ class FrontendPreviewTests(unittest.TestCase):
         manifest = json.loads((folder / "previews.json").read_text())
         self.assertEqual(manifest["case_id"], "BR051")
         self.assertEqual(manifest["frames"][2]["layers"]["image"], "C-2025-07-01.png")
-        self.assertEqual((folder / "C-2025-07-01.png").read_bytes(), b"C")
+        with Image.open(folder / "C-2025-07-01.png") as image:
+            self.assertEqual(image.getpixel((0, 0)), (ord("C"), 0, 0))
 
     def test_staging_rejects_a_misaligned_or_mismatched_frame(self):
         date, path, grid = self.candidates["BR051", "scene-C"]
@@ -41,3 +44,13 @@ class FrontendPreviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mismatched"):
                 stage_site("BR051", self.site, self.candidates, self.output)
         self.assertFalse(self.output.exists())
+
+    def test_invalid_replacement_keeps_previous_series_readable(self):
+        stage_site("BR051", self.site, self.candidates, self.output)
+        folder = self.output / "BR051"
+        expected = {path.name: path.read_bytes() for path in folder.iterdir()}
+        Image.new("RGB", (8, 8), "blue").save(self.root / "A.png")
+        Image.new("RGB", (4, 8)).save(self.root / "C.png")
+        with self.assertRaisesRegex(ValueError, "dimensions"):
+            stage_site("BR051", self.site, self.candidates, self.output)
+        self.assertEqual(expected, {path.name: path.read_bytes() for path in folder.iterdir()})
