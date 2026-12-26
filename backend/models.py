@@ -256,3 +256,51 @@ class AlertGroupResponse(BaseModel):
     total_alerts: int
     cluster_count: int
     singleton_count: int
+
+
+class CaseIngestRequest(BaseModel):
+    """Request payload for POST /api/cases/ingest to wire a complete case."""
+
+    case_id: str = Field(min_length=1)
+    site_id: str | None = None
+    title: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)
+    version: int = Field(default=1, ge=1)
+    alert_date: date
+    latitude: float | None = None
+    longitude: float | None = None
+    hectares: float | None = None
+    model_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    calibrated_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    confidence_available: bool = False
+    confidence_note: str | None = None
+    protected_area: str | None = None
+    protected_area_overlap: bool | None = None
+    nearby_fire_count: int = Field(default=0, ge=0)
+    overlays: OverlaySet = Field(default_factory=OverlaySet)
+    metrics: ImageryMetrics
+    frames: list[FrameRecord] = Field(default_factory=list)
+    alerts: list[SourceAlertRecord] = Field(default_factory=list)
+
+
+class FiveCaseStatusItem(BaseModel):
+    """Readiness report row for GET /api/pipeline/five-cases."""
+
+    case_id: str
+    expected_queue: QueueState
+    actual_queue: QueueState
+    queue_matches: bool
+    frame_count: int
+    alert_count: int
+    distinct_alert_dates: int
+    priority_score: float | None = None
+    confidence_available: bool
+    export_ready: bool
+
+
+class FiveCasesReadinessResponse(BaseModel):
+    """Aggregate five-case wiring readiness payload."""
+
+    ready: bool
+    cases: list[FiveCaseStatusItem]
