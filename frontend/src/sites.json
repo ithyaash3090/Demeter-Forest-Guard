@@ -70,5 +70,53 @@
     "case_id": "BR021",
     "source": "Sentinel-2 L2A",
     "version": 1
+  },
+  "para_hotspot_xingu": {
+    "latitude": -2.87195,
+    "longitude": -51.77923,
+    "frames": [
+      {
+        "role": "A",
+        "acquired": "2025-08-12",
+        "stac_id": "S2A_22MDB_20250812_0_L2A"
+      },
+      {
+        "role": "B",
+        "acquired": "2026-09-14",
+        "stac_id": "S2C_22MDB_20260914_0_L2A"
+      },
+      {
+        "role": "C",
+        "acquired": "2026-12-08",
+        "stac_id": "S2B_22MDB_20261208_0_L2A"
+      }
+    ],
+    "case_id": "para_hotspot_xingu",
+    "source": "Sentinel-2 L2A",
+    "version": 1
+  },
+  "tumucumaque_pa": {
+    "latitude": 1.5,
+    "longitude": -55.0,
+    "frames": [
+      {
+        "role": "A",
+        "acquired": "2025-08-18",
+        "stac_id": "S2A_21NYB_20250818_0_L2A"
+      },
+      {
+        "role": "B",
+        "acquired": "2026-10-20",
+        "stac_id": "S2C_21NYB_20261020_0_L2A"
+      },
+      {
+        "role": "C",
+        "acquired": "2026-10-25",
+        "stac_id": "S2B_21NYB_20261025_0_L2A"
+      }
+    ],
+    "case_id": "tumucumaque_pa",
+    "source": "Sentinel-2 L2A",
+    "version": 1
   }
 }
