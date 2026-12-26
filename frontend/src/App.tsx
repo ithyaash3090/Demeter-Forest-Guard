@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
+import { Review } from "./Review";
 import { EvidenceMetrics } from "./EvidenceMetrics";
 import { SiteMap } from "./SiteMap";
 import { SourceReports } from "./SourceReports";
@@ -47,6 +48,9 @@ export function App() {
           <CaseDetail selected={selected}>
             {caseResult && <SourceReports result={caseResult} />}
             {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
+            {caseResult?.status === "ready" && (
+              <Review key={caseResult.record.case_id} record={caseResult.record} />
+            )}
           </CaseDetail>
         </div>
       </main>
