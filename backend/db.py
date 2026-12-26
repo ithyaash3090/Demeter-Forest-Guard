@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from imagery.demo import build as build_demo_case
+from ml.change_map_contract import DEFAULT_UNAVAILABLE_REASON
 
 from .clustering import AlertPoint, group_alerts_dbscan
 from .evidence import COVERAGE_THRESHOLD, evaluate_raw_counts
@@ -29,6 +30,7 @@ from .models import (
     QueueState,
     SourceAlertRecord,
 )
+from .scoring import compute_priority
 from .validation import validate_frame_sequence_and_grid
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
@@ -100,6 +102,49 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
     )
     queue_state = payload.get("queue_state") or evaluation.queue_state
     imagery_state = evaluation.imagery_state if evaluation.raw_counts_verified else metrics["state"]
+    alerts = payload.get("alerts") or [
+        {
+            "source_alert_id": payload["source_id"],
+            "source": payload["source"],
+            "alert_date": payload["alert_date"],
+            "latitude": payload.get("latitude"),
+            "longitude": payload.get("longitude"),
+            "changed_pixels": metrics.get("flagged"),
+            "ndvi_drop": None,
+        }
+    ]
+    distinct_dates = len({str(a["alert_date"]) for a in alerts})
+    protected_area_val = payload.get("protected_area")
+    protected_overlap = payload.get("protected_area_overlap")
+    if protected_overlap is None and protected_area_val is not None:
+        protected_overlap = bool(str(protected_area_val).strip())
+
+    change_strength = payload.get("change_strength")
+    if change_strength is None and payload.get("model_score") is not None:
+        change_strength = float(payload["model_score"])
+    if change_strength is None and evaluation.flagged:
+        change_strength = min(1.0, max(0.25, evaluation.flagged / 500.0))
+
+    priority_res = compute_priority(
+        queue_state=queue_state,
+        change_strength=change_strength,
+        persistence=evaluation.persistence,
+        visible_pixels=evaluation.visible,
+        distinct_alert_dates=distinct_dates,
+        protected_area_overlap=protected_overlap,
+        confidence_available=payload.get("calibrated_confidence") is not None,
+    )
+    resolved_priority = (
+        payload.get("priority_score")
+        if payload.get("priority_score") is not None and queue_state == "ranked"
+        else priority_res.normalized_score
+    )
+    merged_missing = list(
+        dict.fromkeys([*payload.get("missing_inputs", []), *priority_res.missing_inputs])
+    )
+    breakdown_dicts = payload.get("priority_breakdown") or [
+        item.model_dump() for item in priority_res.breakdown
+    ]
 
     conn.execute(
         """
@@ -161,7 +206,7 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
             payload.get("longitude"),
             queue_state,
             imagery_state,
-            payload.get("priority_score") if queue_state == "ranked" else None,
+            resolved_priority if queue_state == "ranked" else None,
             payload.get("priority_max", 100.0),
             payload.get("hectares"),
             metrics.get("coverage_ab"),
@@ -172,11 +217,11 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
             evaluation.persistent,
             payload.get("model_score"),
             payload.get("calibrated_confidence"),
-            payload.get("protected_area"),
+            protected_area_val,
             payload.get("nearby_fire_count", 0),
             json.dumps(payload.get("overlays", {})),
-            json.dumps(payload.get("missing_inputs", [])),
-            json.dumps(payload.get("priority_breakdown", [])),
+            json.dumps(merged_missing),
+            json.dumps(breakdown_dicts),
             now,
             now,
         ),
@@ -206,17 +251,6 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
             ),
         )
 
-    alerts = payload.get("alerts") or [
-        {
-            "source_alert_id": payload["source_id"],
-            "source": payload["source"],
-            "alert_date": payload["alert_date"],
-            "latitude": payload.get("latitude"),
-            "longitude": payload.get("longitude"),
-            "changed_pixels": metrics.get("flagged"),
-            "ndvi_drop": None,
-        }
-    ]
     for alert in alerts:
         conn.execute(
             """
@@ -506,6 +540,24 @@ def _row_to_summary(conn: sqlite3.Connection, row: sqlite3.Row) -> CaseSummary:
         (row["case_id"],),
     ).fetchone()
 
+    breakdown_raw = json.loads(row["priority_breakdown_json"])
+    avail_max = sum(
+        float(item["max_points"]) for item in breakdown_raw if item.get("available", False)
+    )
+    raw_pts = (
+        round(
+            sum(
+                float(item["awarded"])
+                for item in breakdown_raw
+                if item.get("available", False) and item.get("awarded") is not None
+            ),
+            1,
+        )
+        if row["queue_state"] == "ranked" and breakdown_raw
+        else None
+    )
+    conf_available = row["calibrated_confidence"] is not None
+
     return CaseSummary(
         case_id=row["case_id"],
         site_id=row["site_id"],
@@ -519,6 +571,8 @@ def _row_to_summary(conn: sqlite3.Connection, row: sqlite3.Row) -> CaseSummary:
         queue_state=row["queue_state"],
         priority_score=row["priority_score"],
         priority_max=row["priority_max"],
+        raw_priority_points=raw_pts,
+        available_priority_max=round(avail_max, 1) if breakdown_raw else 100.0,
         hectares=row["hectares"],
         metrics=ImageryMetrics(
             coverage_ab=row["coverage_ab"],
@@ -531,6 +585,8 @@ def _row_to_summary(conn: sqlite3.Connection, row: sqlite3.Row) -> CaseSummary:
         ),
         model_score=row["model_score"],
         calibrated_confidence=row["calibrated_confidence"],
+        confidence_available=conf_available,
+        confidence_note=None if conf_available else DEFAULT_UNAVAILABLE_REASON,
         protected_area=row["protected_area"],
         nearby_fire_count=row["nearby_fire_count"],
         alert_count=alert_count,
