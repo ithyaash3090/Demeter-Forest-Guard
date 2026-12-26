@@ -64,7 +64,7 @@ it("stops before posting when an updated case has different evidence", async () 
   render(<Review record={record} />);
   const user = await fill();
   await user.type(screen.getByLabelText("Reason"), payload.reason);
-  await user.click(screen.getByRole("button"));
+  await user.click(screen.getByRole("button", { name: "Save decision" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/Reload the case/);
   expect(api).toHaveBeenCalledTimes(1);
 });
@@ -76,9 +76,9 @@ it("preserves history and blocks duplicate writes when a receipt belongs to a di
   render(<Review record={record} />);
   const user = await fill();
   await user.type(screen.getByLabelText("Reason"), payload.reason);
-  await user.click(screen.getByRole("button"));
+  await user.click(screen.getByRole("button", { name: "Save decision" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/Could not confirm/);
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  await user.click(screen.getByRole("button"));
+  await user.click(screen.getByRole("button", { name: "Save decision" }));
   expect(api).toHaveBeenCalledTimes(2);
 });

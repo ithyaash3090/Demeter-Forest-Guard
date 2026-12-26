@@ -48,6 +48,7 @@ export interface CaseRecord {
   } | null;
   calibrated_confidence?: number | null;
   model_score?: number | null;
+  frames?: { role: string; acquired: string; stac_id: string | null }[];
   decisions?: unknown[];
 }
 
@@ -62,7 +63,11 @@ export async function fetchCase(id: string, signal: AbortSignal): Promise<CaseRe
     signal,
   });
   if (!res.ok) throw new Error(`Case request failed (${res.status})`);
-  const data = await res.json();
+  return parseCase(await res.json(), id);
+}
+
+export function parseCase(value: unknown, id: string): CaseRecord {
+  const data = value as CaseRecord | null;
   if (data?.case_id !== id || !Array.isArray(data.alerts) ||
       typeof data.alert_date !== "string" || typeof data.source_id !== "string" ||
       typeof data.source !== "string" || !Number.isInteger(data.version) ||

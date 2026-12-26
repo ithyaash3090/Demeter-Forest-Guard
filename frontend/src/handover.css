@@ -1,0 +1,54 @@
+.report-trigger, .handover button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.handover {
+  width: min(760px, 96vw);
+  max-height: 94dvh;
+  padding: clamp(14px, 3vw, 24px);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 24px 100px #081e2140;
+}
+.handover::backdrop { background: #112f28a6; }
+.handover header, .handover footer { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.handover h2 { font-size: 20px; }
+.handover p { margin: 6px 0 16px; font-size: 14px; overflow-wrap: anywhere; }
+.handover button { border: none; background: transparent; border-radius: 30px; font-size: 14px; font-weight: 600; min-height: 40px; padding: 0 12px; }
+
+.handover iframe, .handover pre {
+  display: block;
+  width: 100%;
+  height: 55dvh;
+  margin: 0 0 18px;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.handover pre { font-size: 13px; padding: 16px; background: #f5f8f5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.handover .download { color: white; background: var(--pine); padding: 0 18px; min-height: 46px; }
+.format-switch { position: relative; padding: 4px; border-radius: 32px; background: #eaf0eb; display: grid; grid-template-columns: 1fr 1fr; }
+.format-switch::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 4px);
+  background: white;
+  border-radius: inherit;
+  box-shadow: 0 2px 6px #113f3226;
+}
+.format-switch[data-format="json"]::before { transform: translateX(100%); }
+.format-switch button { position: relative; color: var(--muted); }
+.format-switch [aria-pressed="true"] { color: var(--pine); }
+@media (prefers-reduced-motion: no-preference) {
+  .handover[open] { animation: report-open 240ms cubic-bezier(.2,.8,.2,1); }
+  .format-switch::before { transition: transform 340ms cubic-bezier(.32,1.38,.45,1); }
+  .format-switch button { transition: color 160ms, transform 160ms; }
+  .format-switch button:active { transform: scale(.94); }
+}
+.handover header button:hover { background: #eef4ef; }
+@keyframes report-open {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+}
+@media (max-width: 430px) {
+  .handover footer > * { flex: 1 0 100%; }
+  .handover iframe, .handover pre { height: 47dvh; }
+}

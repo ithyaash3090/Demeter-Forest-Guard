@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import type { CaseRecord } from "./caseApi";
 import { type Action, actions, historyFor, saveDecision } from "./decisions";
+import { Handover } from "./Handover";
 import "./review.css";
 
 type Status = "idle" | "saving" | "saved" | "invalid" | "changed" | "uncertain" | "versionMismatch";
@@ -91,6 +92,7 @@ export function Review({ record }: { record: CaseRecord }) {
           ))}</ol>
         )}
       </section>
+      <Handover record={record} rows={rows} disabled={blocked} />
     </section>
   );
 }
