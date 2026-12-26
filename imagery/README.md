@@ -1,5 +1,7 @@
 # Imagery handoff v1
 
+For real three-date Sentinel-2 evidence, follow the [Phase 2 review guide](PHASE2.md).
+
 Run the [demo commands](../README.md#run-the-imagery-demo) to generate two self-contained directories. Each contains case.json and eight PNGs. Resolve paths relative to that manifest. Serve the directory through the application when integrating. The 32 by 32 pixel diagrams use a simulated local grid and invented dates. Do not plot them as geographic observations.
 
 | Field | Meaning |
