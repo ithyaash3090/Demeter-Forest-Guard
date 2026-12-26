@@ -33,6 +33,24 @@ it("uses the API snapshot and retains the original version and literal reviewer 
   }
 });
 
+it("preserves benchmark rows and treats limitation notices as plain text", async () => {
+  const benchmark = {
+    dataset_id: "Forest-Change", dataset_revision: "revision-a", split_counts: { test: 53 },
+    scope_limitation: "No local accuracy estimate", limitations: ["<script>unsafe</script>"],
+    models: ["RGB", "Siamese"].map((model_version, index) => ({
+      model_version, decision_threshold: 0.2, iou: 0.3, precision: 0.4, recall: 0.5,
+      f1: index ? 0.45 : 0.42, false_positive_rate: 0.01,
+    })),
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...report, benchmark })));
+  const files = await load();
+  expect(JSON.parse(files.json).benchmark).toEqual(benchmark);
+  const doc = new DOMParser().parseFromString(files.html, "text/html");
+  expect(doc.querySelector("script")).toBeNull();
+  for (const text of ["53 pairs", "RGB", "Siamese", "F1 0.45", "F1 0.42",
+    benchmark.scope_limitation, ...benchmark.limitations]) expect(doc.body.textContent).toContain(text);
+});
+
 it("labels a snapshot from a fresh GET when server export is unimplemented", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 501 }))
     .mockResolvedValueOnce(Response.json(record));

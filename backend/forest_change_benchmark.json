@@ -1,0 +1,50 @@
+{
+  "dataset_id": "Forest-Change",
+  "dataset_revision": "e8b25bf09c85ec85633d1b1b554f7bb23e47724d",
+  "split_counts": {
+    "train": 232,
+    "val": 49,
+    "test": 53
+  },
+  "linked_groups": 25,
+  "scope_limitation": "Benchmark accuracy on Forest-Change cannot establish accuracy at Brazilian Sentinel-2 sites.",
+  "limitations": [
+    "Both detectors missed most labelled change pixels. An empty mask cannot rule out change.",
+    "Thresholds and Platt calibration were fitted on validation pairs only. Raw case scores are not probabilities.",
+    "These results do not identify the detector used for this case or establish case-level confidence."
+  ],
+  "models": [
+    {
+      "model_name": "rgb_diff_baseline",
+      "model_version": "rgb-diff-1.0.0",
+      "evaluation_split": "test",
+      "score_type": "calibrated_probability",
+      "decision_threshold": 0.16,
+      "threshold_selected_on": "validation_only",
+      "calibration_method": "platt",
+      "iou": 0.115753,
+      "precision": 0.203405,
+      "recall": 0.211739,
+      "f1": 0.207488,
+      "false_positive_rate": 0.019382,
+      "provenance_id": "prov-98aba4022e9c1dcf",
+      "checkpoint_sha256": null
+    },
+    {
+      "model_name": "siamese_unet_resnet34",
+      "model_version": "siamese-unet-resnet34-1.0.0",
+      "evaluation_split": "test",
+      "score_type": "calibrated_probability",
+      "decision_threshold": 0.17,
+      "threshold_selected_on": "validation_only",
+      "calibration_method": "platt",
+      "iou": 0.164904,
+      "precision": 0.3458,
+      "recall": 0.239677,
+      "f1": 0.283121,
+      "false_positive_rate": 0.010598,
+      "provenance_id": "prov-269c3180cad89656",
+      "checkpoint_sha256": "c90aa0106438e8849ad02ed29a818007ff94f4daa3915a3678d7e377acb995a6"
+    }
+  ]
+}

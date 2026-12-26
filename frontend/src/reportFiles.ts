@@ -6,6 +6,22 @@ export interface Report {
   exported_at: string;
   case: CaseRecord;
   decision_history: readonly Decision[];
+  benchmark?: {
+    dataset_id: string;
+    dataset_revision: string;
+    split_counts: { test: number };
+    scope_limitation: string;
+    limitations: string[];
+    models: {
+      model_version: string;
+      decision_threshold: number;
+      iou: number;
+      precision: number;
+      recall: number;
+      f1: number;
+      false_positive_rate: number;
+    }[];
+  } | null;
   disclaimer: string;
 }
 
@@ -109,6 +125,18 @@ export function renderReport(report: Report) {
     add("p", `${row.created_at} · Evidence v${row.evidence_version}`, entry);
     add("p", `Reason · ${row.reason}`, entry);
     if (row.notes) add("p", `Notes · ${row.notes}`, entry);
+  }
+  const benchmark = report.benchmark;
+  if (benchmark) {
+    add("h2", `${benchmark.dataset_id} benchmark`);
+    add("p", `Held-out test set (${benchmark.split_counts.test} pairs) · Revision ${benchmark.dataset_revision}`);
+    for (const model of benchmark.models) {
+      add("strong", model.model_version);
+      add("p", `Threshold ${model.decision_threshold} · IoU ${model.iou} · Precision ${model.precision} · ` +
+        `Recall ${model.recall} · F1 ${model.f1} · False positive rate ${model.false_positive_rate}`);
+    }
+    add("p", benchmark.scope_limitation);
+    for (const note of benchmark.limitations) add("p", note);
   }
   return `<!doctype html>\n${doc.documentElement.outerHTML}`;
 }

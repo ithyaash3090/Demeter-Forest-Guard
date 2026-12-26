@@ -12,9 +12,15 @@ from .models import (
     CaseDetailResponse,
     CaseExportResponse,
     DecisionRecord,
+    ExportBenchmark,
     FrameRecord,
     PriorityBreakdownItem,
     SourceAlertRecord,
+)
+
+# Keep the API independent of training packages and local checkpoints.
+_REFERENCE = ExportBenchmark.model_validate_json(
+    Path(__file__).with_name("forest_change_benchmark.json").read_bytes()
 )
 
 DEFAULT_EXPORT_DISCLAIMER = (
@@ -53,6 +59,7 @@ def build_case_export(
         exported_at=exported_at or utc_export_timestamp(),
         case=case,
         decision_history=ordered_decisions,
+        benchmark=_REFERENCE.model_copy(deep=True),
         disclaimer=disclaimer,
     )
 
@@ -178,6 +185,28 @@ def _render_decisions(decisions: list[DecisionRecord]) -> str:
     return "".join(entries)
 
 
+def _render_benchmark(reference: ExportBenchmark | None) -> str:
+    if reference is None:
+        return ""
+    rows = []
+    for result in reference.models:
+        values = (
+            result.model_version, result.decision_threshold, result.iou, result.precision,
+            result.recall, result.f1, result.false_positive_rate,
+        )
+        rows.append("<tr>" + "".join(f"<td>{_esc(v)}</td>" for v in values) + "</tr>")
+    notes = "".join(f"<li>{_esc(note)}</li>" for note in reference.limitations)
+    return (
+        f"<h2>{_esc(reference.dataset_id)} benchmark</h2>"
+        f"<p>Held-out test set ({reference.split_counts['test']} pairs) · "
+        f"Revision {_esc(reference.dataset_revision)}</p>"
+        "<table><thead><tr><th>Detector</th><th>Threshold</th><th>IoU</th>"
+        "<th>Precision</th><th>Recall</th><th>F1</th><th>False positive rate</th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        f"<p>{_esc(reference.scope_limitation)}</p><ul>{notes}</ul>"
+    )
+
+
 def render_case_handover_html(export_payload: CaseExportResponse) -> str:
     """Render a standalone, CSP-hardened HTML handover report."""
     case = export_payload.case
@@ -252,6 +281,7 @@ def render_case_handover_html(export_payload: CaseExportResponse) -> str:
 
   <h2>5. Decision History ({_esc(len(decisions))})</h2>
   {_render_decisions(decisions)}
+  {_render_benchmark(export_payload.benchmark)}
 </body>
 </html>
 """
