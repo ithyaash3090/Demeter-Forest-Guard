@@ -55,10 +55,15 @@ def align(site, root, output, cloudy=False):
         raise ValueError("Expected one site ID")
     catalog = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     sites = {s["site_id"]: s for s in catalog["sites"]}
+    if len(sites) != len(catalog["sites"]):
+        raise ValueError("Duplicate site IDs in catalog")
     if site not in sites:
         raise ValueError(f"No verified index for {site}. Available sites: {sorted(sites)}")
     observations = sites[site]["observations"]
     roles = ("A_before", "B_alert", "C_cloudy" if cloudy else "C_clear")
+    for role in roles:
+        if role not in observations:
+            raise ValueError(f"Missing {role} for {site}. No substitute was selected.")
     base = root / "sentinel2" / site
     frames = []
     with rasterio.open(base / roles[0] / BANDS["rgb"]) as reference:
@@ -72,12 +77,21 @@ def align(site, root, output, cloudy=False):
                                acquired_utc=item["datetime"],
                                stac_id=item["stac_id"], grid=grid, source_role=role,
                                scene_cloud_pct=item.get("scene_cloud_cover")))
+            if "index_scene_id" in item:
+                frames[-1]["index_scene_id"] = item["index_scene_id"]
         validate_sequence(frames)
         for frame in frames:
             folder = output / frame["role"]
             folder.mkdir(parents=True, exist_ok=True)
             for key, filename in BANDS.items():
                 src = base / frame["source_role"] / filename
+                with rasterio.open(src) as layer:
+                    if layer.tags().get("scene", frame["stac_id"]) != frame["stac_id"]:
+                        raise ValueError(f"Scene mismatch for {src}")
+                    if layer.count != (3 if key == "rgb" else 1) or layer.dtypes[0] != (
+                        "uint8" if key in ("scl", "rgb") else "uint16"
+                    ):
+                        raise ValueError(f"Unexpected band layout for {src}")
                 path = folder / filename
                 if src.resolve() == path.resolve():
                     raise ValueError("Keep derived layers separate from the input")
@@ -94,7 +108,8 @@ if __name__ == "__main__":
     parser.add_argument("site")
     parser.add_argument("--root", type=Path, default=Path("datasets/brazil_hackathon"))
     parser.add_argument("--cloudy", action="store_true")
+    parser.add_argument("--output", type=Path, default=Path("build/phase1"))
     args = parser.parse_args()
-    folder = Path("build/phase1") / args.site / ("cloudy" if args.cloudy else "clear")
+    folder = args.output / args.site / ("cloudy" if args.cloudy else "clear")
     align(args.site, args.root, folder, args.cloudy)
     print(folder / "aligned.json")
