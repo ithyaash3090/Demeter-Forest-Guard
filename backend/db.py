@@ -31,6 +31,7 @@ from .models import (
     SourceAlertRecord,
 )
 from .scoring import compute_priority
+from .triage import route_case_queue
 from .validation import validate_frame_sequence_and_grid
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
@@ -100,8 +101,16 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
         has_followup=has_followup,
         coverage_threshold=COVERAGE_THRESHOLD,
     )
-    queue_state = payload.get("queue_state") or evaluation.queue_state
-    imagery_state = evaluation.imagery_state if evaluation.raw_counts_verified else metrics["state"]
+    routing = route_case_queue(
+        evaluation,
+        calibrated_confidence=payload.get("calibrated_confidence"),
+        confidence_available=bool(
+            payload.get("confidence_available", payload.get("calibrated_confidence") is not None)
+        ),
+        confidence_note=payload.get("confidence_note"),
+    )
+    queue_state = routing.queue_state
+    imagery_state = routing.imagery_state if evaluation.raw_counts_verified else metrics["state"]
     alerts = payload.get("alerts") or [
         {
             "source_alert_id": payload["source_id"],
@@ -132,11 +141,12 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
         visible_pixels=evaluation.visible,
         distinct_alert_dates=distinct_dates,
         protected_area_overlap=protected_overlap,
-        confidence_available=payload.get("calibrated_confidence") is not None,
+        confidence_available=routing.confidence_available,
+        confidence_note=routing.confidence_note,
     )
     resolved_priority = (
         payload.get("priority_score")
-        if payload.get("priority_score") is not None and queue_state == "ranked"
+        if payload.get("priority_score") is not None and routing.priority_allowed
         else priority_res.normalized_score
     )
     merged_missing = list(
@@ -206,7 +216,7 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
             payload.get("longitude"),
             queue_state,
             imagery_state,
-            resolved_priority if queue_state == "ranked" else None,
+            resolved_priority if routing.priority_allowed else None,
             payload.get("priority_max", 100.0),
             payload.get("hectares"),
             metrics.get("coverage_ab"),
@@ -216,7 +226,7 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
             evaluation.visible,
             evaluation.persistent,
             payload.get("model_score"),
-            payload.get("calibrated_confidence"),
+            routing.calibrated_confidence,
             protected_area_val,
             payload.get("nearby_fire_count", 0),
             json.dumps(payload.get("overlays", {})),
