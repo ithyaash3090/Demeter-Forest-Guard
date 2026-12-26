@@ -65,6 +65,31 @@ class BackendExportTests(unittest.TestCase):
             parsed = json.loads(export_resp.text)
             self.assertEqual(parsed["case"]["source_id"], "SEED-BR021-01")
 
+    def test_benchmark_matches_both_formats_without_changing_case_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            client = TestClient(create_app(db_path=root / "db", imagery_dir=root / "imagery"))
+            url = "/api/cases/BR021"
+            case = client.get(url).json()
+            payload = client.get(url + "/export").json()
+            self.assertEqual(payload["case"], case)
+            benchmark = payload["benchmark"]
+            self.assertEqual(benchmark["dataset_id"], "Forest-Change")
+            self.assertEqual(benchmark["split_counts"]["test"], 53)
+            rgb, siamese = benchmark["models"]
+            self.assertEqual((rgb["model_name"], rgb["f1"]), ("rgb_diff_baseline", 0.207488))
+            self.assertEqual((siamese["model_name"], siamese["f1"]), ("siamese_unet_resnet34", 0.283121))
+            html = client.get(url + "/export?format=html").text
+            self.assertIn("<table>", html)
+            for row in (rgb, siamese):
+                self.assertEqual(row["threshold_selected_on"], "validation_only")
+                self.assertEqual(row["evaluation_split"], "test")
+                for key in ("model_version", "decision_threshold", "iou", "precision",
+                            "recall", "f1", "false_positive_rate"):
+                    self.assertIn(f"<td>{row[key]}</td>", html)
+            for note in [benchmark["scope_limitation"], *benchmark["limitations"]]:
+                self.assertIn(note, html)
+
     def test_html_export_renders_evidence_and_escapes_untrusted_text(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             client = TestClient(

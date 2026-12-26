@@ -56,6 +56,8 @@ From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm r
 
 The Phase 1 UI uses the API queue states `ranked`, `needs_clearer_imagery` and `open_review`. The case panel uses the report fields `case_id`, `version`, `source`, `source_id`, `alert_date` and `frames`. Each frame shows its `acquired` date and `stac_id`. Source details distinguish the simulated alert record from the Sentinel-2 imagery. Xingu and Tumucumaque have no independent alert date in these samples. The live service supplies simulated alert dates for these two sites.
 
+Server handovers include a separate `benchmark` section from the [Phase 3 held-out results](backend/forest_change_benchmark.json). It compares RGB difference and Siamese U-Net on 53 Forest-Change test pairs. Both HTML renderers show the five pixel metrics and validation-selected thresholds. JSON also records model provenance and the checkpoint digest. These results cannot establish accuracy in Brazil or calibrate an individual alert. The benchmark thresholds apply to Platt-calibrated outputs and do not change the raw RGB preview threshold.
+
 Choose **Preview report** under Decision history. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
 
 ### Compare three dates locally

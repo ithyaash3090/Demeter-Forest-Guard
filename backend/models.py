@@ -233,12 +233,44 @@ class CaseDetailResponse(CaseSummary):
         return self
 
 
+class BenchmarkResult(BaseModel):
+    """Pixel metrics for one detector on the held-out benchmark."""
+
+    model_name: str
+    model_version: str
+    evaluation_split: Literal["test"]
+    score_type: Literal["calibrated_probability", "raw_change_score"]
+    decision_threshold: float = Field(ge=0, le=1)
+    threshold_selected_on: Literal["validation_only"]
+    calibration_method: str
+    iou: float = Field(ge=0, le=1)
+    precision: float = Field(ge=0, le=1)
+    recall: float = Field(ge=0, le=1)
+    f1: float = Field(ge=0, le=1)
+    false_positive_rate: float = Field(ge=0, le=1)
+    provenance_id: str
+    checkpoint_sha256: str | None
+
+
+class ExportBenchmark(BaseModel):
+    """Reference results independent of case evidence and scoring."""
+
+    dataset_id: str
+    dataset_revision: str
+    split_counts: dict[Literal["train", "val", "test"], int]
+    linked_groups: int
+    scope_limitation: str
+    limitations: list[str]
+    models: list[BenchmarkResult]
+
+
 class CaseExportResponse(BaseModel):
     """Structured JSON handover returned by GET /api/cases/{case_id}/export."""
 
     exported_at: str
     case: CaseDetailResponse
     decision_history: list[DecisionRecord]
+    benchmark: ExportBenchmark | None = None
     disclaimer: str = (
         "Satellite observations and model/RGB scores support human triage only; "
         "field verification or external evidence is required for legal conclusions."
