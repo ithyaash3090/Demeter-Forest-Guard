@@ -31,6 +31,7 @@ class ChangeMapContractTests(unittest.TestCase):
         self.assertEqual(contract.grid.crs, "EPSG:32722")
         self.assertEqual(contract.score_type, "raw_change_score")
         self.assertFalse(contract.confidence_available)
+        self.assertEqual(contract.display_mode, "change_score_only")
         self.assertIsNotNone(contract.confidence_reason)
         self.assertEqual(contract.decision_threshold, DEFAULT_DECISION_THRESHOLD)
 
@@ -57,6 +58,27 @@ class ChangeMapContractTests(unittest.TestCase):
                 confidence_reason="Not calibrated",
                 decision_threshold=0.5,
             )
+
+    def test_available_confidence_requires_calibrated_score_type(self) -> None:
+        with self.assertRaises(ValidationError):
+            ChangeMapContract(
+                case_id="BR012",
+                model_name="siamese_unet_resnet34",
+                grid=ChangeMapGrid(crs="EPSG:32721", size=(256, 256), pixel_size_m=10.0),
+                score_type="raw_change_score",
+                confidence_available=True,
+                decision_threshold=0.5,
+            )
+
+        calibrated = ChangeMapContract(
+            case_id="BR012",
+            model_name="siamese_unet_resnet34",
+            grid=ChangeMapGrid(crs="EPSG:32721", size=(256, 256), pixel_size_m=10.0),
+            score_type="calibrated_probability",
+            confidence_available=True,
+            decision_threshold=0.5,
+        )
+        self.assertEqual(calibrated.display_mode, "change_score_and_confidence")
 
     def test_unavailable_confidence_requires_reason(self) -> None:
         with self.assertRaises(ValidationError):

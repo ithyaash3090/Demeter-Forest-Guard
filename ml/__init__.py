@@ -10,6 +10,18 @@ from ml.compare_change_maps import (
     compute_siamese_change_map,
     load_siamese_checkpoint,
 )
+from ml.confidence import (
+    CALIBRATED_CONFIDENCE_LABEL,
+    CHANGE_SCORE_ONLY_LABEL,
+    ConfidenceAvailabilitySummary,
+    ConfidenceDisplayPayload,
+    apply_confidence_gate_to_case_dict,
+    confidence_payload_from_change_map,
+    confidence_payload_from_contract,
+    format_score_display_text,
+    resolve_confidence_availability,
+    summarize_confidence_availability,
+)
 from ml.config import (
     ChangeMapGridContract,
     DatasetPermissionRecord,
@@ -33,10 +45,14 @@ from ml.siamese_unet import (
 )
 
 __all__ = [
+    "CALIBRATED_CONFIDENCE_LABEL",
+    "CHANGE_SCORE_ONLY_LABEL",
     "TORCH_AVAILABLE",
     "BinaryChangeMetrics",
     "ChangeMapGridContract",
     "ChangeMapSummary",
+    "ConfidenceAvailabilitySummary",
+    "ConfidenceDisplayPayload",
     "DatasetPermissionRecord",
     "DatasetSplitConfig",
     "EpochMetrics",
@@ -48,14 +64,20 @@ __all__ = [
     "SideBySideComparison",
     "ThresholdAndCalibrationConfig",
     "TrainingConfig",
+    "apply_confidence_gate_to_case_dict",
     "compare_change_maps",
     "compare_multidate_sequence",
     "compute_binary_metrics",
     "compute_siamese_change_map",
+    "confidence_payload_from_change_map",
+    "confidence_payload_from_contract",
     "default_ml_config",
     "ensure_dataset_permitted",
+    "format_score_display_text",
     "load_ml_config",
     "load_siamese_checkpoint",
     "metrics_from_counts",
+    "resolve_confidence_availability",
     "run_training_pipeline",
+    "summarize_confidence_availability",
 ]
