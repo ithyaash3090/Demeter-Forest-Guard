@@ -24,7 +24,7 @@ class BundleTests(unittest.TestCase):
                 frame[key] = f"{role}-{key}.png"
                 Image.new("L", (2, 2), 255 if key == "valid" else 0).save(self.folder / frame[key])
             frames.append(frame)
-        case = dict(case_id="sample", frames=frames, overlays={f["role"]: f["cloud"] for f in frames})
+        case = dict(case_id="sample", source="simulated", version=1, frames=frames, overlays={f["role"]: f["cloud"] for f in frames})
         (self.folder / "previews.json").write_text(json.dumps(case))
 
     def test_archive(self):
@@ -44,3 +44,17 @@ class BundleTests(unittest.TestCase):
         (self.folder / "C-image.png").unlink()
         with self.assertRaises(FileNotFoundError):
             package(self.folder)
+
+    def test_report_handoff_does_not_invent_followup_or_edit_source(self):
+        from imagery.handoff import handoff
+        package(self.folder)
+        original = (self.folder / "case.json").read_bytes()
+        case = handoff(self.folder, "SIM-TEST", "2024-08-01")
+        self.assertEqual(case["metrics"]["coverage_ab"], 1)
+        self.assertIsNone(case["metrics"]["persistence"])
+        self.assertEqual(case["metrics"]["state"], "needs_clearer_imagery")
+        self.assertEqual((self.folder / "case.json").read_bytes(), original)
+        with self.assertRaises(ValueError):
+            handoff(self.folder, "", "2024-08-01")
+        with self.assertRaises(ValueError):
+            handoff(self.folder, "SIM-TEST", "2024-07-01")
