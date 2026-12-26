@@ -30,12 +30,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -50,15 +50,24 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: Run core repository & documentation quality checks
         run: python .github/scripts/quality_check.py
+
+      - name: Lint GitHub workflows
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o actionlint.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint"
 
       - name: Run Python lint and test suite (when present)
         shell: bash
@@ -80,6 +89,10 @@ jobs:
 
           if [ -d "tests" ]; then
             python -m unittest discover -s tests -v
+          fi
+
+          if [ -f "imagery/demo.py" ]; then
+            python -m imagery.demo
           fi
 
           if [ -d "backend/tests" ] || find . -maxdepth 3 \( -name "test_*.py" -o -name "*_test.py" \) | grep -q .; then
@@ -143,12 +156,12 @@ jobs:
           fi
 
       - name: Checkout repository for merge readiness verification
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
