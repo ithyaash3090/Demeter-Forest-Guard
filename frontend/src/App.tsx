@@ -56,6 +56,7 @@ export function App() {
             </select>
           </label>
         </div>
+        {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
         {sample && (
           <div className="service-note">
             <span role="status">{offline

@@ -281,6 +281,83 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
     assert get_case(page, case["case_id"])["decisions"] == rows
 
 
+
+def tab_to(page: Page, target: Locator) -> None:
+    """Use only sequential keyboard navigation, never focus a control via script."""
+    expect(target).to_be_visible()
+    for _ in range(24):
+        if target.evaluate("element => document.activeElement === element"):
+            return
+        page.keyboard.press("Tab")
+    raise AssertionError(f"Control unreachable via Tab: {target}")
+
+
+def check_keyboard(page: Page, require_images: bool) -> None:
+    page.set_viewport_size({"width": 320, "height": 750})
+    page.emulate_media(forced_colors="active", reduced_motion="reduce")
+    page.goto("/?case=BR051", wait_until="domcontentloaded")
+    expect(page.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
+    for label in QUEUES.values():
+        group = page.get_by_role("region", name=label, exact=True)
+        expect(group.get_by_role("heading")).to_contain_text(label)
+    key = page.keyboard.press
+    key("Tab")
+    selector = page.get_by_role("combobox", name="Site")
+    expect(selector).to_be_focused()
+    key("ArrowDown")
+    expect(selector).to_have_value("BR012")
+    review = page.get_by_role("region", name="Case review")
+    expect(review).to_contain_text("BR012")
+    expect(page.get_by_role("button", name=re.compile("^BR012 "))).to_contain_text("Selected")
+    key("Tab")
+    expect(page.get_by_role("link", name="Skip to case evidence")).to_be_focused()
+    key("Enter")
+    expect(page.get_by_role("region", name="Case details")).to_be_focused()
+    key("Tab")
+    expect(page.get_by_role("radio", name=re.compile("Baseline"))).to_be_focused()
+    key("ArrowRight")
+    expect(page.get_by_role("radio", name=re.compile("Comparison"))).to_be_checked()
+    if require_images:
+        cloud = page.get_by_role("checkbox", name="Cloud mask", exact=True)
+        expect(cloud).to_be_enabled()
+        tab_to(page, cloud)
+        key("Space")
+        expect(page.get_by_alt_text("Cloud mask", exact=True)).to_be_visible()
+    tab_to(page, review.get_by_label("Reviewer", exact=True))
+    page.keyboard.type("Keyboard reviewer")
+    key("Tab")
+    key("ArrowDown")
+    expect(review.get_by_role("combobox", name="Action", exact=True)).to_have_value("escalate")
+    key("Tab")
+    page.keyboard.type("Check the forest boundary in the field")
+    key("Tab")
+    page.keyboard.type("Simulated review")
+    key("Tab")
+    expect(review.get_by_role("button", name="Save decision")).to_be_focused()
+    key("Enter")
+    expect(review.get_by_role("heading", name="Decision history")).to_be_focused()
+    row = review.get_by_role("listitem")
+    expect(row).to_contain_text("Escalate · Keyboard reviewer")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "320px overflow"
+    key("Tab")
+    trigger = review.get_by_role("button", name="Preview report")
+    expect(trigger).to_be_focused()
+    key("Enter")
+    dialog = page.get_by_role("dialog")
+    tab_to(page, dialog.get_by_role("button", name="JSON", exact=True))
+    key("Space")
+    expect(dialog.get_by_role("button", name="JSON", exact=True)).to_have_attribute("aria-pressed", "true")
+    tab_to(page, dialog.get_by_role("button", name="Download JSON"))
+    with page.expect_download() as event:
+        key("Enter")
+    payload = json.loads(event.value.path().read_text(encoding="utf-8"))
+    assert payload["decision_history"] == get_case(page, "BR012")["decisions"]
+    assert dialog.evaluate("node => node.scrollWidth <= node.clientWidth")
+    key("Escape")
+    expect(trigger).to_be_focused()
+    print("PASS keyboard only | site, evidence, save, download and focus restoration at 320px")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-images", action="store_true", help="Also verify the staged RGB and mask files")
@@ -299,6 +376,7 @@ def main() -> None:
             check_sites(page, args.require_images)
             case = check_reload(page)
             check_exports(page, case, Path(tmp))
+            check_keyboard(page, args.require_images)
             assert not errors, errors
         finally:
             browser.close()

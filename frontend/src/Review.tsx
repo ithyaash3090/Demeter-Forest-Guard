@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { CaseRecord } from "./caseApi";
 import { type Action, actions, historyFor, saveDecision } from "./decisions";
 import { Handover } from "./Handover";
@@ -17,10 +17,16 @@ const messages = {
 };
 
 export function Review({ record }: { record: CaseRecord }) {
+  const savedHistory = useRef<HTMLHeadingElement>(null);
   const [rows, setRows] = useState(() => historyFor(record));
   const [status, setStatus] = useState<Status>("idle");
   const blocked = status === "saving" || status === "changed" ||
     status === "uncertain" || status === "versionMismatch";
+
+  useEffect(() => {
+    // A disabled submit button loses focus while the save is in flight.
+    if (status === "saved" && document.activeElement === document.body) savedHistory.current?.focus();
+  }, [status]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,7 +86,7 @@ export function Review({ record }: { record: CaseRecord }) {
         )}
       </form>
       <section aria-label="Decision history">
-        <h3>Decision history</h3>
+        <h3 ref={savedHistory} tabIndex={-1}>Decision history</h3>
         {rows.length === 0 ? <p>No decisions recorded.</p> : (
           <ol>{rows.map(row => (
             <li key={row.decision_id} data-decision-id={row.decision_id}
