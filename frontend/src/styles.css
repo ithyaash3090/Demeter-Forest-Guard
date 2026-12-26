@@ -117,18 +117,10 @@ p { color: var(--muted); line-height: 1.55; margin-top: 8px; }
 .detail-heading h2 { font-size: 21px; letter-spacing: -0.65px; }
 .status { padding: 5px 10px; font-size: 12px; font-weight: 650; border-radius: 20px; }
 .detail p, .empty-detail { font-size: 14px; color: var(--muted); }
-.frames { list-style: none; margin: 18px 0; display: flex; gap: 14px; padding: 0; }
-.frames li { display: flex; align-items: center; gap: 12px; flex: 1; font-size: 13px; color: var(--muted); }
-.frames b { font-weight: 600; border: 1px solid var(--line); padding: 8px 11px; border-radius: 9px; background: #f5f8f5; }
-.frames time { display: block; margin-top: 4px; font-size: 15px; color: var(--pine); font-weight: 620; }
 details { border-top: 1px solid var(--line); padding-top: 14px; }
 summary { cursor: pointer; color: #2d654c; font-weight: 580; font-size: 13px; }
 .detail summary svg { vertical-align: middle; margin: 0 6px 0 4px; }
 details code { overflow-wrap: anywhere; }
-@media (max-width: 1040px) {
-  .frames li { gap: 8px; }
-  .frames time { font-size: 13px; }
-}
 @media (max-width: 780px) {
   .workspace { grid-template-columns: 1fr; }
   .case-list { grid-row: 3; }
@@ -141,8 +133,6 @@ details code { overflow-wrap: anywhere; }
   .toolbar label { width: 100%; }
   .toolbar select { flex: 1; }
   .detail { padding: 18px 14px; }
-  .frames li { display: grid; justify-items: start; }
-  .frames { gap: 6px; }
 }
 
 .source-reports { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
