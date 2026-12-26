@@ -22,12 +22,12 @@ This is the proposed workflow. The [build roadmap](ROADMAP.md) lists the 7 execu
 
 **Team Lead:** **Ithyaash S** leads **Team Texperts**, coordinating architecture, integration checkpoints, backend delivery and final submission sign-off.
 
-| Team Member | Role | Responsibilities | Why This Matters |
-| --- | --- | --- | --- |
-| **Ithyaash S** | **Team Lead & Backend** | Leads the team and integration checkpoints; owns alert grouping, scoring, FastAPI, SQLite and exports. | Officers can see why a case ranks highly and recover every earlier decision. |
-| **Pranav Prasad K** | **Product, Frontend & Demo** | Builds the React and Leaflet map, queues, image controls and report export. Leads the walkthrough. | Officers can check the original images, explain a decision and hand the case to a colleague. |
-| **Dwaragesh K** | **Machine Learning & Calibration** | Compares a Siamese U-Net with RGB difference and tests on held-out images. | Reviewers can see what the model misses and when a confidence percentage is justified. |
-| **Bavan Vijaya Raja M K** | **Geospatial Analysis & Imagery** | Owns the [three-date imagery handoff](#bavans-imagery-plan), valid-pixel masks, coverage checks and overlays. | Officers can see where change occurred and whether the follow-up was clear enough to judge it. |
+| Team Member | GitHub | Role | Responsibilities | Why This Matters |
+| --- | --- | --- | --- | --- |
+| **Ithyaash S** | [@ithyaash3090](https://github.com/ithyaash3090) | **Team Lead & Backend** | Leads the team and integration checkpoints; owns alert grouping, scoring, FastAPI, SQLite and exports. | Officers can see why a case ranks highly and recover every earlier decision. |
+| **Pranav Prasad K** | [@pranavprasad25](https://github.com/pranavprasad25) | **Product, Frontend & Demo** | Builds the React and Leaflet map, queues, image controls and report export. Leads the walkthrough. | Officers can check the original images, explain a decision and hand the case to a colleague. |
+| **Dwaragesh K** | [@AnonymoushackDwrks](https://github.com/AnonymoushackDwrks) | **Machine Learning & Calibration** | Compares a Siamese U-Net with RGB difference and tests on held-out images. | Reviewers can see what the model misses and when a confidence percentage is justified. |
+| **Bavan Vijaya Raja M K** | [@bavanvrmk](https://github.com/bavanvrmk) | **Geospatial Analysis & Imagery** | Owns the [three-date imagery handoff](#bavans-imagery-plan), valid-pixel masks, coverage checks and overlays. | Officers can see where change occurred and whether the follow-up was clear enough to judge it. |
 
 ## Execution Cadence & PR Workflow
 

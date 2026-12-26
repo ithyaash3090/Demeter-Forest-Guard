@@ -34,9 +34,11 @@ from .models import (
     DecisionRecord,
     FiveCasesReadinessResponse,
     FiveCaseStatusItem,
+    FrozenApiContractResponse,
     SourceAlertRecord,
 )
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
+from .schema_freeze import get_frozen_contract_summary
 
 
 def _ensure_initialized(app: FastAPI) -> Path:
@@ -76,6 +78,10 @@ def create_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "demeter-forest-guard"}
+
+    @app.get("/api/meta/contract", response_model=FrozenApiContractResponse)
+    def get_api_contract() -> FrozenApiContractResponse:
+        return FrozenApiContractResponse(**get_frozen_contract_summary(app))
 
     @app.post("/api/alerts/group", response_model=AlertGroupResponse)
     def group_alerts(payload: AlertGroupRequest) -> AlertGroupResponse:

@@ -335,3 +335,15 @@ class FiveCasesReadinessResponse(BaseModel):
 
     ready: bool
     cases: list[FiveCaseStatusItem]
+
+
+class FrozenApiContractResponse(BaseModel):
+    """Frozen API contract metadata and OpenAPI digest returned by GET /api/meta/contract."""
+
+    contract_version: str
+    openapi_sha256: str
+    routes: dict[str, list[str]]
+    queue_states: list[str]
+    imagery_states: list[str]
+    decision_actions: list[str]
+    frame_roles: list[str]
