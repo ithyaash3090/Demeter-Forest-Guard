@@ -1,5 +1,15 @@
 """Machine learning configuration, dataset permissions, and calibration contracts."""
 
+from ml.compare_change_maps import (
+    ChangeMapSummary,
+    MultiDateComparisonResult,
+    SideBySideAgreement,
+    SideBySideComparison,
+    compare_change_maps,
+    compare_multidate_sequence,
+    compute_siamese_change_map,
+    load_siamese_checkpoint,
+)
 from ml.config import (
     ChangeMapGridContract,
     DatasetPermissionRecord,
@@ -26,18 +36,26 @@ __all__ = [
     "TORCH_AVAILABLE",
     "BinaryChangeMetrics",
     "ChangeMapGridContract",
+    "ChangeMapSummary",
     "DatasetPermissionRecord",
     "DatasetSplitConfig",
     "EpochMetrics",
     "MLConfig",
     "ModelArchitectureConfig",
+    "MultiDateComparisonResult",
     "PipelineResult",
+    "SideBySideAgreement",
+    "SideBySideComparison",
     "ThresholdAndCalibrationConfig",
     "TrainingConfig",
+    "compare_change_maps",
+    "compare_multidate_sequence",
     "compute_binary_metrics",
+    "compute_siamese_change_map",
     "default_ml_config",
     "ensure_dataset_permitted",
     "load_ml_config",
+    "load_siamese_checkpoint",
     "metrics_from_counts",
     "run_training_pipeline",
 ]
