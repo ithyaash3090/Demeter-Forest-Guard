@@ -4,10 +4,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from imagery.align import align
-from imagery.fetch_index import match_scene
+from imagery.fetch_index import INDEX, july_sites, match_scene
 
 
 class IndexTests(unittest.TestCase):
+    def test_shared_index_does_not_replace_installer_sites(self):
+        sites = july_sites(json.loads(INDEX.read_text(encoding="utf-8")))
+        self.assertTrue({"BR051", "BR012", "BR021"}.issubset(sites))
+        self.assertNotIn("para_hotspot_xingu", sites)
+        self.assertNotIn("tumucumaque_pa", sites)
+        with self.assertRaises(ValueError):
+            july_sites({"para_hotspot_xingu": {}})
+
     def setUp(self):
         self.frame = {"acquired": "2023-07-12", "stac_id": "S2B_T20LLQ_20230712T143817_L2A"}
         self.scene = {"id": "S2B_20LLQ_20230712_0_L2A",

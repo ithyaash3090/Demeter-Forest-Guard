@@ -72,12 +72,20 @@ def chip(job):
     part.replace(path)
 
 
+def july_sites(index):
+    """The shared index also contains sites managed by setup_datasets.py."""
+    sites = {key: value for key, value in index.items() if re.fullmatch(r"BR\d{3}", key)}
+    if not sites:
+        raise ValueError("No July sites in the shared index")
+    return sites
+
+
 def download(index, root, size=256):
     if not 2 <= size <= 4096 or size % 2:
         raise ValueError("Use an even chip width from 2 to 4096")
     entries, jobs = [], []
-    for key, site in index.items():
-        if (not re.fullmatch(r"BR\d{3}", key) or key != site["case_id"]
+    for key, site in july_sites(index).items():
+        if (key != site["case_id"]
                 or site["source"] != "Sentinel-2 L2A"
                 or [f["role"] for f in site["frames"]] != list("ABC")):
             raise ValueError(f"Invalid shared site {key}")
