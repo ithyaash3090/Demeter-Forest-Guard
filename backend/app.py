@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 from .clustering import AlertPoint, group_alerts_dbscan
 from .db import (
@@ -16,6 +18,7 @@ from .db import (
     record_decision,
     seed_default_cases,
 )
+from .exports import build_case_export, render_case_handover_html
 from .models import (
     AlertClusterSummary,
     AlertGroupRequest,
@@ -147,10 +150,31 @@ def create_app(
         return decision
 
     @app.get("/api/cases/{case_id}/export", response_model=CaseExportResponse)
-    def export_case(case_id: str) -> CaseExportResponse:
-        raise HTTPException(
-            status_code=501,
-            detail=f"Export endpoint skeleton ready for {case_id}; lands in Phase 4.",
+    def export_case(
+        case_id: str,
+        format: Literal["json", "html"] = Query(default="json"),
+    ) -> Response:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            case = get_case_detail(conn, case_id)
+        if case is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+
+        payload = build_case_export(case)
+        if format == "html":
+            html_doc = render_case_handover_html(payload)
+            return HTMLResponse(
+                content=html_doc,
+                headers={
+                    "Content-Disposition": f'inline; filename="{case.case_id}-handover.html"'
+                },
+            )
+        return Response(
+            content=payload.model_dump_json(indent=2),
+            media_type="application/json",
+            headers={
+                "Content-Disposition": f'inline; filename="{case.case_id}-handover.json"'
+            },
         )
 
     return app
