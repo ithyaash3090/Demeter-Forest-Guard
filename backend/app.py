@@ -1,4 +1,4 @@
-"""FastAPI application skeleton for Demeter - Forest Guard."""
+"""FastAPI application for Demeter - Forest Guard."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from .db import get_connection, init_db, list_cases, seed_default_cases
 from .models import (
     CaseDetailResponse,
     CaseExportResponse,
@@ -16,7 +17,22 @@ from .models import (
 )
 
 
-def create_app(db_path: Path | str | None = None) -> FastAPI:
+def _ensure_initialized(app: FastAPI) -> Path:
+    db_path = Path(app.state.db_path)
+    if not app.state.db_initialized:
+        init_db(db_path)
+        if app.state.seed_on_startup:
+            with get_connection(db_path) as conn:
+                seed_default_cases(conn, imagery_dir=app.state.imagery_dir)
+        app.state.db_initialized = True
+    return db_path
+
+
+def create_app(
+    db_path: Path | str | None = None,
+    imagery_dir: Path | str | None = None,
+    seed_on_startup: bool = True,
+) -> FastAPI:
     """Create and configure the Demeter - Forest Guard FastAPI application."""
     app = FastAPI(
         title="Demeter - Forest Guard API",
@@ -24,6 +40,9 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
         description="Forest-cover alert triage, temporal persistence verification, and decision audit API.",
     )
     app.state.db_path = Path(db_path) if db_path is not None else Path("build/demeter.sqlite3")
+    app.state.imagery_dir = Path(imagery_dir) if imagery_dir is not None else None
+    app.state.seed_on_startup = seed_on_startup
+    app.state.db_initialized = False
 
     app.add_middleware(
         CORSMiddleware,
@@ -38,10 +57,12 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
 
     @app.get("/api/cases", response_model=CasesListResponse)
     def get_cases(queue: str | None = Query(default=None)) -> CasesListResponse:
-        raise HTTPException(
-            status_code=501,
-            detail=f"Case listing endpoint skeleton ready (queue={queue}); SQLite query lands in P1-T2.",
-        )
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            try:
+                return list_cases(conn, queue=queue)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/cases/{case_id}", response_model=CaseDetailResponse)
     def get_case(case_id: str) -> CaseDetailResponse:

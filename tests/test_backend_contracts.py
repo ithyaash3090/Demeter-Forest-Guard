@@ -1,6 +1,7 @@
 """Unit tests for Phase 1 Task 1 SQLite schema, Pydantic contracts, and FastAPI skeleton."""
 
 import sqlite3
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -90,13 +91,15 @@ class BackendContractTests(unittest.TestCase):
             DecisionCreateRequest(action="dismiss", reviewer="Officer A", reason="   ")
 
     def test_fastapi_skeleton_health_and_routes(self) -> None:
-        client = TestClient(create_app())
-        health = client.get("/health")
-        self.assertEqual(health.status_code, 200)
-        self.assertEqual(health.json()["status"], "ok")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            client = TestClient(create_app(db_path=Path(tmpdir) / "test.sqlite3"))
+            health = client.get("/health")
+            self.assertEqual(health.status_code, 200)
+            self.assertEqual(health.json()["status"], "ok")
 
-        cases_resp = client.get("/api/cases")
-        self.assertEqual(cases_resp.status_code, 501)
+            cases_resp = client.get("/api/cases")
+            self.assertEqual(cases_resp.status_code, 200)
+            self.assertGreaterEqual(cases_resp.json()["total_cases"], 2)
 
 
 if __name__ == "__main__":
