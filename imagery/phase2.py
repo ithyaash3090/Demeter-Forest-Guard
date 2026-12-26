@@ -4,38 +4,15 @@ import argparse
 import hashlib
 import json
 import shutil
-from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
-import numpy as np
 from PIL import Image
 
-from backend.evidence import evaluate_raw_counts
-from .area import hectares, verified_pixel_area
+from .cells import summarize, write_cells
+from .area import verified_pixel_area
 from .review_page import page
-
-
-def summarize(ab, ac, pixel_area_m2):
-    """Compute evidence from tri-state rasters. Missing follow-up cannot clear a case."""
-    if ab.ndim != 2 or not ab.size or (ac is not None and ac.shape != ab.shape):
-        raise ValueError("Expected aligned nonempty masks")
-    if any(not np.isin(mask, [0, 1, 255]).all() for mask in (ab, ac) if mask is not None):
-        raise ValueError("Invalid candidate mask")
-    initial = ab == 1
-    visible = persistent = None
-    if ac is not None:
-        visible = int((initial & (ac != 255)).sum())
-        persistent = int((initial & (ac == 1)).sum())
-    counts = dict(total_pixels=ab.size, usable_ab_pixels=int((ab != 255).sum()),
-                  flagged=int(initial.sum()), visible=visible, persistent=persistent)
-    evidence = evaluate_raw_counts(**counts, has_followup=ac is not None)
-    metrics = asdict(evidence)
-    metrics.pop("queue_state")  # Only the backend can rank a case.
-    return dict(raw_counts=counts, metrics=metrics, pixel_area_m2=pixel_area_m2,
-                flagged_hectares=hectares(counts["flagged"], pixel_area_m2),
-                observed_persistent_hectares=hectares(persistent, pixel_area_m2) if visible else None)
 
 
 def assemble(folder, output):
@@ -66,7 +43,9 @@ def assemble(folder, output):
                 raise ValueError("Preview dimensions differ from the candidate grid")
         shutil.copyfile(source, output / role / "image.png")
         result["frames"][role]["assets"]["image"] = f"{role}/image.png"
-    (output / "index.html").write_text(page(result), encoding="utf-8")
+    cells = write_cells(output, ab, ac, result)
+    shutil.copyfile(Path(__file__).with_name("inspector.js"), output / "inspector.js")
+    (output / "index.html").write_text(page(result, cells), encoding="utf-8")
     result["sha256"] = {p.relative_to(output).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                         for p in sorted(output.rglob("*")) if p.is_file()}
     (output / "review.json").write_text(json.dumps(result, indent=2, allow_nan=False),

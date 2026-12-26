@@ -1,5 +1,6 @@
-"""Offline review of the dated assets, with no network or JavaScript dependency."""
+"""Offline review with optional local cell inspection and note export."""
 
+import json
 from html import escape
 
 
@@ -11,7 +12,41 @@ def area(value):
     return "" if value is None else f" · {value:,.2f} ha"
 
 
-def page(report):
+def inspector(cells):
+    if not cells:
+        return ""
+    payload = json.dumps(cells, allow_nan=False).replace("<", "\\u003c")
+    return f"""
+<section id="inspector" hidden>
+  <div class="toolbar">
+    <label for="cell">Inspect a cell</label>
+    <select id="cell"><option value="">Whole tile</option></select>
+    <button id="obscured">Most hidden candidates</button>
+    <button id="changed">Most persistent pixels</button>
+    <a href="cells.geojson" download>All cells</a>
+  </div>
+  <small>Select a patch on the image or choose a cell. Columns run west to east, rows north to south.</small>
+  <div id="local" hidden>
+    <div aria-live="polite">
+      <h2 id="location"></h2><div id="scene"></div>
+      <div class="stats">
+        <div>A/B usable<b id="ab"></b><span id="ab-count"></span></div>
+        <div>Follow-up coverage<b id="follow"></b><span id="follow-count"></span></div>
+        <div>Persistence<b id="persistent"></b><span id="persistent-count"></span></div>
+      </div>
+      <strong id="why"></strong><p id="hidden-reasons"></p>
+    </div>
+    <label for="note">Reviewer note</label>
+    <textarea id="note" maxlength="2000" rows="2" placeholder="What needs a closer look?"></textarea>
+    <button id="export-cell">Save cell and note as GeoJSON</button>
+    <small>Notes stay in this tab until you export. Reloading clears drafts. This does not record a decision.</small>
+  </div>
+</section>
+<script type="application/json" id="cell-data">{payload}</script>
+<script src="inspector.js" defer></script>"""
+
+
+def page(report, cells=None):
     metrics = report["metrics"]
     grid = report["grid"]
     title = escape(report["case_id"])
@@ -78,6 +113,15 @@ input[type=checkbox]+label{{background:none;padding:0 8px 0 0;cursor:pointer}}
 dl{{display:grid;grid-template-columns:1fr auto}} dd{{font-weight:bold;text-align:right}}
 code{{overflow-wrap:anywhere}} a{{color:#116255}} .stats{{margin:16px 0}}
 .stats b{{display:block;font-size:24px}} footer{{border-top:1px solid #afbbb2;padding-top:14px}}
+.interactive .tile{{position:relative;cursor:crosshair}}
+.mark{{position:absolute;pointer-events:none;outline:2px solid white;box-shadow:0 0 0 4px #102c26}}
+#inspector{{margin:16px 0}} #inspector label{{padding:0;flex:none;font-weight:650}}
+.toolbar{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
+button,select,textarea{{font:inherit;padding:8px 12px;border-radius:7px;border:1px solid #91aaa2}}
+button{{background:#124a40;color:white;cursor:pointer}}button:disabled{{background:#546762;cursor:default}}
+textarea{{display:block;width:100%;margin:8px 0;resize:vertical}}
+#local{{margin-top:14px;border-top:1px solid #afbbb2}}#local .stats div{{background:#eef2ea}}
+#inspector small{{margin-top:9px;letter-spacing:normal}}
 @media(max-width:700px){{.panel{{grid-template-columns:1fr}}label,.stats div{{padding:9px}}}}
 </style></head><body><main>
 <header><div><small>DEMETER / FOREST GUARD</small><h1>{title}</h1></div><strong>{status}</strong></header>
@@ -87,6 +131,8 @@ code{{overflow-wrap:anywhere}} a{{color:#116255}} .stats{{margin:16px 0}}
 <input type="checkbox" id="change" checked><label for="change">Change outline</label>
 <input type="checkbox" id="cloud" checked><label for="cloud">Cloud and shadow</label>
 {''.join(panels)}
+{inspector(cells)}
+<h2>Whole tile</h2>
 <div class="stats">
 <div>A/B usable tile<b>{percent(metrics["coverage_ab"])}</b>{metrics["flagged"]:,} flagged{area(report["flagged_hectares"])}</div>
 <div>Follow-up coverage<b>{percent(metrics["coverage_followup"])}</b>{hidden:,} hidden candidates</div>

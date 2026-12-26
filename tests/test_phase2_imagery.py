@@ -112,6 +112,12 @@ class AreaTests(unittest.TestCase):
         self.assertEqual(result["spectral"]["candidate_AB"]["flagged_pixels"], 8)
         self.assertEqual(result["frames"]["C"]["coverage"]["shadow"]["pixels"], 1)
         with ZipFile(out / "review.zip") as archive:
+            cells = json.loads(archive.read(result["cells"]["path"]))
+            self.assertEqual(len(cells["features"]), 8)
+            self.assertEqual(cells["source_manifest_sha256"], result["source_manifest_sha256"])
+            self.assertEqual(cells["features"][0]["properties"]["hidden_by"]["shadow"], 1)
+            self.assertIn(b"inspector.js", archive.read("index.html"))
+            self.assertIn("inspector.js", result["sha256"])
             self.assertEqual(set(archive.namelist()), {*result["sha256"], "review.json"})
             for name, digest in result["sha256"].items():
                 self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(), digest)
@@ -122,3 +128,5 @@ class AreaTests(unittest.TestCase):
         uncertain = run(self.folder, self.root / "uncertain")
         self.assertIsNone(uncertain["observed_persistent_hectares"])
         self.assertIsNone(uncertain["flagged_hectares"])
+        cells = json.loads((self.root / "uncertain/cells.geojson").read_text())
+        self.assertTrue(all(f["geometry"] is None for f in cells["features"]))

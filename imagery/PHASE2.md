@@ -18,6 +18,33 @@ The evidence manifest links derived files relative to its own directory.
 The SHA-256 inventory covers the payload, excluding the manifest and ZIP.
 The source manifest digest identifies the exact Phase 1 input.
 
+## Inspect a patch across dates
+
+Click the image or use the cell selector with the keyboard. The same window
+stays selected across A, B and C. The shortcuts locate the largest absolute
+counts of hidden or persistent candidates. A local warning applies only to
+the selected window. The whole-tile evidence and backend queue stay unchanged.
+If scripting is disabled the original date and layer controls still work.
+
+Each cell has its own counts, unrounded ratios and visibility checks. For
+example, a cell with one visible persistent candidate and nine obscured ones
+has 100% observed persistence but only 10% follow-up coverage. It needs
+clearer imagery. Missing spectral samples are separate from cloud and shadow.
+
+Use **Save cell and note as GeoJSON** to export a single observation window,
+its three acquisition IDs, thresholds, source digest, displayed date role,
+UTC export time and your note. Export each note before closing or reloading.
+Drafts live only in the tab. This is a local annotation, separate from an
+authenticated reviewer decision. The original archive stays unchanged.
+
+The file `cells.geojson` contains the full grid without notes. Columns A–H
+run from west to east and rows 1–8 run north to south. Smaller images use
+fewer cells. Each window includes the left and top pixel edges and excludes
+the right and bottom edges. The WGS84 geometry covers the entire window,
+including unchanged pixels. Unverified scale suppresses geometry and area.
+Sum raw counts before dividing to reproduce the tile metrics. The packager
+checks the mask partition and reconciles every count before publishing.
+
 ## What each output means
 
 - `ndvi.json` describes B08 and B04 indices and earlier-minus-later drops.
