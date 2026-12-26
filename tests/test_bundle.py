@@ -18,19 +18,20 @@ class BundleTests(unittest.TestCase):
         self.folder.mkdir()
         frames = []
         for year, role in enumerate("ABC", 2023):
-            frame = dict(role=role, acquired=f"{year}-07-01", valid_fraction=1, cloud_fraction=0,
+            frame = dict(role=role, stac_id=f"TEST-{role}", acquired=f"{year}-07-01", valid_fraction=1, cloud_fraction=0,
                          grid=dict(crs="EPSG:32722", transform=[10, 0, 0, 0, -10, 20], size=[2, 2]))
             for key in LAYERS:
                 frame[key] = f"{role}-{key}.png"
                 Image.new("L", (2, 2), 255 if key == "valid" else 0).save(self.folder / frame[key])
             frames.append(frame)
-        case = dict(frames=frames, overlays={f["role"]: f["cloud"] for f in frames})
+        case = dict(case_id="sample", frames=frames, overlays={f["role"]: f["cloud"] for f in frames})
         (self.folder / "previews.json").write_text(json.dumps(case))
 
     def test_archive(self):
         with zipfile.ZipFile(package(self.folder)) as archive:
             manifest = json.loads(archive.read("case.json"))
-            self.assertEqual(len(archive.namelist()), 31)
+            self.assertEqual(len(archive.namelist()), 32)
+            self.assertEqual(archive.read("index.html").count(b"<img "), 9)
             for name, digest in manifest["sha256"].items():
                 self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(), digest)
 
