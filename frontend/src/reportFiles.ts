@@ -1,6 +1,6 @@
 import { type CaseRecord, fetchCase, parseCase } from "./caseApi";
 import { queues } from "./cases";
-import { actions, type Decision, historyFor } from "./decisions";
+import { actions, type Decision, historyFor, sameHistory } from "./decisions";
 
 export interface Report {
   exported_at: string;
@@ -10,15 +10,6 @@ export interface Report {
 }
 
 const limits = "For human triage only. Legal conclusions require external evidence. Demo alerts and reviews are simulated.";
-
-function sameHistory(rows: readonly Decision[] | null, expected: readonly Decision[]) {
-  return rows?.length === expected.length && rows.every((row, i) => {
-    const other = expected[i];
-    return !!row && row.decision_id === other.decision_id && row.case_id === other.case_id &&
-      row.action === other.action && row.reviewer === other.reviewer && row.created_at === other.created_at &&
-      row.reason === other.reason && row.notes === other.notes && row.evidence_version === other.evidence_version;
-  });
-}
 
 export async function loadReport(record: CaseRecord, rows: readonly Decision[], signal: AbortSignal) {
   const response = await fetch(`/api/cases/${encodeURIComponent(record.case_id)}/export`, {

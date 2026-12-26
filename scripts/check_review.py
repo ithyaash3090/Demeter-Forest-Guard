@@ -135,6 +135,57 @@ def check_sites(page: Page, require_images: bool) -> None:
         print(f"PASS {case_id} | {QUEUES[state]} | {len(case['alerts'])} source reports")
 
 
+
+def check_reload(page: Page) -> dict:
+    case_id = "BR021"
+    selector = page.get_by_role("combobox", name="Site")
+    selector.select_option(case_id)
+    before = get_case(page, case_id)
+    review = page.get_by_role("region", name="Case review")
+    expect(review).to_contain_text(case_id)
+    history = review.get_by_role("region", name="Decision history")
+    entries = history.get_by_role("listitem")
+    receipts = []
+    decisions = [
+        ("Ana", "monitor", "Compare the grove boundary", "Simulated review · Pará"),
+        ("Bo", "request_imagery", "Check <edge> & canopy\nCompare C to B", ""),
+    ]
+    for reviewer, action, reason, notes in decisions:
+        review.get_by_label("Reviewer", exact=True).fill(reviewer)
+        review.get_by_role("combobox", name="Action", exact=True).select_option(action)
+        review.get_by_label("Reason", exact=True).fill(reason)
+        review.get_by_label("Notes (optional)", exact=True).fill(notes)
+        with page.expect_response(f"**/api/cases/{case_id}/decision") as saved:
+            review.get_by_role("button", name="Save decision").click()
+        assert saved.value.status == 201
+        row = saved.value.json()
+        assert (row["reviewer"], row["action"], row["reason"], row["notes"]) == (reviewer, action, reason, notes)
+        assert row["case_id"] == case_id and row["evidence_version"] == before["version"]
+        receipts.append(row)
+        expect(entries).to_have_count(len(receipts))
+        assert get_case(page, case_id)["decisions"] == receipts
+
+    page.reload(wait_until="domcontentloaded")
+    expect(selector).to_have_value(case_id)
+    expect(entries).to_have_count(2)
+    after = get_case(page, case_id)
+    assert after["decisions"] == receipts
+    assert receipts[0]["decision_id"] < receipts[1]["decision_id"]
+    for key in ("source_id", "source", "alert_date", "version", "alerts", "frames", "overlays"):
+        assert before[key] == after[key], key
+    for i, label in enumerate(("Monitor", "Request clearer imagery")):
+        entry = entries.nth(i)
+        expect(entry.locator("strong")).to_have_text(label)
+        expect(entry.locator("time")).to_have_attribute("datetime", receipts[i]["created_at"])
+        for field in ("reviewer", "reason", "notes"):
+            if receipts[i][field]:
+                expect(entry).to_contain_text(receipts[i][field])
+        expect(entry).to_contain_text(f"Evidence v{receipts[i]['evidence_version']}")
+    assert not get_case(page, "BR051")["decisions"]
+    print("PASS BR021 | two receipts in save order after reload | original evidence retained")
+    return after
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-images", action="store_true", help="Also verify the staged RGB and mask files")
@@ -151,6 +202,7 @@ def main() -> None:
             page.route("https://**", lambda route: route.abort())  # No external map traffic.
             page.goto("/", wait_until="domcontentloaded")
             check_sites(page, args.require_images)
+            check_reload(page)
             assert not errors, errors
         finally:
             browser.close()

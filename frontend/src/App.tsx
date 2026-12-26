@@ -10,15 +10,25 @@ import { useCase } from "./useCase";
 import { queueNames, useQueues } from "./useQueues";
 import { type SiteId, siteIds } from "./sites";
 
+function initialCase() {
+  const id = new URLSearchParams(window.location.search).get("case");
+  if (id === "all") return null;
+  return siteIds.find(site => site === id);
+}
+
 export function App() {
-  const [selected, setSelected] = useState<SiteId | null>("BR051");
-  const [overview, setOverview] = useState(true);
+  const [initial] = useState(initialCase);
+  const [selected, setSelected] = useState<SiteId | null>(initial === undefined ? "BR051" : initial);
+  const [overview, setOverview] = useState(initial == null);
   const caseResult = useCase(selected);
   const { groups, sample, offline } = useQueues();
   const placement = selected && queueNames.find(state => groups[state].includes(selected));
   const record = caseResult?.status === "ready" ? caseResult.record : undefined;
 
   function select(id: SiteId | null) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("case", id ?? "all");
+    window.history.replaceState(window.history.state, "", url);
     setSelected(id);
     setOverview(id === null);
   }
