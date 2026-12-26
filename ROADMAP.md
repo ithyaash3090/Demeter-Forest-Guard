@@ -56,7 +56,7 @@ The proposed FastAPI routes are `GET /api/cases`, `GET /api/cases/{id}`, `POST /
 | 6 | Corrections, attribution and known limits | Document any residual alignment error and the 2024 cutoff for Hansen loss data. |
 | 7 | Final imagery handoff | Rehearse layer switching and verify that every hosted asset and credit is available to reviewers. |
 
-**Site identity matters.** The current team installer indexes Xingu as `para_hotspot_xingu`. Use that ID through the API and UI. BR051, BR012 and BR021 require Pranav’s original site index. Keep their July observations separate from the four installer sites.
+**Site identity matters.** The current team installer indexes Xingu as `para_hotspot_xingu`. Use that ID through the API and UI. For BR051, BR012 and BR021 use the [shared site index](frontend/src/sites.json). Match the date, sensor and tile, retaining the original label alongside the catalog identifier. Keep their July observations separate from the four installer sites.
 
 ## 7-Phase Execution Roadmap
 
@@ -71,9 +71,11 @@ The proposed FastAPI routes are `GET /api/cases`, `GET /api/cases/{id}`, `POST /
 | **P1-T3: Triage Primitives** | `[P1-T3]` Implement `GET /api/cases/{id}` returning observation dates and source alert metadata. | `[P1-T3]` Build ranked vs. held queue layout and case detail panel with sample data. | `[P1-T3]` Implement RGB difference baseline change detector and raw change score output. | `[P1-T3]` Generate initial cloud/validity masks and export aligned raster preview tiles. |
 | **P1-T4: Phase 1 Checkpoint** | `[P1-T4]` Add contract tests confirming shared case IDs, dates and source labels across modules. | `[P1-T4]` Align frontend state with agreed queue labels and report export field names. | `[P1-T4]` Publish change-map dimensions, scale contract and unavailable-confidence flag. | `[P1-T4]` Deliver complete sample case bundle (ID, 3 dates, scale, masks, overlay paths). |
 
-**Imagery checkpoint.** For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare C on 26 September 2026 with the cloudy alternative on 8 December 2026. Both use a 512 × 512 grid at 10 m in EPSG:32722. Confirm the original scene IDs before comparing repeat runs because the live catalog may change. The acquisition dates do not establish an independent report date.
+**Imagery checkpoint.** BR051 uses 12 July 2023, 21 July 2024 and 21 July 2025. The 256 × 256 crop at 10 m reproduces the vegetation shares in the README. Keep this inferred footprint separate from the wider context view. See the [handoff instructions](imagery/PHASE1.md).
 
-- [ ] Phase 1 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare C on 26 September 2026 with the cloudy alternative on 8 December 2026. Both use a 512 × 512 grid at 10 m in EPSG:32722. Confirm the original scene IDs before comparing repeat runs because the live catalog may change. The acquisition dates do not establish an independent report date.
+
+- [ ] Phase 1 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 

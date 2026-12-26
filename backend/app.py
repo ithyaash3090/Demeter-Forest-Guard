@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from .db import get_connection, init_db, list_cases, seed_default_cases
+from .db import get_case_detail, get_connection, init_db, list_cases, seed_default_cases
 from .models import (
     CaseDetailResponse,
     CaseExportResponse,
@@ -66,10 +66,12 @@ def create_app(
 
     @app.get("/api/cases/{case_id}", response_model=CaseDetailResponse)
     def get_case(case_id: str) -> CaseDetailResponse:
-        raise HTTPException(
-            status_code=501,
-            detail=f"Case detail endpoint skeleton ready for {case_id}; SQLite loader lands in P1-T3.",
-        )
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            case = get_case_detail(conn, case_id)
+        if case is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return case
 
     @app.post("/api/cases/{case_id}/decision", response_model=DecisionRecord, status_code=201)
     def post_decision(case_id: str, payload: DecisionCreateRequest) -> DecisionRecord:
