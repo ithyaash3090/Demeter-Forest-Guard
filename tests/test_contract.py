@@ -38,3 +38,48 @@ class ContractTests(unittest.TestCase):
             frame["grid"]["crs"] = "EPSG:4326"
         with self.assertRaises(ValueError):
             validate_case(case)
+
+    def test_bad_dates_missing_fields_and_impossible_coverage(self):
+        for patch in ({"valid_pixels": 9}, {"cloud_fraction": 0.01}, {"valid_fraction": True},
+                      {"acquired_utc": "2025-07-01T12:00:00Z"}, {"red": "b/RED.tif"}):
+            case = sample()
+            case["frames"][0].update(patch)
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                validate_case(case)
+        with self.assertRaises(ValueError):
+            validate_case({})
+
+    def test_index_and_coordinates(self):
+        case = sample()
+        case["bbox_wgs84"] = [-53, -8, -52, -7]
+        refs = []
+        for frame in case["frames"]:
+            label = "S2A_T22MDB_" + frame["acquired"].replace("-", "") + "T135212_L2A"
+            frame["index_scene_id"] = label
+            refs.append(dict(role=frame["role"], acquired=frame["acquired"], stac_id=label))
+        index = {"TEST": dict(case, frames=refs, latitude=-7.5, longitude=-52.5)}
+        validate_case(case, index)
+        index["TEST"]["longitude"] = -50
+        with self.assertRaisesRegex(ValueError, "outside"):
+            validate_case(case, index)
+
+    def test_detect_tampering(self):
+        import hashlib
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from imagery.contract import verify_files
+        case = sample()
+        case["sha256"] = {}
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for frame in case["frames"]:
+                for name in frame.values():
+                    if isinstance(name, str) and name.endswith((".png", ".tif")):
+                        path = folder / name
+                        path.parent.mkdir(exist_ok=True)
+                        path.write_bytes(b"original")
+                        case["sha256"][name] = hashlib.sha256(b"original").hexdigest()
+            verify_files(case, folder)
+            (folder / "A/red.tif").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+                verify_files(case, folder)

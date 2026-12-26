@@ -19,3 +19,7 @@ Run `python -m imagery.contract path/to/case.json` to check the JSON contract. T
 | overlays | Map each role to its cloud overlay path. Change layers arrive in Phase 2. |
 
 Resolve all assets relative to case.json. Do not use a scene-wide cloud percentage as the tile validity fraction. No initial score, model confidence or decision follows from this manifest.
+
+## Handoff checks
+
+Run `python -m imagery.contract build/phase1/BR051/clear/case.json --index frontend/src/sites.json --verify-files` on a packaged July case. This also checks the shared label, UTC observation date, platform, tile, center inside the bounds, reported pixel counts and the SHA-256 digest of every layer. Omit --index for the separate installer sites. The digest inventory detects changes relative to the supplied manifest. Keep the original manifest from the producer for comparison.
