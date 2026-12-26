@@ -4,11 +4,14 @@ import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
 import { SiteMap } from "./SiteMap";
+import { SourceReports } from "./SourceReports";
+import { useCase } from "./useCase";
 import { type SiteId, siteIds } from "./sites";
 
 export function App() {
   const [selected, setSelected] = useState<SiteId | null>("BR051");
   const [overview, setOverview] = useState(true);
+  const caseResult = useCase(selected);
 
   function select(id: SiteId | null) {
     setSelected(id);
@@ -38,8 +41,11 @@ export function App() {
         </div>
         <div className="workspace">
           <CaseList selected={selected} onSelect={select} />
-          <SiteMap selected={selected} overview={overview} onSelect={select} />
-          <CaseDetail selected={selected} />
+          <SiteMap selected={selected} overview={overview} onSelect={select}
+            selectedReportCount={caseResult?.status === "ready" ? caseResult.record.alerts.length : undefined} />
+          <CaseDetail selected={selected}>
+            {caseResult && <SourceReports result={caseResult} />}
+          </CaseDetail>
         </div>
       </main>
     </>

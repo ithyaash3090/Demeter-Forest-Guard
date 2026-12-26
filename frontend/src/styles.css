@@ -144,3 +144,9 @@ details code { overflow-wrap: anywhere; }
   .frames li { display: grid; justify-items: start; }
   .frames { gap: 6px; }
 }
+
+.source-reports { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+.source-reports h3 { margin: 0; font-size: 15px; }
+.source-reports ul { list-style: none; padding: 0; }
+.source-reports li { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 14px; }
+.source-reports code { overflow-wrap: anywhere; }
