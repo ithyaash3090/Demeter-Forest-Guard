@@ -15,13 +15,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi.staticfiles import StaticFiles
 from playwright.sync_api import Locator, Page, expect, sync_playwright
 
-from backend.app import create_app
+from scripts.serve_review import DIST, ROOT, review_app
 
-ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "frontend" / "dist"
 CASES = {
     "BR051": "ranked",
     "BR012": "ranked",
@@ -38,10 +35,7 @@ QUEUES = {
 
 @contextmanager
 def serve(directory: Path):
-    if not (DIST / "index.html").is_file():
-        raise RuntimeError("Run npm run build in frontend first")
-    app = create_app(db_path=directory / "review.sqlite3")
-    app.mount("/", StaticFiles(directory=DIST, html=True))
+    app = review_app(directory / "review.sqlite3", DIST)
     server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -364,20 +358,33 @@ def main() -> None:
     args = parser.parse_args()
     if not __debug__:
         parser.error("Checks require Python assertions. Remove -O or PYTHONOPTIMIZE.")
-    with tempfile.TemporaryDirectory() as tmp, serve(Path(tmp)) as url, sync_playwright() as pw:
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            page = browser.new_page(base_url=url, viewport={"width": 1440, "height": 950})
-            page.set_default_timeout(10000)
-            errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.route("https://**", lambda route: route.abort())  # No external map traffic.
-            page.goto("/", wait_until="domcontentloaded")
-            check_sites(page, args.require_images)
-            case = check_reload(page)
-            check_exports(page, case, Path(tmp))
-            check_keyboard(page, args.require_images)
-            assert not errors, errors
+            with serve(Path(tmp)) as url:
+                page = browser.new_page(base_url=url, viewport={"width": 1440, "height": 950})
+                page.set_default_timeout(10000)
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.route("https://**", lambda route: route.abort())  # No external map traffic.
+                page.goto("/", wait_until="domcontentloaded")
+                check_sites(page, args.require_images)
+                case = check_reload(page)
+                check_exports(page, case, Path(tmp))
+                check_keyboard(page, args.require_images)
+                assert not errors, errors
+                page.close()
+
+            # Reuse the database, without reusing server memory, cookies or local storage.
+            with serve(Path(tmp)) as url:
+                clean = browser.new_page(base_url=url)
+                clean.route("https://**", lambda route: route.abort())
+                clean.goto("/?case=BR021", wait_until="domcontentloaded")
+                entries = clean.get_by_role("region", name="Decision history").get_by_role("listitem")
+                check_history(entries, case["decisions"])
+                assert get_case(clean, "BR021") == case
+                expect(clean.get_by_role("button", name="Preview report")).to_be_enabled()
+                print("PASS restart | fresh browser and new service read both saved decisions")
         finally:
             browser.close()
 

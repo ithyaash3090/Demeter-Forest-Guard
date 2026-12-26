@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Demeter · Five-case walkthrough</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 380px 1fr; background: #10382c; color: #f5f8f1; font: 20px/1.5 "Segoe UI", system-ui }
+  aside { display: flex; flex-direction: column; padding: 42px 34px 32px }
+  header { font-size: 28px; font-weight: 700; letter-spacing: -1px }
+  header span { font-weight: 400; color: #cbdfd2 }
+  #step { color: #c3eb89; font: 600 16px/1.4 Consolas, monospace; letter-spacing: .08em; margin-top: 58px }
+  h1 { font-weight: 650; font-size: 36px; line-height: 1.16; letter-spacing: -1px; margin: 12px 0 18px }
+  #note { color: #e4eee5; margin: 0; font-size: 22px }
+  ol { list-style: none; padding: 0; border-bottom: 1px solid #ffffff26; margin: auto 0 24px }
+  li { padding: 9px 0; display: flex; gap: 16px; font-size: 17px; color: #c2d9ce; border-top: 1px solid #ffffff26 }
+  li b { color: #98bbac; font-variant-numeric: tabular-nums; font-weight: 400 }
+  .active, .active b { color: #c3eb89; font-weight: 700 }
+  footer { color: #b8d3c8; font-size: 16px }
+  iframe { border: none; width: 100%; height: 100vh; background: #f4f6f3 }
+  #cover { position: fixed; inset: 0; background: #10382c; display: grid; place-content: center; text-align: center; transition: opacity .55s; pointer-events: none }
+  #cover h1 { font-size: 68px; letter-spacing: -3px }
+  #cover p { color: #c3eb89; letter-spacing: .13em; margin: 0; font-weight: 600 }
+  @keyframes enter { from { opacity: .1; transform: translateY(8px) } }
+  .enter { animation: enter .32s ease-out }
+</style>
+<aside>
+  <header>Demeter <span>Forest Guard</span></header>
+  <div id="step"></div>
+  <section><h1 id="title"></h1><p id="note"></p></section>
+  <ol>
+    <li><b>00:00</b> BR051 · Fields</li>
+    <li><b>00:50</b> BR012 · Boundary</li>
+    <li><b>02:10</b> Xingu · Cloud cover</li>
+    <li><b>03:05</b> BR021 · Grove</li>
+    <li><b>04:05</b> Tumucumaque · History</li>
+  </ol>
+  <footer>Local demo · Simulated alerts, queue scores and reviewer decisions. Modified Copernicus Sentinel data.</footer>
+</aside>
+<iframe title="Demeter case review" src="/?case=BR051"></iframe>
+<div id="cover"><p>FIVE CASES &nbsp; / &nbsp; BRAZIL</p><h1>Demeter Forest Guard</h1>From a satellite alert to a documented review</div>
+</html>
