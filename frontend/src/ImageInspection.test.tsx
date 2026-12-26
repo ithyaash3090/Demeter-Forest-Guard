@@ -83,3 +83,25 @@ it("keeps a missing preview open for review without trying a different scene", a
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.getByRole("radio", { name: /A · Baseline/ })).toBeTruthy();
 });
+
+it("recovers both an unavailable index and a broken image on the chosen date", async () => {
+  const user = userEvent.setup();
+  const frames: Observation[] = [
+    { role: "A", acquired: "2023-07-12", stac_id: "scene-a" },
+    { role: "B", acquired: "2024-07-21", stac_id: "scene-b" },
+  ];
+  const api = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockImplementation(async () => Response.json({
+      case_id: "BR051", frames: [{ ...frames[1], layers: { image: "B.png" } }],
+    }));
+  vi.stubGlobal("fetch", api);
+  render(<ImageInspection caseId="BR051" frames={frames} />);
+  await user.click(screen.getByRole("radio", { name: /Comparison/ }));
+  await user.click(await screen.findByRole("button", { name: "Retry imagery" }));
+  const alt = "Comparison satellite RGB preview";
+  fireEvent.error(await screen.findByAltText(alt));
+  expect(screen.getByText(/Image unavailable/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Retry imagery" }));
+  expect((await screen.findByAltText(alt)).getAttribute("src")).toBe("/evidence/BR051/B.png");
+  expect(api).toHaveBeenCalledTimes(3);
+});

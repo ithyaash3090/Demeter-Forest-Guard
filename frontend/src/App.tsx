@@ -20,8 +20,10 @@ export function App() {
   const [initial] = useState(initialCase);
   const [selected, setSelected] = useState<SiteId | null>(initial === undefined ? "BR051" : initial);
   const [overview, setOverview] = useState(initial == null);
-  const caseResult = useCase(selected);
-  const { groups, sample, offline } = useQueues();
+  const [queueAttempt, setQueueAttempt] = useState(0);
+  const [caseAttempt, setCaseAttempt] = useState(0);
+  const caseResult = useCase(selected, caseAttempt);
+  const { groups, sample, offline } = useQueues(queueAttempt);
   const placement = selected && queueNames.find(state => groups[state].includes(selected));
   const record = caseResult?.status === "ready" ? caseResult.record : undefined;
 
@@ -54,12 +56,20 @@ export function App() {
             </select>
           </label>
         </div>
+        {sample && (
+          <div className="service-note">
+            <span role="status">{offline
+              ? "Queues unavailable. The list shows sample placements."
+              : "Loading live queues. Showing sample placements for now."}</span>
+            {offline && <button type="button" onClick={() => setQueueAttempt(n => n + 1)}>Retry queues</button>}
+          </div>
+        )}
         <div className="workspace">
-          <CaseList selected={selected} onSelect={select} groups={groups} offline={offline} />
+          <CaseList selected={selected} onSelect={select} groups={groups} />
           <SiteMap selected={selected} overview={overview} onSelect={select}
             selectedReportCount={caseResult?.status === "ready" ? caseResult.record.alerts.length : undefined} />
-          <CaseDetail selected={selected} placement={placement ?? null} record={record}>
-            {caseResult && <SourceReports result={caseResult} />}
+          <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null} record={record}>
+            {caseResult && <SourceReports result={caseResult} onRetry={() => setCaseAttempt(n => n + 1)} />}
             {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
           </CaseDetail>
         </div>

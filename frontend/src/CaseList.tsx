@@ -4,16 +4,14 @@ import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
   groups: Record<QueueState, SiteId[]>;
-  offline: boolean;
   selected: SiteId | null;
   onSelect: (id: SiteId) => void;
 }
 
-export function CaseList({ selected, onSelect, groups, offline }: Props) {
+export function CaseList({ selected, onSelect, groups }: Props) {
   return (
     <section className="case-list" aria-label="Indexed cases">
       <h2>Review queue</h2>
-      {offline && <p role="status">Queue service unavailable. Showing sample placements.</p>}
       {(Object.keys(queues) as QueueState[]).map(state => {
         const entries = groups[state];
         return (

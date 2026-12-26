@@ -46,7 +46,9 @@ it("requires a meaningful dismissal reason and appends the API receipt to earlie
   expect(await screen.findByText("Decision saved.")).toBeTruthy();
   expect(api.mock.calls[1][0]).toBe("/api/cases/BR021/decision");
   expect(api.mock.calls[1][1].method).toBe("POST");
-  expect(JSON.parse(api.mock.calls[1][1].body)).toEqual(payload);
+  expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({
+    ...payload, expected_version: 2, expected_last_decision_id: 7,
+  });
   const rows = within(screen.getByRole("region", { name: "Decision history" })).getAllByRole("listitem");
   expect(rows).toHaveLength(2);
   for (const [index, entry] of [prior, receipt].entries()) {
@@ -94,4 +96,21 @@ it("asks the reviewer to reload if someone else saved a decision before submissi
   expect(api).toHaveBeenCalledTimes(1);
   expect(screen.getAllByRole("listitem")).toHaveLength(1);
   expect((screen.getByRole("button", { name: "Preview report" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("blocks a conflicting first decision without retrying the write or losing the reason", async () => {
+  const empty = { ...record, decisions: [] };
+  const api = vi.fn().mockResolvedValueOnce(Response.json(empty))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }));
+  vi.stubGlobal("fetch", api);
+  render(<Review record={empty} />);
+  const user = await fill();
+  const reason = screen.getByLabelText("Reason") as HTMLTextAreaElement;
+  await user.type(reason, payload.reason);
+  await user.click(screen.getByRole("button", { name: "Save decision" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/history changed/);
+  expect(reason.value.trim()).toBe(payload.reason);
+  expect(JSON.parse(api.mock.calls[1][1].body).expected_last_decision_id).toBe(0);
+  expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  expect(api).toHaveBeenCalledTimes(2);
 });

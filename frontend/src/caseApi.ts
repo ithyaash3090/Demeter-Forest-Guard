@@ -57,10 +57,15 @@ export type CaseResult =
   | { status: "unavailable" }
   | { status: "ready"; record: CaseRecord };
 
+// Give the initial read a short deadline and allow more time on an explicit retry.
+export function readSignal(signal: AbortSignal, attempt: number) {
+  return AbortSignal.any([signal, AbortSignal.timeout(attempt === 0 ? 12000 : 20000)]);
+}
+
 export async function fetchCase(id: string, signal: AbortSignal): Promise<CaseRecord> {
   const res = await fetch(`/api/cases/${encodeURIComponent(id)}`, {
     headers: { Accept: "application/json" },
-    signal,
+    cache: "no-store", signal,
   });
   if (!res.ok) throw new Error(`Case request failed (${res.status})`);
   return parseCase(await res.json(), id);
@@ -69,8 +74,9 @@ export async function fetchCase(id: string, signal: AbortSignal): Promise<CaseRe
 export function parseCase(value: unknown, id: string): CaseRecord {
   const data = value as CaseRecord | null;
   if (data?.case_id !== id || !Array.isArray(data.alerts) ||
-      typeof data.alert_date !== "string" || typeof data.source_id !== "string" ||
-      typeof data.source !== "string" || !Number.isInteger(data.version) ||
+      typeof data.alert_date !== "string" || !Number.isFinite(Date.parse(data.alert_date)) ||
+      typeof data.source_id !== "string" || !data.source_id.trim() ||
+      typeof data.source !== "string" || !Number.isSafeInteger(data.version) || data.version < 1 ||
       data.alerts.some((report: SourceReport) => !report ||
         typeof report.source_alert_id !== "string" || typeof report.source !== "string" ||
         typeof report.alert_date !== "string" || !Number.isFinite(Date.parse(report.alert_date)))) {
