@@ -56,6 +56,22 @@ From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm r
 
 The Phase 1 UI uses the API queue states `ranked`, `needs_clearer_imagery` and `open_review`. The case panel uses the report fields `case_id`, `version`, `source`, `source_id`, `alert_date` and `frames`. Each frame shows its `acquired` date and `stac_id`. Source details distinguish the simulated alert record from the Sentinel-2 imagery. Xingu and Tumucumaque have no independent alert date in these samples. Phase 4 connects the export route and its `exported_at`, `case`, `decision_history` and `disclaimer` fields.
 
+### Compare three dates locally
+
+Install the Python requirements from the repository root and prepare the [local datasets](#local-dataset-setup-for-all-teammates). The installer supplies Xingu and Tumucumaque. For BR051, BR012 and BR021, use the [July downloader](imagery/JULY.md) or an existing Sentinel-2 sample with its manifest, previews and classification files under `datasets/Sentinel-2`. Run the following commands from the root before starting Vite in a second terminal.
+
+```sh
+python -m pip install -r imagery/requirements.txt -r backend/requirements.txt
+python -m scripts.stage_frontend_previews
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Use `--site BR051` to stage just one site or `--rgb-only` for the preview images alone. Vite serves the ignored `frontend/public/evidence/` directory and proxies `/api` to FastAPI on port 8000. Stage before building a local demo. Vite copies public files into the build, so check data permissions before sharing it.
+
+Select a date with the arrow keys. **Usable tile** and **Cloud cover** refer to that acquisition. The API reports seeded examples for A/B coverage, visible flagged pixels at C and persistence. Read the source and evidence version alongside those numbers.
+
+The cloud mask follows the [imagery classification policy](imagery/previews.py). The heatmap and outline use the [raw RGB difference baseline](ml/rgb_diff.py) against A, excluding unusable pixels on either date. The outline uses the detector’s default 0.5 threshold. A fire layer appears on C only when the existing [Global Forest Watch VIIRS sample](https://data.globalforestwatch.org/) for Pará in Q4 2026 includes points inside the tile from B through C. Missing detections in this limited sample cannot establish an absence of fire. Keep the underlying source terms and attribution with the imagery and fire data.
+
 ## Local Dataset Setup (For All Teammates)
 
 Raw datasets live locally under `datasets/` and are excluded from Git via [.gitignore](.gitignore) (`datasets/`, `*.tif`, `*.zip`, `*.pth`, `*.pt`, `*.db`, `.venv/`, etc.) so the repository stays lean and passes the **Budget Quality Check**.
