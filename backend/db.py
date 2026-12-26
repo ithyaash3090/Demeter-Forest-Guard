@@ -13,6 +13,7 @@ from pathlib import Path
 from imagery.demo import build as build_demo_case
 
 from .clustering import AlertPoint, group_alerts_dbscan
+from .evidence import COVERAGE_THRESHOLD, evaluate_raw_counts
 from .models import (
     CaseDetailResponse,
     CasesListResponse,
@@ -29,7 +30,6 @@ from .models import (
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 SITES_JSON_PATH = Path(__file__).resolve().parents[1] / "frontend" / "src" / "sites.json"
-COVERAGE_THRESHOLD = 0.70
 
 
 def utc_now_iso() -> str:
@@ -63,35 +63,39 @@ def init_db(db_path: Path | str) -> Path:
     return target
 
 
-def derive_queue_state(metrics: dict) -> QueueState:
+def derive_queue_state(metrics: dict, has_followup: bool = True) -> QueueState:
     """Determine queue placement directly from raw counts and coverage ratios."""
-    cov_ab = metrics.get("coverage_ab")
-    cov_c = metrics.get("coverage_followup")
-    flagged = metrics.get("flagged")
-    visible = metrics.get("visible")
-
-    if cov_ab is None or cov_ab < COVERAGE_THRESHOLD:
-        return "needs_clearer_imagery"
-    if flagged is None:
-        return "needs_clearer_imagery"
-    if flagged == 0:
-        return "open_review"
-    if cov_c is None:
-        if visible is not None and flagged > 0:
-            cov_c = visible / flagged
-        else:
-            return "needs_clearer_imagery"
-    if cov_c < COVERAGE_THRESHOLD:
-        return "needs_clearer_imagery"
-    return "ranked"
+    evaluation = evaluate_raw_counts(
+        flagged=metrics.get("flagged"),
+        visible=metrics.get("visible"),
+        persistent=metrics.get("persistent"),
+        coverage_ab=metrics.get("coverage_ab"),
+        coverage_followup=metrics.get("coverage_followup"),
+        persistence=metrics.get("persistence"),
+        has_followup=has_followup,
+        coverage_threshold=COVERAGE_THRESHOLD,
+    )
+    return evaluation.queue_state
 
 
 def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
     """Insert or update a case, its frames, and its source alerts without dropping decisions."""
     now = utc_now_iso()
     metrics = payload["metrics"]
-    queue_state = payload.get("queue_state") or derive_queue_state(metrics)
-    imagery_state = metrics["state"]
+    frames = payload.get("frames", [])
+    has_followup = not frames or any(f.get("role") == "C" for f in frames)
+    evaluation = evaluate_raw_counts(
+        flagged=metrics.get("flagged"),
+        visible=metrics.get("visible"),
+        persistent=metrics.get("persistent"),
+        coverage_ab=metrics.get("coverage_ab"),
+        coverage_followup=metrics.get("coverage_followup"),
+        persistence=metrics.get("persistence"),
+        has_followup=has_followup,
+        coverage_threshold=COVERAGE_THRESHOLD,
+    )
+    queue_state = payload.get("queue_state") or evaluation.queue_state
+    imagery_state = evaluation.imagery_state if evaluation.raw_counts_verified else metrics["state"]
 
     conn.execute(
         """
@@ -157,11 +161,11 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
             payload.get("priority_max", 100.0),
             payload.get("hectares"),
             metrics.get("coverage_ab"),
-            metrics.get("coverage_followup"),
-            metrics.get("persistence"),
-            metrics.get("flagged"),
-            metrics.get("visible"),
-            metrics.get("persistent"),
+            evaluation.coverage_followup,
+            evaluation.persistence,
+            evaluation.flagged,
+            evaluation.visible,
+            evaluation.persistent,
             payload.get("model_score"),
             payload.get("calibrated_confidence"),
             payload.get("protected_area"),
