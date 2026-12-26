@@ -8,7 +8,14 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .clustering import AlertPoint, group_alerts_dbscan
-from .db import get_case_detail, get_connection, init_db, list_cases, seed_default_cases
+from .db import (
+    get_case_detail,
+    get_connection,
+    init_db,
+    list_cases,
+    record_decision,
+    seed_default_cases,
+)
 from .models import (
     AlertClusterSummary,
     AlertGroupRequest,
@@ -132,10 +139,12 @@ def create_app(
 
     @app.post("/api/cases/{case_id}/decision", response_model=DecisionRecord, status_code=201)
     def post_decision(case_id: str, payload: DecisionCreateRequest) -> DecisionRecord:
-        raise HTTPException(
-            status_code=501,
-            detail=f"Decision endpoint skeleton ready for {case_id} ({payload.action}); lands in Phase 3.",
-        )
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            decision = record_decision(conn, case_id, payload)
+        if decision is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return decision
 
     @app.get("/api/cases/{case_id}/export", response_model=CaseExportResponse)
     def export_case(case_id: str) -> CaseExportResponse:
