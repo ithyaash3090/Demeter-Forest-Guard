@@ -29,6 +29,7 @@ from .models import (
     QueueState,
     SourceAlertRecord,
 )
+from .validation import validate_frame_sequence_and_grid
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 SITES_JSON_PATH = Path(__file__).resolve().parents[1] / "frontend" / "src" / "sites.json"
@@ -85,6 +86,7 @@ def upsert_case(conn: sqlite3.Connection, payload: dict) -> None:
     now = utc_now_iso()
     metrics = payload["metrics"]
     frames = payload.get("frames", [])
+    validate_frame_sequence_and_grid(frames)
     has_followup = not frames or any(f.get("role") == "C" for f in frames)
     evaluation = evaluate_raw_counts(
         flagged=metrics.get("flagged"),
