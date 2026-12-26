@@ -1,0 +1,74 @@
+{
+  "BR051": {
+    "latitude": -9.5655584,
+    "longitude": -64.0642955,
+    "frames": [
+      {
+        "role": "A",
+        "acquired": "2023-07-12",
+        "stac_id": "S2B_T20LLQ_20230712T143817_L2A"
+      },
+      {
+        "role": "B",
+        "acquired": "2024-07-21",
+        "stac_id": "S2A_T20LLQ_20240721T144218_L2A"
+      },
+      {
+        "role": "C",
+        "acquired": "2025-07-21",
+        "stac_id": "S2B_T20LLQ_20250721T143850_L2A"
+      }
+    ],
+    "case_id": "BR051",
+    "source": "Sentinel-2 L2A",
+    "version": 1
+  },
+  "BR012": {
+    "latitude": -6.9194452,
+    "longitude": -52.846526,
+    "frames": [
+      {
+        "role": "A",
+        "acquired": "2023-07-17",
+        "stac_id": "S2B_T22MBT_20230717T134948_L2A"
+      },
+      {
+        "role": "B",
+        "acquired": "2024-07-21",
+        "stac_id": "S2B_T22MBT_20240721T134707_L2A"
+      },
+      {
+        "role": "C",
+        "acquired": "2025-07-13",
+        "stac_id": "S2A_T22MBT_20250713T135130_L2A"
+      }
+    ],
+    "case_id": "BR012",
+    "source": "Sentinel-2 L2A",
+    "version": 1
+  },
+  "BR021": {
+    "latitude": -9.4273945,
+    "longitude": -50.2190203,
+    "frames": [
+      {
+        "role": "A",
+        "acquired": "2023-07-19",
+        "stac_id": "S2A_T22LEQ_20230719T134210_L2A"
+      },
+      {
+        "role": "B",
+        "acquired": "2024-07-18",
+        "stac_id": "S2B_T22LEQ_20240718T133836_L2A"
+      },
+      {
+        "role": "C",
+        "acquired": "2025-07-13",
+        "stac_id": "S2B_T22LEQ_20250713T133836_L2A"
+      }
+    ],
+    "case_id": "BR021",
+    "source": "Sentinel-2 L2A",
+    "version": 1
+  }
+}
