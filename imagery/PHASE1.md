@@ -33,3 +33,7 @@ Contains modified Copernicus Sentinel data (2025, 2026) via [Earth Search](https
 After the four imagery changes are available, run `python -m imagery.fetch_index` and `python -m imagery.align BR051 --root datasets/july_256`. Repeat the preview, package and validation commands above with `build/phase1/BR051/clear`. Use the same steps for BR012 and BR021. Add `--index frontend/src/sites.json --verify-files` to the contract command. Use the 256-pixel July comparison separately from the 512-pixel installer examples.
 
 The case manifest intentionally leaves the alert date null. To produce a separate dated handoff for the backend, run `python -m imagery.handoff FOLDER --source-id REPORT_ID --report-date YYYY-MM-DD` using an independent report. The command prints JSON without changing case.json. The current backend contract requires a report date distinct from all acquisition dates. Only the A/B mask intersection is available at this stage. Unknown follow-up evidence keeps the case out of ranking. The API's simulated seed metrics remain separate.
+
+## Single-command build
+
+With all four imagery PRs together and local inputs installed, run `python -m imagery.phase1 BR051`. For the alternate cloudy sample use `python -m imagery.phase1 para_hotspot_xingu --cloudy`. Each run checks the grid, validates metadata, rebuilds the ZIP, extracts it into a temporary directory and checks every digest. Use `python -m unittest discover -s tests -v` to exercise the same path on a miniature offline fixture without any satellite downloads.
