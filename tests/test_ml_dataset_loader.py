@@ -8,6 +8,7 @@ from pathlib import Path
 from ml.dataset_loader import (
     SplitIsolationError,
     load_forest_change_manifest,
+    load_group_isolated_forest_change_manifest,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -157,6 +158,40 @@ class ForestChangeDatasetLoaderTests(unittest.TestCase):
         self.assertEqual(manifest.counts, (270, 31, 33))
         self.assertEqual(sum(manifest.counts), 334)
         self.assertEqual(manifest.dataset_id, "Forest-Change")
+
+        isolated = load_group_isolated_forest_change_manifest(REAL_ZIP_PATH)
+        self.assertEqual(isolated.counts, (232, 49, 53))
+        self.assertEqual(isolated.linked_groups, 25)
+        self.assertTrue(isolated.group_map_provided)
+        self.assertTrue(isolated.isolated_from_brazil_sites)
+
+    def test_group_isolated_partitioner_keeps_shared_photographs_together(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            zip_path = Path(tmpdir) / "fc_repack.zip"
+            # Two pairs share photo "shared_img" across raw train/val, plus two standalone pairs.
+            specs = {
+                "train": [
+                    ("p1", b"shared_img", b"img_b1", b"l1"),
+                    ("p2", b"img_a2", b"img_b2", b"l2"),
+                ],
+                "val": [
+                    ("p3", b"shared_img", b"img_b3", b"l3"),
+                ],
+                "test": [
+                    ("p4", b"img_a4", b"img_b4", b"l4"),
+                ],
+            }
+            _write_synthetic_zip(zip_path, specs)
+            isolated = load_group_isolated_forest_change_manifest(
+                zip_path,
+                target_counts=(2, 1, 1),
+                expected_groups=3,
+            )
+            self.assertEqual(isolated.counts, (2, 1, 1))
+            self.assertEqual(isolated.linked_groups, 3)
+            # p1 and p3 share b"shared_img" so they must land in the same split (train)
+            train_ids = {pair.pair_id for pair in isolated.splits["train"]}
+            self.assertEqual(train_ids, {"p1", "p3"})
 
 
 if __name__ == "__main__":
