@@ -73,7 +73,10 @@ def _validate(case, index):
             platform, tile, day, _, _ = frame["stac_id"].split("_")
             if not re.fullmatch(rf"{platform}_T{tile}_{day}T\d{{6}}_L2A", frame["index_scene_id"]):
                 raise ValueError("Index and catalog refer to different acquisitions")
-        for key in ("image", "valid", "cloud", "cloud_mask", "rgb", "scl", "red", "green", "blue", "nir"):
+        layers = ["image", "valid", "cloud", "cloud_mask", "rgb", "scl", "red", "green", "blue", "nir"]
+        if "classification" in frame:
+            layers.append("classification")
+        for key in layers:
             asset_path(frame[key])
             if frame[key].casefold() in used:
                 raise ValueError("A file cannot represent two layers or dates")
@@ -84,6 +87,14 @@ def _validate(case, index):
         if frame["valid_fraction"] + frame["cloud_fraction"] > 1 + 1e-12:
             raise ValueError("Cloud and usable pixels cannot overlap")
         total = math.prod(grid["size"])
+        if "scl_counts" in frame:
+            counts = [frame["scl_counts"][str(i)] for i in range(12)]
+            if any(type(v) is not int or v < 0 for v in counts) or sum(counts) != total:
+                raise ValueError("Invalid SCL histogram")
+            if (sum(counts[4:8]) != frame["valid_pixels"]
+                    or sum(counts[8:11]) != frame["cloud_pixels"]
+                    or frame.get("vegetation_fraction", counts[4] / total) != counts[4] / total):
+                raise ValueError("SCL classes disagree with tile statistics")
         for field in ("valid", "cloud"):
             count = frame.get(field + "_pixels")
             if count is not None and (type(count) is not int or count / total != frame[field + "_fraction"]):

@@ -83,3 +83,14 @@ class ContractTests(unittest.TestCase):
             (folder / "A/red.tif").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
                 verify_files(case, folder)
+
+    def test_class_totals(self):
+        case = sample()
+        frame = case["frames"][0]
+        frame.update(scl_counts={str(i): 1024 if i == 4 else 0 for i in range(12)},
+                     valid_pixels=1024, cloud_pixels=0, vegetation_fraction=1,
+                     classification="A/classes.png")
+        validate_case(case)
+        frame["vegetation_fraction"] = 0.9
+        with self.assertRaisesRegex(ValueError, "SCL classes"):
+            validate_case(case)
