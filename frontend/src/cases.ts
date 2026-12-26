@@ -13,6 +13,7 @@ interface Sample {
   label: string;
   queue_state: QueueState;
   prompt: string;
+  alert?: { source: "simulated-seed"; source_id: string; alert_date: string };
 }
 
 // The order and review prompts are illustrative. Only the backend assigns priority.
@@ -21,18 +22,21 @@ export const samples: Record<SiteId, Sample> = {
     title: "Seasonal fields",
     label: "BR051",
     queue_state: "ranked",
+    alert: { source: "simulated-seed", source_id: "SEED-BR051-01", alert_date: "2024-07-24" },
     prompt: "Compare the fields with the forest edge. Vegetation cover also includes crops and grass.",
   },
   BR012: {
     title: "Forest boundary",
     label: "BR012",
     queue_state: "ranked",
+    alert: { source: "simulated-seed", source_id: "SEED-BR012-01", alert_date: "2024-07-25" },
     prompt: "Check whether the change along the forest edge remains visible in the follow-up.",
   },
   BR021: {
     title: "Grove perimeter",
     label: "BR021",
     queue_state: "ranked",
+    alert: { source: "simulated-seed", source_id: "SEED-BR021-01", alert_date: "2024-07-22" },
     prompt: "Check whether the stripes in the fields extend into the central grove.",
   },
   para_hotspot_xingu: {

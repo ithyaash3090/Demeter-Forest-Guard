@@ -39,6 +39,9 @@ it("separates held and open cases from ranked samples and updates their evidence
   const detail = group("Case details");
   expect(group("Ranked").getAllByRole("button")).toHaveLength(3);
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
+  await user.click(detail.getByText(/Source details/));
+  expect(detail.getByText("24 Jul 2024")).toBeTruthy();
+  expect(detail.getByText(/SEED-BR051-01 · simulated-seed/)).toBeTruthy();
 
   await user.click(group("Needs clearer imagery").getByRole("button", { name: /Xingu/ }));
   expect(detail.getByText("Needs clearer imagery")).toBeTruthy();
@@ -46,6 +49,7 @@ it("separates held and open cases from ranked samples and updates their evidence
   expect(detail.queryByText("12 Jul 2023")).toBeNull();
   await user.click(detail.getByText(/Source details/));
   expect(detail.getByText("S2B_22MDB_20261208_0_L2A")).toBeTruthy();
+  expect(detail.getByText("Alert date · Unavailable")).toBeTruthy();
 
   await user.click(group("Open review").getByRole("button", { name: /Tumucumaque/ }));
   expect(detail.getByText("Open review")).toBeTruthy();
