@@ -186,7 +186,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
   const noImage = failed.includes("image");
   const outline = enabled.includes("outline") && !failed.includes("outline");
   const heat = enabled.includes("heatmap") && !failed.includes("heatmap");
-  const inspect = practice && preview.role === "C" && preview.followup && size && !noImage;
+  const inspect = preview.role === "C" && preview.followup && size && !noImage;
   const result = inspect ? checkedFollowup(series, frames, size.width * size.height) : null;
 
   function control(layer: Layer, count?: number) {
@@ -245,8 +245,8 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
           : practice ? <p role="status">No verified model result. RGB comparison only.</p>
             : <div className="finding open_review">
               <div><strong>{labels[preview.role]} · {dateLabel(preview.acquired)}</strong></div>
-              <p role="status">Satellite imagery only. Siamese U-Net predictions unavailable.</p>
-              <p>Cloud cover and usable area describe image quality. Forest change remains unassessed.</p>
+              <p role="status">No Siamese U-Net prediction for this site.</p>
+              <p>{preview.role === "A" ? "Select B or C to compare colours against this baseline." : "Use the RGB layers to inspect colour differences from A."}</p>
             </div>)}
         {maskError && <p role="alert">Could not verify this model mask.</p>}
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
@@ -258,11 +258,11 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
         </dl>
         {!practice && !noImage && size && !matched && <ImageryReport caseId={caseId} series={series} />}
-        {practice && <details className="image-tools">
+        <details className="image-tools">
         <summary>Image quality and RGB layers</summary>
-        <p>Sentinel-2 scene classification for this date</p>
+        <p>Cloud masks use Sentinel-2 scene classes. RGB differences show colour changes only.</p>
         <fieldset className="layer-controls">
-          <legend>Reference layers</legend>
+          <legend>Satellite imagery and RGB differences</legend>
           {(Object.keys(baseLayers) as Layer[])
             .filter(layer => layer !== "fire" || preview.layers.fire)
             .filter(layer => preview.role !== "A" || (layer !== "outline" && layer !== "heatmap"))
@@ -281,7 +281,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             <button type="button" onClick={onRetry}>Reload imagery</button>
           </div>
         )}
-        </details>}
+        </details>
       </div>
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
       {result && <details className="rgb-tools"><summary>RGB baseline comparison</summary>
