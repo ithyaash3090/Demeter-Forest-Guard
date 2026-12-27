@@ -17,7 +17,8 @@ export function CaseList({ selected, onSelect, groups }: Props) {
   useLayoutEffect(() => {
     const pane = resultsPane.current;
     if (!pane) return;
-    const active = pane.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const listed = selected && Object.values(groups).some(rows => rows.includes(selected));
+    const active = listed && pane.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!active || filter !== "all" || query.trim()) {
       pane.scrollTop = 0;
       return;
