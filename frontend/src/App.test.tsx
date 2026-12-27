@@ -226,3 +226,25 @@ it("keeps the original test metrics visible and separate from every site", async
   expect(screen.queryByRole("region", { name: "Model performance" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Model prediction" })).toBeNull();
 });
+
+it("keeps filters and queue positions when switching views and returning from a case", async () => {
+  vi.stubGlobal("IntersectionObserver", class {
+    observe() {}
+    disconnect() {}
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  const search = await screen.findByRole("searchbox");
+  await user.type(search, "BR012");
+  await user.click(screen.getByRole("button", { name: "Gallery" }));
+  const row = screen.getByRole("button", { name: /BR012 Forest boundary/ });
+  expect(row.querySelector(".symbol")?.textContent).toBe("2");
+  await user.click(row);
+  await user.click(screen.getByRole("button", { name: "All sites" }));
+  expect(screen.getByRole("button", { name: "Gallery", pressed: true })).toBeTruthy();
+  expect(document.activeElement).toBe(row);
+  await user.click(screen.getByRole("button", { name: "Map" }));
+  expect(screen.getByRole("region", { name: "Site map" })).toBeTruthy();
+  expect(screen.getByRole("searchbox")).toBe(search);
+  expect(screen.getByText("1 of 5 cases")).toBeTruthy();
+});

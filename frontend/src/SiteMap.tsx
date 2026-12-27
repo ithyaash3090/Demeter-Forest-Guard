@@ -2,7 +2,8 @@ import { divIcon, point, type Map as LeafletMap, type FitBoundsOptions, latLngBo
 import { Scan } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, TileLayer, useMap, ZoomControl } from "react-leaflet";
-import { samples } from "./cases";
+import { samples, type QueueState } from "./cases";
+import { queueNames } from "./useQueues";
 import { type SiteId, siteIds, sites } from "./sites";
 
 function position(id: SiteId): LatLngTuple {
@@ -13,19 +14,25 @@ function position(id: SiteId): LatLngTuple {
 const bounds = latLngBounds(siteIds.map(position));
 const fitOptions: FitBoundsOptions = { padding: [70, 62], animate: false };
 
+function fitOverview(map: LeafletMap) {
+  // Leave room for the desktop legend below the southernmost sites.
+  const padding = map.getSize().y > 300 ? 98 : 62;
+  map.fitBounds(bounds, { ...fitOptions, paddingBottomRight: [70, padding] });
+}
+
 function Viewport({ focus }: { focus: SiteId | null }) {
   const map = useMap();
 
   useEffect(() => {
     map.invalidateSize({ pan: false });
     if (focus) map.setView(position(focus), 14, { animate: false });
-    else map.fitBounds(bounds, fitOptions);
+    else fitOverview(map);
 
     // Preserve a reviewer's pan and zoom when the layout or phone orientation changes.
     // Only the overview needs to refit every marker to the new dimensions.
     const resize = new ResizeObserver(() => {
       map.invalidateSize({ animate: false, pan: true });
-      if (!focus) map.fitBounds(bounds, fitOptions);
+      if (!focus) fitOverview(map);
     });
     resize.observe(map.getContainer());
     return () => resize.disconnect();
@@ -47,7 +54,27 @@ export function groupSites(map: Pick<LeafletMap, "project">, zoom: number) {
   return groups;
 }
 
-function Markers({ selected, onSelect, selectedReportCount }: Props) {
+type Groups = Record<QueueState, SiteId[]>;
+
+function clusterBadge(ids: SiteId[], queues?: Groups) {
+  const badge = document.createElement("span");
+  badge.textContent = String(ids.length);
+  if (queues) {
+    let start = 0;
+    const segments = queueNames.map(state => {
+      const count = ids.filter(id => queues[state].includes(id)).length;
+      const end = start + count * 100 / ids.length;
+      const segment = `var(--${state}) ${start}% ${end}%`;
+      start = end;
+      return segment;
+    });
+    segments.push(`var(--muted) ${start}% 100%`);
+    badge.style.background = `conic-gradient(${segments.join(",")})`;
+  }
+  return badge;
+}
+
+function Markers({ selected, onSelect, selectedReportCount, groups: queues }: Props) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom() ?? 4);
   // Stay subscribed while Viewport synchronously changes zoom on selection.
@@ -63,7 +90,8 @@ function Markers({ selected, onSelect, selectedReportCount }: Props) {
     if (group.length === 1) {
       return <Marker key={id} position={position(id)} title={`View site ${id}`}
         zIndexOffset={id === selected ? 1000 : 0}
-        icon={pin(id, id === selected, id === selected ? selectedReportCount : undefined)}
+        icon={pin(id, id === selected, id === selected ? selectedReportCount : undefined,
+          queues && queueNames.find(state => queues[state].includes(id)))}
         eventHandlers={{ click: () => onSelect(id) }} />;
     }
     const area = latLngBounds(group.map(position));
@@ -71,7 +99,7 @@ function Markers({ selected, onSelect, selectedReportCount }: Props) {
     const title = `Zoom to ${group.length} sites${active ? ` including ${selected}` : ""}`;
     return <Marker key={group.join("-")} title={title} alt={title} position={area.getCenter()}
       icon={divIcon({ className: active ? "site-cluster current" : "site-cluster",
-        iconSize: [38, 38], html: String(group.length) })}
+        iconSize: [42, 42], html: clusterBadge(group, queues) })}
       eventHandlers={{ click: () => {
         const target = map.getBoundsZoom(area, false, point(96, 96));
         map.setView(area.getCenter(), Math.min(18, Math.max(zoom + 1, target)), { animate: false });
@@ -79,8 +107,9 @@ function Markers({ selected, onSelect, selectedReportCount }: Props) {
   });
 }
 
-function pin(id: SiteId, selected: boolean, reportCount?: number) {
+function pin(id: SiteId, selected: boolean, reportCount?: number, state?: QueueState) {
   const label = document.createElement("span");
+  if (state) label.dataset.state = state;
   label.textContent = reportCount && reportCount > 1
     ? `${samples[id].label} · ${reportCount} reports` : samples[id].label;
   // Offset the neighbouring labels so each marker remains selectable at overview zoom.
@@ -94,12 +123,14 @@ function pin(id: SiteId, selected: boolean, reportCount?: number) {
 }
 
 interface Props {
+  groups?: Groups;
+  labels?: Record<QueueState, string>;
   selected: SiteId | null;
   selectedReportCount?: number;
   onSelect: (id: SiteId) => void;
 }
 
-export function SiteMap({ selected, onSelect, selectedReportCount }: Props) {
+export function SiteMap({ selected, onSelect, selectedReportCount, groups, labels }: Props) {
   const [missingTiles, setMissingTiles] = useState(false);
   // Refit even when the user pans away from the overview and selects it again.
   const [reset, setReset] = useState(0);
@@ -118,8 +149,13 @@ export function SiteMap({ selected, onSelect, selectedReportCount }: Props) {
         />
         <ZoomControl position="topleft" />
         <Viewport focus={selected} key={reset} />
-        <Markers selected={selected} onSelect={onSelect} selectedReportCount={selectedReportCount} />
+        <Markers selected={selected} onSelect={onSelect} groups={groups} selectedReportCount={selectedReportCount} />
       </MapContainer>
+      {!selected && groups && labels && <div className="map-key">
+        {queueNames.map(state => <span key={state} data-state={state}>
+          {labels[state]} <b>{groups[state].length}</b>
+        </span>)}
+      </div>}
       {!selected && <button type="button" className="fit" onClick={() => setReset(value => value + 1)}>
         <Scan size={17} aria-hidden="true" /> All sites
       </button>}
