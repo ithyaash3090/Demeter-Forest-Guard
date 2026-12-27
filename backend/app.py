@@ -20,6 +20,7 @@ from .db import (
     record_decision,
     seed_default_cases,
 )
+from .error_handlers import register_error_handlers
 from .exports import build_case_export, render_case_handover_html
 from .models import (
     AlertClusterSummary,
@@ -74,6 +75,7 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    register_error_handlers(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

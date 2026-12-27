@@ -66,10 +66,18 @@ class SourceAlertRecord(BaseModel):
     source_alert_id: str = Field(min_length=1)
     source: str = Field(min_length=1)
     alert_date: date
-    latitude: float | None = None
-    longitude: float | None = None
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
     changed_pixels: int | None = Field(default=None, ge=0)
     ndvi_drop: float | None = None
+
+    @field_validator("source_alert_id", "source")
+    @classmethod
+    def reject_blank_alert_fields(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Alert identifier and source must not be blank")
+        return cleaned
 
 
 class PriorityBreakdownItem(BaseModel):
@@ -283,11 +291,19 @@ class AlertPointInput(BaseModel):
     source_alert_id: str = Field(min_length=1)
     source: str = Field(min_length=1)
     alert_date: date
-    latitude: float
-    longitude: float
+    latitude: float = Field(ge=-90.0, le=90.0)
+    longitude: float = Field(ge=-180.0, le=180.0)
     changed_pixels: int | None = Field(default=None, ge=0)
     ndvi_drop: float | None = None
     site_id: str | None = None
+
+    @field_validator("source_alert_id", "source")
+    @classmethod
+    def reject_blank_point_fields(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Alert identifier and source must not be blank")
+        return cleaned
 
 
 class AlertGroupRequest(BaseModel):
@@ -331,9 +347,9 @@ class CaseIngestRequest(BaseModel):
     source_id: str = Field(min_length=1)
     version: int = Field(default=1, ge=1)
     alert_date: date
-    latitude: float | None = None
-    longitude: float | None = None
-    hectares: float | None = None
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    hectares: float | None = Field(default=None, ge=0.0)
     model_score: float | None = Field(default=None, ge=0.0, le=1.0)
     calibrated_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     confidence_available: bool = False
@@ -345,6 +361,14 @@ class CaseIngestRequest(BaseModel):
     metrics: ImageryMetrics
     frames: list[FrameRecord] = Field(default_factory=list)
     alerts: list[SourceAlertRecord] = Field(default_factory=list)
+
+    @field_validator("case_id", "title", "source", "source_id")
+    @classmethod
+    def reject_blank_ingest_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Case fields must not be blank")
+        return cleaned
 
 
 class FiveCaseStatusItem(BaseModel):
