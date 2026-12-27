@@ -77,7 +77,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
                     <span>
                       <strong>{title}</strong>
                       {selected === id && <span className="current-site">Selected</span>}
-                      <span className="last-image">{label === title ? "Last image" : label} Â· {last}</span>
+                      <span className="last-image">{label === title ? "Last image" : label} · {last}</span>
                     </span>
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>
