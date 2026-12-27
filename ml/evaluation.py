@@ -397,6 +397,14 @@ def _deterministic_stride_subsample(
     return sampled_s, sampled_t
 
 
+def apply_platt_array(clamped: Any, params: PlattParameters) -> Any:
+    """Apply the same validation fit for benchmark replay and site inference."""
+    p = np.clip(clamped, 1e-6, 1.0 - 1e-6)
+    logits = np.log(p / (1.0 - p))
+    z = np.clip((params.slope * logits) + params.intercept, -60.0, 60.0)
+    return np.clip(1.0 / (1.0 + np.exp(-z)), 0.0, 1.0)
+
+
 def _apply_calibration_fast(scores: Any, calibration: CalibrationResult) -> Any:
     """Apply fitted calibration parameters to a 1D score array or list."""
     if not calibration.confidence_available or calibration.parameters is None:
@@ -408,10 +416,7 @@ def _apply_calibration_fast(scores: Any, calibration: CalibrationResult) -> Any:
     if NUMPY_AVAILABLE and isinstance(scores, np.ndarray):
         clamped = np.clip(scores, 0.0, 1.0)
         if isinstance(params, PlattParameters):
-            p = np.clip(clamped, 1e-6, 1.0 - 1e-6)
-            logits = np.log(p / (1.0 - p))
-            z = np.clip((params.slope * logits) + params.intercept, -60.0, 60.0)
-            return np.clip(1.0 / (1.0 + np.exp(-z)), 0.0, 1.0)
+            return apply_platt_array(clamped, params)
         if isinstance(params, TemperatureParameters):
             p = np.clip(clamped, 1e-6, 1.0 - 1e-6)
             logits = np.log(p / (1.0 - p))
@@ -781,6 +786,7 @@ def _concat_vectors(vectors: Sequence[Any]) -> Any:
 def _evaluate_pair_grids(
     *,
     model_name: ModelName,
+    model_version: str | None = None,
     val_pair_scores: Sequence[Any],
     val_pair_targets: Sequence[Any],
     test_pair_scores: Sequence[Any],
@@ -805,6 +811,7 @@ def _evaluate_pair_grids(
 
     report = evaluate_scores_on_held_out_split(
         model_name=model_name,
+        model_version=model_version,
         test_scores=flat_test_s,
         test_targets=flat_test_t,
         val_scores=flat_val_s,
@@ -1341,6 +1348,7 @@ def evaluate_forest_change_benchmark(
                 )
                 siamese_report = _evaluate_pair_grids(
                     model_name="siamese_unet_resnet34",
+                    model_version=getattr(net, "model_version", None),
                     val_pair_scores=s_val_scores,
                     val_pair_targets=s_val_targets,
                     test_pair_scores=s_test_scores,

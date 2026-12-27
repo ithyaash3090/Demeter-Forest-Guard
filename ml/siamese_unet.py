@@ -194,6 +194,7 @@ class TrainingConfig(BaseModel):
     pos_weight: float | None = Field(default=None, gt=0.0)
     seed: int = 42
     device: Literal["auto", "cpu", "cuda"] = "auto"
+    architecture: Literal["siamese_unet_resnet34", "siamese_unet_v2"] = "siamese_unet_resnet34"
     pretrained_encoder: bool = False
     checkpoint_path: str | None = None
 
@@ -707,10 +708,19 @@ def run_training_pipeline(
     device = resolve_device(tcfg.device)
     _set_seed(tcfg.seed)
 
-    model = SiameseUNetResNet34(
-        in_channels=cfg.model.input_channels,
-        pretrained_encoder=tcfg.pretrained_encoder,
-    ).to(device)
+    metadata = {"architecture": tcfg.architecture}
+    if tcfg.architecture == "siamese_unet_v2":
+        from ml.siamese_v2 import SiameseV2
+
+        if cfg.model.input_channels != 3:
+            raise ValueError("Siamese v2 requires RGB input")
+        model = SiameseV2(pretrained=tcfg.pretrained_encoder).to(device)
+        metadata.update(align=model.align, model_version=model.model_version)
+    else:
+        model = SiameseUNetResNet34(
+            in_channels=cfg.model.input_channels,
+            pretrained_encoder=tcfg.pretrained_encoder,
+        ).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=tcfg.learning_rate,
@@ -789,6 +799,7 @@ def run_training_pipeline(
                 "threshold_selected_on": source,
                 "score_type": "raw_change_score",
                 "confidence_available": False,
+                **metadata,
                 "state_dict": best_state,
             },
             ckpt_path,
@@ -808,6 +819,7 @@ def run_training_pipeline(
     provenance = build_inference_provenance(
         model_name="siamese_unet_resnet34",
         encoder=cfg.model.encoder,
+        model_version=metadata.get("model_version"),
         checkpoint_path=saved_checkpoint,
         decision_threshold=threshold,
         threshold_selected_on=source,

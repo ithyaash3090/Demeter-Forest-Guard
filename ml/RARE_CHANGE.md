@@ -37,3 +37,35 @@ IoU 0.388747, grid average precision 0.561786 and FPR 0.008562.
 Group F1 ranged from 0.216069 to 0.770503. These validation results
 do not estimate held-out performance or accuracy at Brazilian sites.
 The cutoff is a raw model score and does not convey calibrated confidence.
+
+## Verify a saved run
+
+Use the same device, PyTorch version and batch size as the original run.
+This command checks the full epoch log and loads the saved weights offline.
+
+```sh
+python -m scripts.replay_training datasets/Forest-Change/Forest-Change-dataset.zip build/dice --device cuda
+```
+
+The verifier checks the epoch ranking, group totals, population sizes,
+thresholds and recipe before rerunning the 1,001 cutoffs on validation only.
+It prints the checkpoint SHA-256 and the winning metrics. The comparison
+is exact. A different execution backend can change boundary scores enough
+to fail this check. Use the full training.json and selected.pt files from
+the run directory. The published summary omits nonwinning group details.
+
+## Matched 18-epoch runs
+
+Both runs used the same pretrained initialization, augmentation, seed,
+optimizer, schedule and validation pairs. Only the loss changed. The
+[focal Tversky summary](focal_tversky_validation.json) includes each epoch
+and the five group results for the selected checkpoint. CUDA replay
+reproduced both winning thresholds and their validation counts.
+
+| BCE paired with | Epoch | Raw cutoff | F1 | IoU | Grid AP | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Batch Dice | 15 | 0.411 | 0.559853 | 0.388747 | 0.561786 | 0.008562 |
+| Focal Tversky | 14 | 0.632 | 0.553426 | 0.382577 | 0.549568 | 0.009163 |
+
+These two runs share a single seed. The validation difference alone does
+not establish that one loss generalizes better. The v1 release stays frozen.

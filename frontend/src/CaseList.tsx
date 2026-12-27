@@ -1,15 +1,18 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Cloud, ScanEye, Search, SlidersHorizontal } from "lucide-react";
-import { type QueueState, queues, samples } from "./cases";
+import { type QueueState, samples } from "./cases";
+import { reviewLabels } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
+  imageryOnly?: boolean;
   groups: Record<QueueState, SiteId[]>;
+  labels?: Record<QueueState, string>;
   selected: SiteId | null;
   onSelect: (id: SiteId) => void;
 }
 
-export function CaseList({ selected, onSelect, groups }: Props) {
+export function CaseList({ imageryOnly = false, selected, onSelect, groups, labels = reviewLabels }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<QueueState | "all">("all");
   const search = useRef<HTMLInputElement>(null);
@@ -29,12 +32,13 @@ export function CaseList({ selected, onSelect, groups }: Props) {
       pane.scrollTop += top - (pane.clientHeight - active.offsetHeight) / 2;
     }
   }, [selected, groups]);
+  const queues = labels;
   const term = query.trim().toLowerCase();
   const states = Object.keys(queues) as QueueState[];
   const total = states.reduce((sum, state) => sum + groups[state].length, 0);
   const results = states.map(state => {
-    const rows = groups[state].map((id, index) => ({
-      id, rank: index + 1, ...samples[id],
+    const rows = groups[state].map(id => ({
+      id, ...samples[id],
     })).filter(({ id, title, label }) =>
       (filter === "all" || filter === state) &&
       [id, title, label].some(value => value.toLowerCase().includes(term))
@@ -53,7 +57,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
           {filtered ? `${count} of ${total}` : total} cases{hidden && filtered ? " · Selection outside results" : ""}
         </span>
       </div>
-      <div className="queue-controls">
+      <div className="queue-controls" style={imageryOnly ? { gridTemplateColumns: "1fr" } : undefined}>
         <label className="search">
           <Search size={17} aria-hidden="true" />
           <input ref={search} type="search" aria-label="Find a case" placeholder="Site ID or name" value={query}
@@ -65,7 +69,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
               }
             }} />
         </label>
-        <label className={filter === "all" ? "filter" : "filter active"}>
+        {!imageryOnly && <label className={filter === "all" ? "filter" : "filter active"}>
           <SlidersHorizontal size={17} aria-hidden="true" />
           <select value={filter} aria-label="Queue" title={filter === "all" ? "All queues" : queues[filter]}
             onChange={event => {
@@ -76,9 +80,9 @@ export function CaseList({ selected, onSelect, groups }: Props) {
             <option value="all">All queues</option>
             {states.map(state => <option key={state} value={state}>{queues[state]}</option>)}
           </select>
-        </label>
+        </label>}
         {filtered && <div className="applied">
-          <span>{filter === "all" ? "All queues" : queues[filter]}</span>
+          {!imageryOnly && <span>{filter === "all" ? "All queues" : queues[filter]}</span>}
           <button className="queue-clear" type="button" onClick={() => {
             resetScroll();
             setQuery("");
@@ -93,15 +97,15 @@ export function CaseList({ selected, onSelect, groups }: Props) {
           if (!rows.length) return null;
           return (
             <section key={state} aria-label={queues[state]}>
-              <h3>{queues[state]} <span className="count">{rows.length}</span></h3>
-              {rows.map(({ id, rank, title, label }) => {
+              {!imageryOnly && <h3>{queues[state]} <span className="count">{rows.length}</span></h3>}
+              {rows.map(({ id, title, label }, index) => {
                 const last = dateLabel(sites[id].frames[2].acquired);
                 return (
                   <button className="case-row" type="button" key={id}
-                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}${state === "ranked" ? ` position ${rank}` : ""}`}
+                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}`}
                     aria-pressed={selected === id} onClick={() => onSelect(id)}>
                     <span className={`symbol ${state}`} aria-hidden="true">
-                      {state === "ranked" ? rank :
+                      {state === "ranked" ? index + 1 :
                         state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
                     </span>
                     <span>

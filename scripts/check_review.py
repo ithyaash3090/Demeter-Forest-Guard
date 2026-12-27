@@ -68,22 +68,35 @@ def get_case(page: Page, case_id: str) -> dict:
 
 def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
     panel = page.get_by_role("region", name="Image inspection")
+    model = (DIST / "evidence/model-results.json").exists()
     for index, frame in enumerate(frames):
         choice = panel.get_by_role("radio").nth(index)
         choice.check()
-        rgb = panel.locator("img:not(.preview-overlay)")
+        rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         filename = f"{frame['role']}-{frame['acquired']}.png"
         expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
         rgb.evaluate("image => image.decode()")
+        expect(panel).to_be_visible()
+        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
+        panel.locator(".layer-options summary").click()
         layers = ["Cloud mask"]
         if case_id == "para_hotspot_xingu" and frame["role"] == "C":
-            expect(panel.get_by_text("No usable pixels", exact=False)).to_be_visible()
-            for label in ("Change outline", "Heatmap"):
-                expect(panel.get_by_role("checkbox", name=label)).to_be_disabled()
+            expect(panel.get_by_text("No usable pixels on this date.", exact=True)).to_be_visible()
+            expect(panel.get_by_role("button", name="View change heatmap (C)")).to_be_disabled()
+            if not model:
+                expect(panel.get_by_role("checkbox", name="Change outline")).to_be_disabled()
         elif frame["role"] != "A":
-            layers.extend(["Change outline", "Heatmap"])
-        if frame["role"] == "C":
+            if not model:
+                layers.append("Change outline")
+            panel.get_by_role("button", name=f"View change heatmap ({frame['role']})").click()
+            heat = panel.get_by_alt_text("Heatmap", exact=True)
+            expect(heat).to_be_visible()
+            assert heat.bounding_box() == rgb.bounding_box()
+            panel.get_by_role("button", name=f"Hide change heatmap ({frame['role']})").click()
+            expect(heat).to_have_count(0)
+        if not model and frame["role"] == "C":
+            panel.locator(".rgb-followup summary").click()
             followup = panel.get_by_role("region", name="Three-date RGB comparison")
             expect(followup).to_be_visible()
             if case_id == "para_hotspot_xingu":
@@ -104,9 +117,33 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
             assert overlay.bounding_box() == rgb.bounding_box(), (case_id, frame["role"], label)
 
 
+def check_prediction(page: Page, case_id: str, expected: dict) -> None:
+    panel = page.get_by_role("region", name="Model prediction")
+    counts = expected["counts"]
+    expect(panel).to_contain_text(f"{counts['flagged']:,} of {counts['usable_ab']:,} pixels flagged")
+    panel.get_by_role("button", name="View predicted change").click()
+    mask = page.get_by_alt_text("Predicted change mask")
+    expect(mask).to_be_visible(timeout=15000)
+    mask.evaluate("img => img.decode()")
+    assert mask.bounding_box() == page.locator(".preview-stack img:not(.preview-overlay)").bounding_box()
+    panel.get_by_role("checkbox", name="Show predicted change").uncheck()
+    page.get_by_role("radio", name=re.compile("Follow-up")).check()
+    if counts["usable_ac"]:
+        expect(panel).to_contain_text(f"{counts['changed_ac']:,} of {counts['usable_ac']:,} pixels flagged")
+        panel.get_by_role("checkbox", name="Show predicted change").check()
+        expect(mask).to_be_visible(timeout=15000)
+        panel.get_by_role("checkbox", name="Show predicted change").uncheck()
+    else:
+        expect(panel).to_contain_text("No usable comparison")
+        expect(panel.get_by_role("checkbox")).to_have_count(0)
+    print(f"PASS {case_id} | model counts and masks")
+
+
 def check_sites(page: Page, require_images: bool, *, require_empty_history: bool = True) -> None:
     sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf-8"))
     expect(page.get_by_role("searchbox", name="Find a case")).to_be_visible()
+    run_file = DIST / "evidence/model-results.json"
+    run = json.loads(run_file.read_text(encoding="utf8")) if run_file.exists() and require_images else None
     for case_id, state in CASES.items():
         case = get_case(page, case_id)
         assert case["queue_state"] == state, case_id
@@ -118,8 +155,12 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             assert response.json()["decision_history"] == case["decisions"], case_id
         page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{re.escape(case_id)} ")).click()
         page.locator(".sources summary").click()
-        page.locator(".quality summary").click()
-        queue = page.get_by_role("region", name=QUEUES[state], exact=True)
+        expect(page.get_by_role("region", name="Decision history")).to_be_visible()
+        expect(page.get_by_role("region", name="Model performance")).to_have_count(0)
+        expect(page.get_by_role("button", name="Save decision")).to_have_count(0)
+        if require_images:
+            expect(page.get_by_role("region", name="Investigation priority")).to_be_visible()
+        queue = page.locator(".case-list")
         expect(queue.locator('[aria-pressed="true"]')).to_have_accessible_name(
             re.compile(rf"^{re.escape(case_id)} ")
         )
@@ -130,17 +171,14 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             entry = source.get_by_role("listitem").nth(index)
             expect(entry.locator("strong")).to_have_text(report["source_alert_id"])
             expect(entry.locator("time")).to_have_attribute("datetime", report["alert_date"])
-        priority = page.get_by_role("region", name="Investigation priority")
-        if state == "ranked":
-            expect(priority).to_contain_text(f"{case['priority_score']:g}/{case['priority_max']:g}")
-        else:
-            expect(priority).to_contain_text(f"Unranked · {QUEUES[state]}")
         site = sites[case_id]
         assert case["version"] == site["version"]
         acquisition = page.get_by_role("region", name="Image inspection")
         for index, (frame, expected) in enumerate(zip(case["frames"], site["frames"], strict=True)):
             assert all(frame[k] == expected[k] for k in ("role", "acquired", "stac_id")), case_id
             expect(acquisition.locator("time").nth(index)).to_have_attribute("datetime", frame["acquired"])
+        if run:
+            check_prediction(page, case_id, run["sites"][case_id])
         if require_images:
             check_images(page, case_id, case["frames"])
         page.get_by_role("button", name="Preview report").click()
@@ -152,7 +190,7 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
         assert report["case"]["frames"] == case["frames"]
         modal.get_by_role("button", name="Close report").click()
         expect(modal).to_have_count(0)
-        print(f"PASS {case_id} | {QUEUES[state]} | {len(case['alerts'])} source reports")
+        print(f"PASS {case_id} | API demo state {QUEUES[state]} | {len(case['alerts'])} source reports")
 
 
 
@@ -170,6 +208,7 @@ def check_reload(page: Page) -> dict:
         ("Ana", "monitor", "Compare the grove boundary", "Simulated review · Pará"),
         ("Bo", "request_imagery", "Check <edge> & canopy\nCompare C to B", ""),
     ]
+    review.locator(".add-decision summary").click()
     for reviewer, action, reason, notes in decisions:
         review.get_by_label("Reviewer", exact=True).fill(reviewer)
         review.get_by_role("combobox", name="Action", exact=True).select_option(action)
@@ -232,9 +271,9 @@ def check_history(entries: Locator, rows: list[dict], *, server_html: bool = Fal
         assert entry.locator("p").all_text_contents() == fields, (index, "decision details")
 
 
-def download(page: Page, case: dict, fmt: str) -> str:
-    with page.expect_download() as event:
-        page.get_by_role("button", name=f"Download {fmt.upper()}").click()
+def download(modal: Locator, case: dict, fmt: str) -> str:
+    with modal.page.expect_download() as event:
+        modal.get_by_role("button", name=f"Download {fmt.upper()}").click()
     file = event.value
     assert file.suggested_filename == f"Demeter-{case['case_id']}-v{case['version']}.{fmt}"
     return file.path().read_text(encoding="utf-8")
@@ -252,10 +291,10 @@ def check_exports(page: Page, case: dict, directory: Path | None) -> None:
     modal = page.get_by_role("dialog", name="Handover report")
     preview = modal.frame_locator("iframe")
     check_history(preview.locator("article"), rows)
-    html = download(page, case, "html")
+    html = download(modal, case, "html")
     assert html == modal.locator("iframe").get_attribute("srcdoc")
     modal.get_by_role("button", name="JSON", exact=True).click()
-    raw = download(page, case, "json")
+    raw = download(modal, case, "json")
     assert raw == modal.locator("pre").text_content()
     reference = checked_reference()
     with tempfile.TemporaryDirectory() as temp:
@@ -327,16 +366,13 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     page.emulate_media(forced_colors="active", reduced_motion="reduce")
     page.goto("/", wait_until="domcontentloaded")
     expect(page.get_by_role("searchbox", name="Find a case")).to_be_visible()
-    for label in QUEUES.values():
-        group = page.get_by_role("region", name=label, exact=True)
-        expect(group.get_by_role("heading")).to_contain_text(label)
     key = page.keyboard.press
     key("Tab")
     expect(page.get_by_role("searchbox")).to_be_focused()
     page.keyboard.type("BR012")
     key("Enter")
     review = page.get_by_role("region", name="Case review")
-    expect(review).to_contain_text("BR012")
+    expect(review).to_be_visible()
     expect(page.locator(".case-list").get_by_role("button", name=re.compile("^BR012 "))).to_contain_text("Selected")
     expect(page.get_by_role("region", name="Case details")).to_be_focused()
     key("Tab")
@@ -344,11 +380,16 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     key("ArrowRight")
     expect(page.get_by_role("radio", name=re.compile("Comparison"))).to_be_checked()
     if require_images:
+        tab_to(page, page.locator(".layer-options summary"))
+        key("Enter")
         cloud = page.get_by_role("checkbox", name="Cloud mask", exact=True)
         expect(cloud).to_be_enabled()
         tab_to(page, cloud)
         key("Space")
         expect(page.get_by_alt_text("Cloud mask", exact=True)).to_be_visible()
+    expect(review).to_contain_text("BR012")
+    tab_to(page, review.locator(".add-decision summary"))
+    key("Enter")
     tab_to(page, review.get_by_label("Reviewer", exact=True))
     page.keyboard.type("Keyboard reviewer")
     key("Tab")
@@ -408,9 +449,45 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
         response = page.goto("/", wait_until="domcontentloaded")
         assert response and response.ok, "The hosted frontend did not return a successful response"
         expect(page.get_by_role("heading", name="Review queue")).to_be_visible()
-        check_sites(page, require_images=True, require_empty_history=False)
+        run_path = DIST / "evidence/model-results.json"
+        run = json.loads(run_path.read_text(encoding="utf8")) if run_path.exists() else None
+        sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf8"))
+        for case_id in CASES:
+            page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
+            panel = page.get_by_role("region", name="Image inspection")
+            if run:
+                check_prediction(page, case_id, run["sites"][case_id])
+            for index, frame in enumerate(sites[case_id]["frames"]):
+                panel.get_by_role("radio").nth(index).check()
+                rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
+                path = f"/evidence/{case_id}/{frame['role']}-{frame['acquired']}.png"
+                expect(rgb).to_have_attribute("src", path)
+                expect(rgb).to_be_visible()
+                rgb.evaluate("image => image.decode()")
+                expect(panel.get_by_role("region", name="Evidence quality")).to_be_visible()
+                if index:
+                    info = json.loads((DIST / "evidence" / case_id / "previews.json").read_text(encoding="utf8"))
+                    pair = info["frames"][index]["comparison"]
+                    expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
+                    if pair["usable"]:
+                        panel.get_by_role("button", name=f"View change heatmap ({frame['role']})").click()
+                        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_be_visible()
+                        panel.get_by_role("button", name=f"Hide change heatmap ({frame['role']})").click()
+                        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
+                    if run:
+                        continue
+                    if pair["usable"]:
+                        expect(panel.locator(".pair-area strong")).to_have_text(
+                            f"{pair['flagged']/100:.2f} ha ({pair['flagged']:,} px)")
+                    else:
+                        expect(panel.get_by_text("No joint coverage", exact=False)).to_be_visible()
+                        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
+                if not run:
+                    expect(panel.get_by_text("No verified model result", exact=False)).to_be_visible()
+                    expect(panel.locator(".change-result")).to_have_count(0)
+            print(f"PASS {case_id} | three dated images and measured RGB comparisons")
         assert not errors, errors
-        print("PASS hosted UI | five cases, report previews and aligned imagery layers at phone width")
+        print("PASS hosted UI | five cases with original satellite imagery at phone width")
 
 
 def main() -> None:

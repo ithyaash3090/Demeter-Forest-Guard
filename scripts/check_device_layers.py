@@ -166,18 +166,19 @@ def capture(page, origin, site, index, source, output):
         expect(rgb).to_have_attribute("src", prefix + frame["layers"]["image"])
         rgb.evaluate("node => node.decode()")
         expect(rgb).to_be_visible()
-        for kind in ("cloud", "outline", "heatmap", "fire"):
-            if kind not in frame["layers"]:
-                control = panel.get_by_role("checkbox", name=re.compile("^" + LABELS[kind]))
-                if kind == "fire" or frame["role"] == "A" and kind in ("outline", "heatmap"):
-                    expect(control).to_have_count(0)
-                else:
-                    expect(control).to_be_disabled()
+        panel.locator(".layer-options summary").click()
+        if frame["role"] == "C":
+            panel.locator(".rgb-followup summary").click()
         for kind, filename in frame["layers"].items():
+            if kind == "fire":
+                continue  # Outside the Sentinel-2 review.
             layer = rgb
             if kind != "image":
-                toggle = panel.get_by_role("checkbox", name=re.compile("^" + LABELS[kind]))
-                toggle.check()
+                if kind == "heatmap":
+                    panel.get_by_role("button", name=f"View change heatmap ({frame['role']})").click()
+                else:
+                    toggle = panel.get_by_role("checkbox", name=re.compile("^" + LABELS[kind]))
+                    toggle.check()
                 layer = stack.locator(".preview-overlay")
                 expect(layer).to_have_count(1)
             expect(layer).to_have_attribute("src", prefix + filename)
@@ -199,7 +200,10 @@ def capture(page, origin, site, index, source, output):
                              file=filename, sha256=fingerprint, box=box,
                              render_sha256=hashlib.sha256(shot).hexdigest()))
             if kind != "image":
-                toggle.uncheck()
+                if kind == "heatmap":
+                    panel.get_by_role("button", name=f"Hide change heatmap ({frame['role']})").click()
+                else:
+                    toggle.uncheck()
                 expect(stack.locator(".preview-overlay")).to_have_count(0)
     return rows
 

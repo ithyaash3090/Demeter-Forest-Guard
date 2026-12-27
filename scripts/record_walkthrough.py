@@ -27,7 +27,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     inspection = detail.get_by_role("region", name="Image inspection")
     review = detail.get_by_role("region", name="Case review")
     history = review.get_by_role("region", name="Decision history")
-    evidence = detail.get_by_role("region", name="Evidence quality")
+    evidence = detail.get_by_role("region", name="Model prediction")
 
     def cue(second: int, chapter: int, title: str, note: str) -> None:
         if not rehearse:
@@ -57,24 +57,30 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     def select(index: int) -> None:
         case_id = SITES[index - 1]
         site.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
-        expect(review).to_contain_text(case_id)
+        expect(review).to_be_visible()
         expect(detail.locator(".detail-heading .status")).to_be_visible()
         show(detail)
         image("A")
 
     def image(role: str) -> None:
         inspection.locator(f'input[value="{role}"]').check()
-        rgb = inspection.locator("img:not(.preview-overlay)")
+        rgb = inspection.locator(".preview-stack img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         rgb.evaluate("img => img.decode()")
         show(detail)
 
     def layer(name: str) -> None:
-        inspection.get_by_role("checkbox", name=name, exact=True).check()
+        if name == "Heatmap":
+            inspection.get_by_role("button", name="View change heatmap (B)").click()
+        else:
+            inspection.locator(".layer-options summary").click()
+            inspection.get_by_role("checkbox", name=name, exact=True).check()
         expect(inspection.get_by_alt_text(name, exact=True)).to_be_visible()
         show(detail)
 
     def decision(action: str, reason: str, reviewer: str = "Demo reviewer") -> None:
+        if not review.locator(".add-decision[open]").count():
+            review.locator(".add-decision summary").click()
         show(review)
         review.get_by_label("Reviewer", exact=True).fill(reviewer)
         review.get_by_role("combobox", name="Action", exact=True).select_option(action)
@@ -94,9 +100,8 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     cue(27, 1, "Check persistence", "Use July 2025 to ask whether the same patch still differs from the baseline. Check the outline against the RGB image.")
     image("C")
     layer("Change outline")
-    cue(38, 1, "Read the score", "Priority orders the review queue. Missing inputs and simulated scores limit what the number can tell us.")
-    detail.locator(".quality summary").click()
-    show(evidence)
+    cue(38, 1, "Check the detector", "Flags indicate image change. Crops and seasonal differences can also trigger the model.")
+    show(evidence if evidence.is_visible() else inspection)
     cue(50, 2, "Follow the boundary", "BR012 has a separate alert date and three image dates. Start with the July 2023 forest edge.")
     select(2)
     cue(63, 2, "Compare the edge", "Look at July 2024. Compare the same features on both sides of the boundary before adding a layer.")
@@ -115,13 +120,11 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     image("B")
     cue(142, 3, "Clouds obscure the view", "The December 2026 image has no usable pixels for this comparison. The heatmap and outline are unavailable.")
     image("C")
-    expect(inspection.get_by_text("No usable pixels", exact=False)).to_be_visible()
+    expect(inspection.get_by_text("No usable pixels on this date.", exact=True)).to_be_visible()
     cue(155, 3, "Inspect the cloud mask", "White marks clouds and cirrus. Missing visibility cannot establish that an alert is resolved.")
     layer("Cloud mask")
     cue(168, 3, "Leave the case unranked", "The follow-up fails the 70% visibility gate. Persistence is unavailable. A clearer observation is needed.")
-    detail.locator(".quality summary").click()
-    expect(evidence).to_contain_text("Unranked")
-    show(evidence)
+    show(evidence if evidence.is_visible() else inspection)
     cue(185, 4, "Two reports, one case", "BR021, also called FG-02, links two simulated alerts approximately 240 metres and six days apart. Both identifiers remain visible.")
     select(4)
     detail.locator(".sources summary").click()
@@ -174,16 +177,15 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     select(5)
     cue(260, 5, "Inspect October 2026", "Compare the October observation with the August 2025 baseline. Historical coverage cannot establish the current condition of the site.")
     image("B")
-    cue(273, 5, "Keep the case open", "Check the follow-up directly. An empty initial mask does not justify dismissal. The reviewer can ask for more evidence.")
+    cue(273, 5, "Keep the case open", "Check the follow-up directly. Even a small mask can miss changes. The reviewer can ask for more evidence.")
     image("C")
-    detail.locator(".quality summary").click()
-    expect(evidence).to_contain_text("Unranked")
     benchmark = payload["benchmark"]
     iou = {m["model_name"]: m["iou"] for m in benchmark["models"]}
     cue(285, 5, "What the benchmark measures",
         f"On {benchmark['split_counts']['test']} held-out Forest-Change pairs, pixel IoU was "
         f"{iou['rgb_diff_baseline']:.3f} for RGB and {iou['siamese_unet_resnet34']:.3f} for Siamese U-Net. "
         "These results cannot establish accuracy in Brazil.")
+    expect(review).to_be_visible()
     review.get_by_role("button", name="Preview report").click()
     heading = html.get_by_role("heading", name="Forest-Change benchmark")
     expect(heading).to_be_visible()

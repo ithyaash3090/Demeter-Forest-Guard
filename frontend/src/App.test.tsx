@@ -29,12 +29,12 @@ afterEach(() => {
 it("starts with only the queue and map and requests no case or imagery", async () => {
   const requests = vi.spyOn(globalThis, "fetch");
   render(<App />);
-  await screen.findByRole("region", { name: "Ranked" });
+  await screen.findByRole("region", { name: "Open review" });
   expect(screen.getByRole("region", { name: "Site map" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Site" })).toBeNull();
   expect(screen.queryByText(/Plan field visits|Monitoring analytics|Follow-up reminders/)).toBeNull();
-  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases"]);
+  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases", "/evidence/model-results.json"]);
 });
 
 it("keeps the queue and Leaflet markers in sync", async () => {
@@ -60,7 +60,7 @@ it("separates held and open cases from ranked samples and updates their evidence
   expect(group("Ranked").getAllByRole("button")).toHaveLength(3);
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
   await user.click(detail.getByText(/Source details/));
-  expect(detail.getByText("Alert date · Unavailable")).toBeTruthy();
+  expect(detail.getByText("Demo alert date · Unavailable")).toBeTruthy();
   expect(detail.queryByText(/SEED-BR051/)).toBeNull();
 
   await user.click(group("Needs clearer imagery").getByRole("button", { name: /Xingu/ }));
@@ -69,7 +69,7 @@ it("separates held and open cases from ranked samples and updates their evidence
   expect(detail.queryByText("12 Jul 2023")).toBeNull();
   await user.click(detail.getByText(/Source details/));
   expect(detail.getByText("S2B_22MDB_20261208_0_L2A")).toBeTruthy();
-  expect(detail.getByText("Alert date · Unavailable")).toBeTruthy();
+  expect(detail.getByText("Demo alert date · Unavailable")).toBeTruthy();
 
   await user.click(group("Open review").getByRole("button", { name: /Tumucumaque/ }));
   expect(detail.getByText("Open review")).toBeTruthy();
@@ -159,12 +159,16 @@ it("recovers unavailable services independently without clearing the draft decis
   const retry = await screen.findByRole("button", { name: "Retry case" });
   expect(screen.queryByRole("button", { name: "Save decision" })).toBeNull();
   expect(screen.getByText(/Queues unavailable/)).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Ranked" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Open review" })).toBeNull();
   expect(screen.getByText("Queue status unavailable")).toBeTruthy();
   expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
+  await user.click(await screen.findByText("Add a decision"));
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
+  expect(screen.queryByText("Practice score")).toBeNull();
+  expect(screen.getByRole("button", { name: "Download HTML" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Download JSON" })).toBeTruthy();
   await user.type(reason, "Keep this draft");
   await user.click(screen.getByRole("button", { name: "Retry queues" }));
   expect(await screen.findByRole("region", { name: "Open review" })).toBeTruthy();
@@ -188,4 +192,37 @@ it("returns to the filtered queue after keyboard review", async () => {
   expect(document.activeElement).toBe(selected);
   expect((search as HTMLInputElement).value).toBe("BR021");
   expect(screen.queryByText("Selected")).toBeNull();
+});
+
+it("shows imagery without requesting a detector or simulated case in an imagery-only release", async () => {
+  const requests = vi.spyOn(globalThis, "fetch");
+  render(<App practice={false} predictions={false} />);
+  await userEvent.click(await screen.findByRole("button", { name: /BR021 Grove perimeter/ }));
+  expect(await screen.findByText(/No matching preview/)).toBeTruthy();
+  expect(screen.getAllByRole("radio")).toHaveLength(3);
+  expect(screen.queryByText(/Demo reviews|Simulated review|Change flagged/)).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Queue" })).toBeNull();
+  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases", "/evidence/BR021/previews.json"]);
+});
+
+it("keeps the original test metrics visible and separate from every site", async () => {
+  render(<App practice={false} predictions={false} />);
+  const benchmark = screen.getByRole("region", { name: "Model performance" });
+  const summary = benchmark.querySelector("summary");
+  expect(summary?.textContent).toContain("53 test pairs");
+  for (const value of ["97.23%", "34.58%", "23.97%", "28.31%", "97.72%"]) {
+    expect(summary?.textContent).toContain(value);
+  }
+  await userEvent.click(within(benchmark).getByText("Siamese U-Net"));
+  const link = within(benchmark).getByRole("link", { name: "Download test results" });
+  const report = JSON.parse(decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? ""));
+  const { tp, tn, fp, fn, pixel_accuracy } = report.metrics;
+  expect(report.evaluation_split).toBe("test");
+  expect(report.split_counts).toEqual({ train: 232, val: 49, test: 53 });
+  expect([tp, tn, fp, fn]).toEqual([66846, 11805838, 126462, 212054]);
+  expect(pixel_accuracy).toBe((tp + tn) / (tp + tn + fp + fn));
+  expect(report.case_id).toBeUndefined();
+  await userEvent.click(await screen.findByRole("button", { name: /BR012 Forest boundary/ }));
+  expect(screen.queryByRole("region", { name: "Model performance" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Model prediction" })).toBeNull();
 });

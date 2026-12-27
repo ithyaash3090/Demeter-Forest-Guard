@@ -61,32 +61,34 @@ export function Review({ record }: { record: CaseRecord }) {
   if (!rows) return <p role="status">Decision history unavailable. Reload before saving a review.</p>;
   return (
     <section className="review" aria-label="Case review">
-      <h3>Record a decision</h3>
-      <p>{record.case_id} · {record.source} · Evidence v{record.version}</p>
-      <form onSubmit={submit} onChange={() => {
-        if (status === "invalid" || status === "saved") setStatus("idle");
-      }}>
-        <fieldset disabled={blocked}>
-          <legend>Reviewer and decision</legend>
-          <label>Reviewer<input name="reviewer" required autoComplete="off" /></label>
-          <label>Action
-            <select name="action" defaultValue="" required>
-              <option value="" disabled>Choose an action</option>
-              {Object.entries(actions).map(([value, label]) => (
-                <option value={value} key={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label>Reason<textarea name="reason" required rows={2} /></label>
-          <label>Notes (optional)<textarea name="notes" rows={2} /></label>
-          <button type="submit">Save decision</button>
-        </fieldset>
-        {status !== "idle" && (
-          <p role={status === "saved" || status === "saving" ? "status" : "alert"}>{messages[status]}</p>
-        )}
-      </form>
+      <details className="add-decision">
+        <summary>Add a decision</summary>
+        <form onSubmit={submit} onChange={() => {
+          if (status === "invalid" || status === "saved") setStatus("idle");
+        }}>
+          <fieldset disabled={blocked}>
+            <legend>Reviewer and decision</legend>
+            <label>Reviewer<input name="reviewer" required autoComplete="off" /></label>
+            <label>Action
+              <select name="action" defaultValue="" required>
+                <option value="" disabled>Choose an action</option>
+                {Object.entries(actions).map(([value, label]) => (
+                  <option value={value} key={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label>Reason<textarea name="reason" required rows={2} /></label>
+            <label>Notes (optional)<textarea name="notes" rows={2} /></label>
+            <button type="submit">Save decision</button>
+          </fieldset>
+          {status !== "idle" && (
+            <p role={status === "saved" || status === "saving" ? "status" : "alert"}>{messages[status]}</p>
+          )}
+        </form>
+      </details>
       <section aria-label="Decision history">
         <h3 ref={savedHistory} tabIndex={-1}>Decision history</h3>
+        <p>{record.case_id} · Evidence v{record.version} · Practice reviews and reports</p>
         {rows.length === 0 ? <p>No decisions recorded.</p> : (
           <ol>{rows.map(row => (
             <li key={row.decision_id} data-decision-id={row.decision_id}
