@@ -31,3 +31,11 @@ python -m backend.runtime --verify-persistence --db-path build/verify_restart.sq
 ```
 
 The verification boots two sequential `FastAPI` instances against the same SQLite database file, records consecutive append-only decisions, runs `PRAGMA integrity_check`, confirms startup seeding never overwrites saved decisions or raw pixel metrics, and checks `/api/cases/{id}/export` decision-history parity.
+
+## Reproducible Five-Case Handover Bundle
+
+Export and cross-verify all five demo cases (`JSON`, `HTML`, and `manifest.json` SHA-256 digests) outside static web builds:
+
+```bash
+python -m scripts.export_handover_bundle --output-dir build/handover
+```
