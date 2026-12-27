@@ -9,6 +9,11 @@ from torch.utils.data import Dataset
 
 from ml.siamese_unet import ResNet34Encoder, _ConvBlock, _DecoderStage
 
+DEFAULT_CROP = 384
+CONTRAST = (0.92, 1.08)
+BRIGHTNESS = (-0.025, 0.025)
+GAMMA = (0.92, 1.08)
+
 
 def transform(x, view, *, inverse=False):
     """A rotation followed by an optional reflection, with an exact inverse."""
@@ -37,11 +42,18 @@ def align_pair(a, b):
     )
 
 
-def augment_pair(sample, rng, size=384, *, jitter=True):
+def augment_pair(sample, rng, size=DEFAULT_CROP, *, jitter=True):
     """One crop and orientation per sample. Nearest resampling keeps labels binary."""
     a, b, y = sample
+    if (
+        a.ndim != 3
+        or a.size(0) != 3
+        or a.shape != b.shape
+        or y.shape != (1, *a.shape[-2:])
+    ):
+        raise ValueError("Expected two aligned CHW RGB dates and a 1HW mask")
     side = min(a.shape[-2:])
-    if a.shape != b.shape or a.shape[-2:] != y.shape[-2:] or not 0 < size <= side:
+    if not 0 < size <= side:
         raise ValueError("Expected aligned dates and mask with a valid crop size")
     width = rng.choice((size, side))
     top = rng.randrange(a.size(-2) - width + 1)
@@ -63,26 +75,44 @@ def augment_pair(sample, rng, size=384, *, jitter=True):
         a, b = b, a
 
     def adjust(x):
-        contrast = rng.uniform(0.92, 1.08)
-        offset = rng.uniform(-0.025, 0.025)
-        gamma = rng.uniform(0.92, 1.08)
+        contrast = rng.uniform(*CONTRAST)
+        offset = rng.uniform(*BRIGHTNESS)
+        gamma = rng.uniform(*GAMMA)
         return ((x - 0.5) * contrast + 0.5 + offset).clamp(0, 1).pow(gamma)
 
     return (adjust(a), adjust(b), y) if jitter else (a, b, y)
 
 
 class AugmentedPairs(Dataset):
-    def __init__(self, source, seed):
+    """Draw from a private RNG per epoch and index, independent of shuffle order."""
+
+    def __init__(self, source, seed, *, size=DEFAULT_CROP, jitter=True):
         if any(p.split != "train" for p in source.pairs):
             raise ValueError("Augmentation requires train pairs")
         self.source, self.seed, self.epoch = source, seed, 0
+        self.size, self.jitter = size, jitter
+
+    def recipe(self):
+        return {
+            "crop_sizes": [self.size, "short_side"],
+            "output_size": self.size,
+            "orientation": "uniform_d4",
+            "swap_probability": 0.5,
+            "per_date_jitter": {
+                "brightness": list(BRIGHTNESS),
+                "contrast": list(CONTRAST),
+                "gamma": list(GAMMA),
+            }
+            if self.jitter
+            else None,
+        }
 
     def __len__(self):
         return len(self.source)
 
     def __getitem__(self, index):
         rng = random.Random(f"{self.seed}:{self.epoch}:{index}")
-        return augment_pair(self.source[index], rng)
+        return augment_pair(self.source[index], rng, self.size, jitter=self.jitter)
 
 
 def projection(in_channels, out_channels, dilation=0):

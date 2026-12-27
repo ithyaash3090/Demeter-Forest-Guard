@@ -17,7 +17,7 @@ from ml.evaluation import _ManifestPairDataset
 from ml.provenance import compute_file_sha256
 from ml.release import load_release
 from ml.siamese_unet import ensure_dataset_permitted, resolve_device
-from ml.siamese_v2 import AugmentedPairs, SiameseV2
+from ml.siamese_v2 import DEFAULT_CROP, AugmentedPairs, SiameseV2
 from ml.validation_grid import GRID, histogram, select
 
 CLIP_NORM = 1.0
@@ -142,6 +142,8 @@ def train(
     device="auto",
     pretrained=True,
     augment=True,
+    crop_size=DEFAULT_CROP,
+    jitter=True,
     align=False,
     loss="batch_dice",
     amp=True,
@@ -153,7 +155,7 @@ def train(
     torch.manual_seed(seed)
     train_set, val_set = load_data(archive, ("train", "val"))
     if augment:
-        train_set = AugmentedPairs(train_set, seed)
+        train_set = AugmentedPairs(train_set, seed, size=crop_size, jitter=jitter)
     loader = DataLoader(
         train_set,
         batch_size=batch_size,
@@ -173,6 +175,7 @@ def train(
         "pretrained": pretrained,
         "align": align,
         "augment": augment,
+        "pair_recipe": train_set.recipe() if augment else None,
         "loss": loss,
         "epochs": epochs,
         "seed": seed,
@@ -253,6 +256,13 @@ def main():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--lr", type=float, default=0.0006)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--crop-size", type=int, default=DEFAULT_CROP)
+    parser.add_argument(
+        "--jitter",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Independent illumination drift under --augment",
+    )
     parser.add_argument(
         "--loss", choices=("batch_dice", "focal_tversky"), default="batch_dice"
     )
