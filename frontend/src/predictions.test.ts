@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import release from "../../ml/forest_change_v1.json";
 import { parseRun, type Run, disposition, type Prediction, reviewGroups, validPrediction } from "./predictions";
+import { modelHtml, modelReport } from "./modelReport";
 import { sites } from "./sites";
 
 const entry: Prediction = {
@@ -40,4 +41,31 @@ it("requires the original checkpoint, Platt parameters and calibrated cutoff", (
     { threshold: 0.3 }, { threshold_on_calibrated: false }, { calibration: { ...frozen.parameters, slope: 1 } }]) {
     expect(() => parseRun({ ...run, ...patch } as Run)).toThrow();
   }
+});
+
+it("orders by model priority across demo groups and rejects scores on held cases", () => {
+  const screening = { queue: "ranked" as const, priority: 50, mean_flag_score: 0.5, missing_inputs: [] };
+  const run = { sites: {
+    BR051: { ...entry, screening },
+    BR021: { ...entry, screening: { ...screening, priority: 80 } },
+  } } as unknown as Run;
+  const groups = reviewGroups({ ranked: ["BR051"], needs_clearer_imagery: [], open_review: ["BR021"] }, run);
+  expect(groups.ranked).toEqual(["BR021", "BR051"]);
+  expect(validPrediction("BR021", { ...entry, screening })).toBe(true);
+  expect(validPrediction("BR021", { ...entry, screening, counts: { ...entry.counts, visible: 6 } })).toBe(false);
+  expect(validPrediction("BR021", { ...entry, screening: { ...screening, priority: 101 } })).toBe(false);
+});
+
+it("keeps C-only flags, persistence, visibility and area distinct in both reports", () => {
+  const run = { model: release.models.siamese_unet_resnet34.model_version, model_sha256: "a".repeat(64),
+    sites: { BR021: { ...entry, pixel_area_m2: 100 } } } as unknown as Run;
+  const report = modelReport("BR021", run);
+  expect(report).toMatchObject({ visibility: 0.7, persistence: 6 / 7, flagged_ha: 0.1,
+    changed_ac_ha: 0.09, persistent_ha: 0.06, confidence_available: false });
+  expect(modelHtml(report)).toContain("85.7% · 0.06 ha");
+  run.sites.BR021 = { ...entry, counts: { ...entry.counts, usable_ac: 0, changed_ac: 0, visible: 0, persistent: 0 } };
+  const held = modelReport("BR021", run);
+  expect(held).toMatchObject({ visibility: 0, persistence: null, persistent_ha: null,
+    flagged_ha: null, changed_ac_ha: null, state: "needs_clearer_imagery" });
+  expect(modelHtml(held)).toContain("Clearer imagery needed");
 });

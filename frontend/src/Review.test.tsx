@@ -25,6 +25,7 @@ const receipt = { ...prior, ...payload, decision_id: 8, evidence_version: 2, cre
 
 async function fill() {
   const user = userEvent.setup();
+  await user.click(screen.getByText("Record a demo decision"));
   await user.type(screen.getByLabelText("Reviewer"), " Bo ");
   await user.selectOptions(screen.getByLabelText("Action"), "dismiss");
   await user.type(screen.getByLabelText("Reason"), "   ");

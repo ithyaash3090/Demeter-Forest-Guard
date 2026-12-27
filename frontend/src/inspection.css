@@ -61,5 +61,29 @@
 .change-result button { background: var(--pine); color: white; border-radius: 8px; border: 0; padding: 11px 14px; }
 .mask-control { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .mask-control:has(:checked) { background: #fff0d5; border-color: #cc8721; }
-.image-tools .scene-quality { flex-wrap: wrap; gap: 14px; }
+.scene-quality { flex-wrap: wrap; gap: 14px; justify-content: space-between; margin-top: 16px; }
+.scene-quality dd { font-size: 15px; }
+.analysis-panel { min-width: 0; }
+.date-preview { width: clamp(46px, 7cqi, 76px); aspect-ratio: 1; border-radius: 6px; }
+.dates label:has(.date-preview) { display: grid; grid-template-columns: auto 1fr; position: relative; padding: 7px; }
+.dates label:has(.date-preview) input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dates label:focus-within { outline: 2px solid #2574b6; outline-offset: 1px; }
+.dates label:has(.date-preview):has(:checked) { box-shadow: inset 0 -3px var(--pine); }
+.dates small { display: block; margin-top: 3px; color: var(--muted); }
+.finding { border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.finding div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 14px; gap: 4px; }
+.change-result .finding strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.finding p { color: inherit; margin-top: 5px; font-size: 13px; }
+.model-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+.model-metrics dt { color: var(--muted); font-size: 13px; }
+.model-metrics dd { margin: 3px 0 0; font-size: 17px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.model-files { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; font-size: 14px; font-weight: 600; }
+.model-files a { color: var(--pine); padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; margin: 0; }
+.model-files a:first-of-type { margin-left: auto; }
+.heat-key { display: inline-block; width: 45px; height: 10px; background: linear-gradient(to right,#ffb000,#f00); border-radius: 3px; }
+@container (max-width: 740px) {
+  .dates label:has(.date-preview) { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 7px 1px; }
+  .date-preview { width: min(88%, 96px); }
+  .dates small { font-size: 11px; }
+}
 .rgb-tools { grid-column: 1 / -1; }

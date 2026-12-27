@@ -71,7 +71,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
     for index, frame in enumerate(frames):
         choice = panel.get_by_role("radio").nth(index)
         choice.check()
-        rgb = panel.locator("img:not(.preview-overlay)")
+        rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         filename = f"{frame['role']}-{frame['acquired']}.png"
         expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
@@ -110,6 +110,26 @@ def check_prediction(page: Page, case_id: str, expected: dict) -> None:
     panel = page.get_by_role("region", name="Model prediction")
     counts = expected["counts"]
     expect(panel).to_contain_text(f"{counts['flagged']:,} of {counts['usable_ab']:,} pixels flagged")
+    if "screening" in expected:
+        score = expected["screening"]["priority"]
+        expect(panel).to_contain_text("Unranked" if score is None else f"{score:.1f} / 100")
+        if expected.get("pixel_area_m2") == 100:
+            expect(panel).to_contain_text(f"{counts['flagged'] / 100:,.2f} ha")
+        expect(page.locator(".date-preview")).to_have_count(3)
+        snapshot = None
+        for extension in ("json", "html"):
+            with page.expect_download() as event:
+                panel.locator(f'a[download$=".{extension}"]').click()
+            data = event.value.path().read_text(encoding="utf8")
+            if extension == "json":
+                snapshot = json.loads(data)
+                assert snapshot["case_id"] == case_id and snapshot["screening"] == expected["screening"]
+                assert snapshot["counts"]["flagged"] == counts["flagged"]
+                assert snapshot["confidence_available"] is False
+                assert snapshot["persistence"] == (counts["persistent"] / counts["visible"] if counts["visible"] else None)
+            else:
+                assert snapshot and case_id in data and snapshot["interpretation"] in data
+                assert "Cloud cover" in data and len(snapshot["image_quality"]) == 3
     panel.get_by_role("button", name="View predicted change").click()
     mask = page.get_by_alt_text("Predicted change mask")
     expect(mask).to_be_visible(timeout=15000)
@@ -167,7 +187,7 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             check_prediction(page, case_id, run["sites"][case_id])
         if require_images:
             check_images(page, case_id, case["frames"])
-        page.locator(".demo-review summary").click()
+        expect(page.get_by_role("region", name="Decision history")).to_be_visible()
         page.get_by_role("button", name="Preview report").click()
         modal = page.get_by_role("dialog", name="Handover report")
         modal.get_by_role("button", name="JSON", exact=True).click()
@@ -443,11 +463,25 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
         for case_id in CASES:
             page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
             panel = page.get_by_role("region", name="Image inspection")
+            expect(panel.locator(".date-preview")).to_have_count(3)
             if run:
                 check_prediction(page, case_id, run["sites"][case_id])
+            else:
+                for ext in ("html", "json"):
+                    with page.expect_download() as event:
+                        panel.locator(f'a[download$="-imagery.{ext}"]').click()
+                    content = event.value.path().read_text(encoding="utf8")
+                    if ext == "json":
+                        report = json.loads(content)
+                        assert report["case_id"] == case_id and report["prediction"] is None
+                        assert len(report["frames"]) == 3
+                        for actual, expected in zip(report["frames"], sites[case_id]["frames"], strict=True):
+                            assert all(actual[k] == v for k, v in expected.items())
+                    else:
+                        assert case_id in content and "Forest change remains unassessed" in content
             for index, frame in enumerate(sites[case_id]["frames"]):
                 panel.get_by_role("radio").nth(index).check()
-                rgb = panel.locator("img:not(.preview-overlay)")
+                rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
                 path = f"/evidence/{case_id}/{frame['role']}-{frame['acquired']}.png"
                 expect(rgb).to_have_attribute("src", path)
                 expect(rgb).to_be_visible()

@@ -60,7 +60,15 @@ The original demo API retains the queue states `ranked`, `needs_clearer_imagery`
 
 Server handovers include a separate `benchmark` section from the [Phase 3 held-out results](backend/forest_change_benchmark.json). It compares RGB difference and Siamese U-Net on 53 Forest-Change test pairs. Both HTML renderers show the five pixel metrics and validation-selected thresholds. JSON also records model provenance and the checkpoint digest. These results cannot establish accuracy in Brazil or calibrate an individual alert. The benchmark thresholds apply to Platt-calibrated outputs and do not change the raw RGB preview threshold.
 
-Open **Simulated review and exports**, then choose **Preview report** under Decision history. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
+Choose **Preview report** under Decision history to inspect the simulated review record. The **Record a demo decision** form is optional. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
+
+### Read a model result
+
+The three dated thumbnails show the original scenes and cloud cover. On B and C, orange through red indicates rising scores among flagged pixels. Dark shading marks excluded pixels. Switch off **Show predicted change** to see the original. Predicted area is the flagged count divided by 100 only for verified 10 m grids. The C area includes new flags. Persistence counts only original B flags still flagged at C, divided by original flags visible at C.
+
+The prediction script uses the backend coverage and priority functions. At least 70% of A and B must be usable and at least 70% of the original flags must be visible at C. An empty initial mask stays open. Eligible cases sort by priority, highest first. The score uses mean change strength among initial flags (30 points), persistence (30) and the number of visible initial flags (20, capped at 500 pixels). Repeat reports and protected-area overlap are unavailable for model ranking, so the backend scales 80 available points to 100. Priority describes review order. It cannot establish forest loss or its probability.
+
+The detector applies its threshold before rendering. For reproducibility the heatmap stores the rounded 8-bit score as 255 minus the green channel of each flag. Staging recalculates strength and priority from those same pixels. Older single-colour masks have no priority or ground-scale fields. Regenerate the predictions to enable the new outputs.
 
 ### Reproduce the trained predictions
 
@@ -80,7 +88,7 @@ The scorer follows the CPU benchmark input layout and scaling. Each image pair u
 
 For an imagery-only release, build from a clean staging directory containing the RGB evidence without `model-results.json` or model overlays. A failed scoring command must never be used as evidence of a successful run. Vercel staging rejects substitute model indexes, changed inputs, different scenes and inconsistent masks or counts. It never uploads weights. Restage, rebuild and redeploy when the original checkpoint becomes available.
 
-When verified masks are available, the three display groups use the original flags. Below 70% usable A/B coverage or 70% visibility of those flags at C, the site needs clearer imagery. Otherwise a nonempty mask gives **Change flagged**, and an empty mask leaves **Open review**. Neither case is automatically dismissed. Case order within a group follows the site index.
+When verified masks are available, the three display groups use the original flags. Below 70% usable A/B coverage or 70% visibility of those flags at C, the site needs clearer imagery. Otherwise a nonempty mask gives **Change flagged**, and an empty mask leaves **Open review**. Neither case is automatically dismissed. Eligible cases with verified scores are sorted by descending priority.
 
 ### Explore all 102 sites
 
