@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demeter · Field inspection</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:38rem;margin:auto;padding:1.2rem;font:16px/1.5 system-ui;color:#133e30;background:#f2f6ef}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.15rem}
+form,article{background:white;padding:1rem;border:1px solid #d0dece;border-radius:14px;margin:1rem 0}
+label{display:block;font-weight:600;margin-bottom:.8rem}
+input,select,textarea,button{display:block;width:100%;padding:.75rem;font:inherit;border:1px solid #90aa9a;border-radius:8px;background:white;color:inherit}
+button{cursor:pointer;margin-top:.6rem}button[type=submit]{background:#113f32;color:white}
+img{max-width:100%;max-height:14rem}p{overflow-wrap:anywhere}output{display:block;margin-top:.5rem}
+</style>
+<body>
+<strong>DEMETER / FIELD LOG</strong>
+<h1 id="heading"></h1>
+<p>Sample site · local observations only. Photos may contain location metadata. Nothing is uploaded.</p>
+<form id="visit">
+<label>Observation<select required id="finding">
+<option value="">Choose a finding</option><option>Tree cutting observed</option><option>Agriculture</option>
+<option>Fire damage</option><option>No visible forest loss</option><option>Unable to verify</option></select></label>
+<label>Field notes<textarea id="notes" rows="3" maxlength="4000"></textarea></label>
+<label>Photograph · JPEG, PNG or WebP up to 8 MB<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<img alt="Selected photograph" id="preview" hidden>
+<button type="button" id="locate">Capture GPS position</button><output id="position">GPS optional</output>
+<button type="submit" id="save">Save inspection locally</button>
+<output id="status" role="status"></output>
+</form>
+<h2>Inspections in this browser</h2>
+<p>Use the same browser and file to reopen saved entries. Export a JSON copy for safekeeping.</p>
+<div id="entries"></div>
+<script>
+"use strict";
+const site = /*SITE*/null;
+const el = id => document.getElementById(id);
+el("heading").textContent = site.case_id + " · Field inspection";
+const message = text => { el("status").textContent = text; };
+let gps = null, preview;
+el("locate").onclick = () => {
+  if (!navigator.geolocation) return message("GPS unavailable. You can still save without coordinates.");
+  gps = null;
+  el("locate").disabled = el("save").disabled = true;
+  el("position").textContent = "Finding position…";
+  function finish(text) {
+    el("position").textContent = text;
+    el("locate").disabled = el("save").disabled = false;
+  }
+  navigator.geolocation.getCurrentPosition(({coords, timestamp}) => {
+    const {latitude, longitude, accuracy} = coords;
+    const rad = Math.PI / 180;
+    const a = Math.sin((latitude-site.latitude)*rad/2)**2 +
+      Math.cos(latitude*rad)*Math.cos(site.latitude*rad)*Math.sin((longitude-site.longitude)*rad/2)**2;
+    const distance_m = Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,a))));
+    gps = {latitude, longitude, accuracy_m:accuracy, distance_m, measured_at:new Date(timestamp).toISOString()};
+    finish(distance_m + " m from site centre · GPS accuracy ±" + Math.round(accuracy) + " m");
+  }, () => finish("Position unavailable. Retry or save without GPS."), {enableHighAccuracy:true,timeout:15000});
+};
+el("photo").onchange = () => {
+  const file = el("photo").files[0];
+  if (preview) URL.revokeObjectURL(preview);
+  el("preview").hidden = true;
+  if (!file) return;
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 8000000) {
+    el("photo").value = "";
+    return message("Select a JPEG, PNG or WebP up to 8 MB.");
+  }
+  el("preview").src = preview = URL.createObjectURL(file);
+  el("preview").hidden = false;
+  message("");
+};
+function download(row) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(row,null,2)],{type:"application/json"}));
+  link.download = site.case_id + "-" + row.created_at.replaceAll(":","-") + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),30000);
+}
+function display(row, saved) {
+  const card = document.createElement("article");
+  const title = document.createElement("strong");
+  title.textContent = row.observation + " · " + new Date(row.created_at).toLocaleString();
+  const text = document.createElement("p");
+  text.textContent = (saved ? "" : "Unsaved — export now. ") + row.notes;
+  const button = document.createElement("button");
+  button.textContent = row.photo ? "Export JSON with photo" : "Export JSON";
+  button.onclick = () => download(row);
+  card.append(title,text,button);
+  if (saved) {
+    const remove = document.createElement("button");
+    remove.textContent = "Delete local entry";
+    remove.onclick = async () => {
+      if (!confirm("Remove this inspection from this browser?")) return;
+      try { await change(store => store.delete(row.created_at)); card.remove(); }
+      catch { message("Could not delete this entry."); }
+    };
+    card.append(remove);
+  }
+  el("entries").prepend(card);
+}
+const database = new Promise((resolve,reject) => {
+  const request = indexedDB.open("demeter-field-v1",1);
+  request.onupgradeneeded = () => request.result.createObjectStore("visits",{keyPath:"created_at"}).createIndex("site","site.case_id");
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+async function change(operation) {
+  const db = await database;
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction("visits","readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    operation(tx.objectStore("visits"));
+  });
+}
+database.then(db => {
+  const request = db.transaction("visits").objectStore("visits").index("site").getAll(site.case_id);
+  request.onsuccess = () => request.result.forEach(row => display(row,true));
+  request.onerror = () => message("Could not load previous inspections.");
+}).catch(() => message("Local storage unavailable. Export each inspection immediately."));
+el("visit").onsubmit = async event => {
+  event.preventDefault();
+  if (el("save").disabled) return;
+  el("save").disabled = el("locate").disabled = true;
+  const row = {site, created_at:new Date().toISOString(), gps, observation:el("finding").value,
+    notes:el("notes").value.trim(), photo:null, status:"unverified field observation"};
+  try {
+    const file = el("photo").files[0];
+    if (file) row.photo = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    try { await change(store => store.add(row)); }
+    catch { display(row,false); message("Storage unavailable. Export the entry below before closing."); return; }
+    display(row,true);
+    message("Saved on this device.");
+    el("visit").reset();
+    el("photo").onchange();
+    gps = null;
+    el("position").textContent = "GPS optional";
+  } catch { message("Photo could not be read. Please reselect it."); }
+  finally { el("save").disabled = el("locate").disabled = false; }
+};
+</script></body></html>
