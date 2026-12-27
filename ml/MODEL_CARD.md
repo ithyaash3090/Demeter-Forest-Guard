@@ -4,6 +4,7 @@ This model card documents the machine-learning and baseline change-detection mod
 
 See also:
 - [Dataset Permissions & Scope Audit](DATASET_PERMISSIONS.md)
+- [Blinded Validation & Small-Clearing Audit](BLINDED_VALIDATION.md)
 - [Forest-Change CPU Benchmark](CPU_BENCHMARK.md)
 - [Project README](../README.md#evidence-and-limits)
 

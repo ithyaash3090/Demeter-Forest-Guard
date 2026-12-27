@@ -29,3 +29,7 @@ This document records the Phase 1 Task 1 (`P1-T1`) audit of dataset licenses, sp
 - **No uncalibrated confidence:** Raw RGB difference or uncalibrated model outputs must set `confidence_available: false` and `score_type: "raw_change_score"` in [config.py](config.py).
 - **Validation-only fitting:** Decision thresholds and probability calibration (`platt`, `isotonic`, or `temperature`) may only be marked `confidence_available: true` when fitted on `validation_only` data.
 - **Mandatory RGB fallback:** `rgb_fallback_enabled` must remain `True` so case review stays operational if PyTorch model training or weights are unavailable.
+
+## 4. External Licensed Reference Inputs (`#158`)
+
+- See [BLINDED_VALIDATION.md](BLINDED_VALIDATION.md) and [blinded_validation.py](blinded_validation.py) for the blinded second-review schema, external licensed reference validation (`permitted_for_validation`, `private_data_excluded_from_git`, `source_dates`, `missing_inputs`, `limitations`), crop/burn/regrowth/low-cloud adjudication tracking, and `#148` small-clearing audit hooks.
