@@ -238,7 +238,7 @@ def download(page: Page, case: dict, fmt: str) -> str:
     return file.path().read_text(encoding="utf-8")
 
 
-def check_exports(page: Page, case: dict, directory: Path) -> None:
+def check_exports(page: Page, case: dict, directory: Path | None) -> None:
     rows = case["decisions"]
     history = page.get_by_role("region", name="Decision history")
     check_history(history.get_by_role("listitem"), rows)
@@ -284,6 +284,8 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
         check_history(offline.locator("article[data-decision-id]"), rows, server_html=True)
         print("PASS FastAPI HTML | both decisions match the screen")
 
+        if directory is None:
+            return  # Hosted checks have no local SQLite file for the CLI.
         subprocess.run(
             [sys.executable, "-m", "backend.exports", case["case_id"],
              "--db", str(directory / "review.sqlite3"), "--out", str(directory)],
