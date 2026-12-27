@@ -142,6 +142,7 @@ jobs:
           python -m playwright install chromium --only-shell
           # Exercise real FastAPI and SQLite without private scenes or team credentials.
           python -m scripts.check_review
+          python -m scripts.check_navigation
 
   merge-to-main-check:
     name: Merge to Main CI Check

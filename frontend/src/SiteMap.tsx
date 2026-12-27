@@ -1,7 +1,7 @@
 import { divIcon, point, type Map as LeafletMap, type FitBoundsOptions, latLngBounds, type LatLngTuple } from "leaflet";
 import { Scan } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { MapContainer, Marker, TileLayer, useMap, useMapEvent, ZoomControl } from "react-leaflet";
+import { MapContainer, Marker, TileLayer, useMap, ZoomControl } from "react-leaflet";
 import { samples } from "./cases";
 import { type SiteId, siteIds, sites } from "./sites";
 
@@ -50,8 +50,13 @@ export function groupSites(map: Pick<LeafletMap, "project">, zoom: number) {
 function Markers({ selected, onSelect, selectedReportCount }: Omit<Props, "overview">) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom() ?? 4);
-  useMapEvent("zoomend", () => setZoom(map.getZoom()));
-  useEffect(() => { setZoom(map.getZoom() ?? 4); }, [map]);
+  // Stay subscribed while Viewport synchronously changes zoom on selection.
+  useEffect(() => {
+    const update = () => setZoom(map.getZoom() ?? 4);
+    map.on("zoomend", update);
+    update();
+    return () => { map.off("zoomend", update); };
+  }, [map]);
   const groups = useMemo(() => groupSites(map, zoom), [map, zoom]);
   return groups.map(group => {
     const id = group[0];
