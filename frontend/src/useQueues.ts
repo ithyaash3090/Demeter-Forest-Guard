@@ -1,20 +1,14 @@
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
-import { type MonitoringRow, monitoringRow } from "./monitoring";
 import { type QueueState, queues } from "./cases";
 import { type SiteId, siteIds } from "./sites";
 
 type Groups = Record<QueueState, SiteId[]>;
 export const queueNames = Object.keys(queues) as QueueState[];
 
-
-export function indexedGroups(payload: unknown): Groups {
-  return snapshot(payload).groups;
-}
-
-export function snapshot(payload: unknown) {
-  const escalated: SiteId[] = [];
-  const data: MonitoringRow[] = [];
+export function indexedGroups(payload: unknown, onRow?: (id: SiteId, state: QueueState, row: {
+  latest_decision?: { action?: string } | null;
+}) => void): Groups {
   const groups: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
   if (!payload || typeof payload !== "object") throw new Error("Invalid queue response");
   const seen = new Set<SiteId>();
@@ -28,15 +22,14 @@ export function snapshot(payload: unknown) {
       if (seen.has(id) || row.queue_state !== state) throw new Error("Ambiguous case placement");
       seen.add(id);
       groups[state].push(id);
-      if (row.latest_decision?.action === "escalate") escalated.push(id);
-      data.push(monitoringRow(id, state, row));
+      onRow?.(id, state, row);
     }
   }
-  return { groups, data, escalated };
+  return groups;
 }
 
 export function useQueues(attempt = 0) {
-  const [result, setResult] = useState<ReturnType<typeof snapshot> | null>(null);
+  const [result, setResult] = useState<{ groups: Groups; escalated: SiteId[] } | null>(null);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -51,8 +44,11 @@ export function useQueues(attempt = 0) {
           return;
         }
         if (!response.ok) throw new Error("Queues unavailable");
-        const next = snapshot(await response.json());
-        if (!controller.signal.aborted) setResult(next);
+        const escalated: SiteId[] = [];
+        const groups = indexedGroups(await response.json(), (id, _, row) => {
+          if (row.latest_decision?.action === "escalate") escalated.push(id);
+        });
+        if (!controller.signal.aborted) setResult({ groups, escalated });
       } catch {
         if (!controller.signal.aborted) setOffline(true);
       }
@@ -60,5 +56,5 @@ export function useQueues(attempt = 0) {
     return () => controller.abort();
   }, [attempt]);
 
-  return { groups: result?.groups, data: result?.data, escalated: result?.escalated ?? [], sample: !result, offline };
+  return { groups: result?.groups, escalated: result?.escalated ?? [], sample: !result, offline };
 }

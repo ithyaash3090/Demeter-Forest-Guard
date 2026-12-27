@@ -16,8 +16,6 @@ for (const state of Object.keys(groups) as QueueState[]) {
     samples[id] = {
       title: `Synthetic forest sector ${n}`,
       label: id,
-      prompt: "Synthetic UI test only",
-      queue_state: state,
     };
   }
 }

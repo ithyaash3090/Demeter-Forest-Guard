@@ -2,9 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { Analytics } from "./Analytics";
-import { monitoringCsv, monitoringRow, rankings } from "./monitoring";
+import { monitoringCsv, monitoringRow, rankings, snapshot } from "./monitoring";
 import { siteIds } from "./sites";
-import { snapshot } from "./useQueues";
 
 afterEach(cleanup);
 

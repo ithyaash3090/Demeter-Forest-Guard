@@ -1,4 +1,3 @@
-import { FieldKit } from "./field-evidence/FieldKit";
 import { MousePointerClick, Satellite } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CaseRecord } from "./caseApi";
@@ -27,7 +26,7 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
     );
   }
 
-  const { title, prompt } = samples[selected];
+  const { title } = samples[selected];
   const site = sites[selected];
   const aligned = record?.frames === undefined || (
     Array.isArray(record.frames) && record.version === site.version &&
@@ -45,7 +44,6 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
           ? <span className={`status ${report.queue_state}`}>{queues[report.queue_state]}</span>
           : <span className="status open_review">Queue status unavailable</span>}
       </div>
-      <p>{prompt}</p>
       {!aligned && <p role="alert">Saved evidence differs from the image index for this site. Review and export are paused until the images match.</p>}
       {aligned && <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} />}
       <details key={selected}>
@@ -60,7 +58,6 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
         ))}
       </details>
       {children}
-      {aligned && <FieldKit key={`field-kit-${selected}`} site={site} />}
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}

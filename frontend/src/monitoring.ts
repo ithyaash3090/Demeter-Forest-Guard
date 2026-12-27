@@ -1,3 +1,4 @@
+import { indexedGroups } from "./useQueues";
 import type { QueueState } from "./cases";
 import { actions } from "./decisions";
 import type { SiteId } from "./sites";
@@ -39,4 +40,10 @@ export function monitoringCsv(rows: MonitoringRow[]) {
       row.rate, ranks.get(row.id)].join(",")),
     "",
   ].join("\r\n");
+}
+
+export function snapshot(payload: unknown) {
+  const data: MonitoringRow[] = [];
+  const groups = indexedGroups(payload, (id, state, row) => data.push(monitoringRow(id, state, row)));
+  return { groups, data };
 }

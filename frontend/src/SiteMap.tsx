@@ -127,7 +127,6 @@ export function SiteMap({ selected, overview, onSelect, selectedReportCount }: P
       }}>
         <Scan size={17} aria-hidden="true" /> All sites
       </button>
-      {overview && !missingTiles && <p className="cluster-guide">Select a number to zoom in · Each pin is one site</p>}
       {missingTiles && <p role="status" className="map-warning">Some map tiles are unavailable. Use the site list to continue.</p>}
     </section>
   );

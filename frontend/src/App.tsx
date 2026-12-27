@@ -1,8 +1,5 @@
-import { FollowUpCenter } from "./followup/FollowUpCenter";
-import { ChartColumn, FlaskConical, Trees } from "lucide-react";
-import { Analytics } from "./Analytics";
+import { FlaskConical, Trees } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Deployment } from "./Deployment";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
@@ -26,8 +23,7 @@ export function App() {
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
   const caseResult = useCase(selected, caseAttempt);
-  const [analytics, setAnalytics] = useState(false);
-  const { groups, offline, data } = useQueues(queueAttempt);
+  const { groups, offline } = useQueues(queueAttempt);
   const placement = selected && groups && queueNames.find(state => groups[state].includes(selected));
   const record = caseResult?.status === "ready" ? caseResult.record : undefined;
 
@@ -48,7 +44,6 @@ export function App() {
   }
 
   function select(id: SiteId | null) {
-    setAnalytics(false);
     const url = new URL(window.location.href);
     url.searchParams.set("case", id ?? "all");
     window.history.replaceState(window.history.state, "", url);
@@ -61,7 +56,6 @@ export function App() {
         <span className="brand"><Trees aria-hidden="true" />Demeter</span>
         <span className="product">Forest Guard</span>
         <span className="sample"><FlaskConical size={15} aria-hidden="true" />Sample data</span>
-        <Deployment />
       </header>
       <main>
         <div className="toolbar">
@@ -78,13 +72,6 @@ export function App() {
             </select>
           </label>
           {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
-          <a className="visit-link" href="?visits" target="_blank" rel="noopener">Plan field visits ↗</a>
-          <button type="button" className="analytics-toggle" aria-expanded={analytics} onClick={() => {
-            if (!analytics) setQueueAttempt(n => n + 1);
-            setAnalytics(!analytics);
-          }}>
-            <ChartColumn size={18} aria-hidden="true" /> {analytics ? "Close analytics" : "Monitoring analytics"}
-          </button>
         </div>
         {!groups && (
           <div className="service-note">
@@ -94,8 +81,6 @@ export function App() {
             {offline && <button type="button" onClick={() => setQueueAttempt(n => n + 1)}>Retry queues</button>}
           </div>
         )}
-        {analytics && <Analytics data={data} offline={offline} onSelect={openFromQueue}
-          refresh={() => setQueueAttempt(n => n + 1)} />}
         <div className="workspace">
           {groups ? <CaseList selected={selected} onSelect={openFromQueue} groups={groups} />
             : <aside className="case-list">Rankings appear when the queue service responds.</aside>}
@@ -106,7 +91,6 @@ export function App() {
             {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
           </CaseDetail>
         </div>
-        <FollowUpCenter onSelect={openFromQueue} />
       </main>
     </>
   );

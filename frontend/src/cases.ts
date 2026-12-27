@@ -11,35 +11,28 @@ export type QueueState = keyof typeof queues;
 interface Sample {
   title: string;
   label: string;
-  prompt: string;
 }
 
-// The review prompts are illustrative. Only the backend assigns priority.
 const demo: Partial<Record<SiteId, Sample>> = {
   BR051: {
     title: "Seasonal fields",
     label: "BR051",
-    prompt: "Compare the fields with the forest edge. Vegetation cover also includes crops and grass.",
   },
   BR012: {
     title: "Forest boundary",
     label: "BR012",
-    prompt: "Check whether the change along the forest edge remains visible in the follow-up.",
   },
   BR021: {
     title: "Grove perimeter",
     label: "BR021",
-    prompt: "Check whether the stripes in the fields extend into the central grove.",
   },
   para_hotspot_xingu: {
     title: "Xingu",
     label: "Xingu",
-    prompt: "Clouds obscure the follow-up. Keep this case unranked until a clearer image is available.",
   },
   tumucumaque_pa: {
     title: "Tumucumaque",
     label: "Tumucumaque",
-    prompt: "Review the images directly. A historical record through 2024 cannot establish conditions in 2026.",
   },
 };
 
@@ -47,7 +40,6 @@ export const samples = siteIds.reduce((all, id) => {
   all[id] = demo[id] ?? {
     title: `Sentinel-2 · ${id}`,
     label: id,
-    prompt: "Compare the three July images. The review alert is simulated. The RGB measurements describe visible change and cannot establish forest loss.",
   };
   return all;
 }, {} as Record<SiteId, Sample>);
