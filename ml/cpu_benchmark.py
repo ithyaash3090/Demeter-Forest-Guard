@@ -72,6 +72,7 @@ def profile_pairs(pairs, read_bytes, report: ev.ModelEvaluationReport, model=Non
             # Match the evaluator's CHW float32 input at batch size one.
             before, after = (
                 ev.torch.from_numpy(image.transpose(2, 0, 1) / 255.0)
+                .to(dtype=ev.torch.float32)
                 .unsqueeze(0)
                 .contiguous()
                 for image in (before, after)
@@ -121,6 +122,38 @@ def profile_pairs(pairs, read_bytes, report: ev.ModelEvaluationReport, model=Non
         "checkpoint_sha256": report.provenance.checkpoint_sha256,
         "summary": summary,
         "pairs": rows,
+    }
+
+
+def verify_pixel_parity(
+    profiles: list[dict],
+    *,
+    max_pixel_delta: int = 0,
+    strict: bool = False,
+) -> dict:
+    """Check that CPU benchmark pixel counts match evaluation metrics within tolerance."""
+    results = {}
+    all_passed = True
+    for profile in profiles:
+        model_name = profile["model"]
+        deltas = profile["summary"]["pixel_delta_vs_evaluation"]
+        max_abs_delta = max((abs(int(v)) for v in deltas.values()), default=0)
+        passed = max_abs_delta <= max_pixel_delta
+        if not passed:
+            all_passed = False
+        results[model_name] = {
+            "passed": passed,
+            "max_abs_delta": max_abs_delta,
+            "deltas": deltas,
+        }
+    if strict and not all_passed:
+        raise ValueError(
+            f"CPU-vs-evaluation pixel parity check failed (max_pixel_delta={max_pixel_delta}): {results}"
+        )
+    return {
+        "passed": all_passed,
+        "max_pixel_delta": max_pixel_delta,
+        "models": results,
     }
 
 
@@ -178,9 +211,12 @@ def benchmark(dataset: Path, evaluation: Path, checkpoint: Path | None = None):
         "numpy": ev.np.__version__ if ev.NUMPY_AVAILABLE else None,
         "torch": ev.torch.__version__ if checkpoint else None,
         "torch_threads": ev.torch.get_num_threads() if checkpoint else None,
+        "dtype": "float32",
+        "eval_mode": True,
         "batch_size": 1,
         "warmup_pairs_per_model": 1,
         "timing_scope": "Score map only, excluding decoding, input conversion, calibration and metrics",
+        "parity_check": verify_pixel_parity(profiles),
         "profiles": profiles,
     }
 
