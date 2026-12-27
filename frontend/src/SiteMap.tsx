@@ -47,7 +47,7 @@ export function groupSites(map: Pick<LeafletMap, "project">, zoom: number) {
   return groups;
 }
 
-function Markers({ selected, onSelect, selectedReportCount }: Omit<Props, "overview">) {
+function Markers({ selected, onSelect, selectedReportCount }: Props) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom() ?? 4);
   // Stay subscribed while Viewport synchronously changes zoom on selection.
@@ -82,7 +82,7 @@ function Markers({ selected, onSelect, selectedReportCount }: Omit<Props, "overv
 function pin(id: SiteId, selected: boolean, reportCount?: number) {
   const label = document.createElement("span");
   label.textContent = reportCount && reportCount > 1
-    ? `${samples[id].label} Â· ${reportCount} reports` : samples[id].label;
+    ? `${samples[id].label} · ${reportCount} reports` : samples[id].label;
   // Offset the neighbouring labels so each marker remains selectable at overview zoom.
   if (id === "BR012" || id === "tumucumaque_pa") label.className = "west";
   if (id === "para_hotspot_xingu") label.className = "east";
@@ -95,19 +95,18 @@ function pin(id: SiteId, selected: boolean, reportCount?: number) {
 
 interface Props {
   selected: SiteId | null;
-  overview: boolean;
   selectedReportCount?: number;
-  onSelect: (id: SiteId | null) => void;
+  onSelect: (id: SiteId) => void;
 }
 
-export function SiteMap({ selected, overview, onSelect, selectedReportCount }: Props) {
+export function SiteMap({ selected, onSelect, selectedReportCount }: Props) {
   const [missingTiles, setMissingTiles] = useState(false);
   // Refit even when the user pans away from the overview and selects it again.
   const [reset, setReset] = useState(0);
 
   return (
     <section className="map" aria-label="Site map">
-      <MapContainer bounds={bounds} boundsOptions={fitOptions} minZoom={4} zoomSnap={0.25}
+      <MapContainer bounds={bounds} boundsOptions={fitOptions} minZoom={2} zoomSnap={0.25}
         maxZoom={18} zoomControl={false} scrollWheelZoom={false}>
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -118,15 +117,12 @@ export function SiteMap({ selected, overview, onSelect, selectedReportCount }: P
           }}
         />
         <ZoomControl position="topleft" />
-        <Viewport focus={overview ? null : selected} key={reset} />
+        <Viewport focus={selected} key={reset} />
         <Markers selected={selected} onSelect={onSelect} selectedReportCount={selectedReportCount} />
       </MapContainer>
-      <button type="button" className="fit" onClick={() => {
-        onSelect(null);
-        setReset(value => value + 1);
-      }}>
+      {!selected && <button type="button" className="fit" onClick={() => setReset(value => value + 1)}>
         <Scan size={17} aria-hidden="true" /> All sites
-      </button>
+      </button>}
       {missingTiles && <p role="status" className="map-warning">Some map tiles are unavailable. Use the site list to continue.</p>}
     </section>
   );

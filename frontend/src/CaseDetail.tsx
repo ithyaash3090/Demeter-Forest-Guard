@@ -1,4 +1,4 @@
-import { MousePointerClick, Satellite } from "lucide-react";
+import { Satellite } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CaseRecord } from "./caseApi";
 import { type QueueState, queues, samples } from "./cases";
@@ -10,22 +10,13 @@ import { dateLabel, type SiteId, sites } from "./sites";
 import "./inspection.css";
 
 interface Props {
-  selected: SiteId | null;
+  selected: SiteId;
   placement: QueueState | null;
   record?: CaseRecord;
   children?: ReactNode;
 }
 
 export function CaseDetail({ selected, placement, record, children }: Props) {
-  if (!selected) {
-    return (
-      <div className="empty-detail">
-        <MousePointerClick aria-hidden="true" />
-        Select a site to inspect its acquisition dates and review status.
-      </div>
-    );
-  }
-
   const { title } = samples[selected];
   const site = sites[selected];
   const aligned = record?.frames === undefined || (
