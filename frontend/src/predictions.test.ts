@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { disposition, type Prediction, reviewGroups, validPrediction } from "./predictions";
+import release from "../../ml/forest_change_v1.json";
+import { parseRun, type Run, disposition, type Prediction, reviewGroups, validPrediction } from "./predictions";
 import { sites } from "./sites";
 
 const entry: Prediction = {
@@ -23,4 +24,20 @@ it("gates the original flags by visibility and leaves empty or unavailable masks
   expect(disposition({ ...entry, counts: { ...entry.counts, flagged: 0, visible: 0, persistent: 0 } })).toBe("open_review");
   expect(reviewGroups({ ranked: ["BR021"], open_review: [], needs_clearer_imagery: ["BR051"] }, null))
     .toEqual({ ranked: [], open_review: ["BR051", "BR021"], needs_clearer_imagery: [] });
+});
+
+it("requires the original checkpoint, Platt parameters and calibrated cutoff", () => {
+  const frozen = release.models.siamese_unet_resnet34;
+  const run = {
+    model: frozen.model_version, model_sha256: frozen.checkpoint_sha256, threshold: frozen.decision_threshold,
+    threshold_source: "validation_only", calibration: frozen.parameters, threshold_on_calibrated: true,
+    confidence_available: false, dataset_revision: release.dataset_revision, archive_sha256: release.archive_sha256,
+    sites: Object.fromEntries(Object.entries(sites).map(([id, site]) =>
+      [id, { ...entry, frames: [...site.frames], version: site.version }])),
+  } as Run;
+  expect(parseRun(run)).toBe(run);
+  for (const patch of [{ model: "forest-change-multiscale-v1" }, { model_sha256: "f".repeat(64) },
+    { threshold: 0.3 }, { threshold_on_calibrated: false }, { calibration: { ...frozen.parameters, slope: 1 } }]) {
+    expect(() => parseRun({ ...run, ...patch } as Run)).toThrow();
+  }
 });

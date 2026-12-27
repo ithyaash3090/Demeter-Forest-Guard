@@ -180,7 +180,7 @@ it.each([true, false])("shows model output only for matching RGB hashes (%s)", a
   const { frames, version } = sites.BR021;
   const hash = "a".repeat(64);
   const run = {
-    model: "forest-change-multiscale-v1", model_sha256: hash, threshold: 0.3,
+    model: "siamese-unet-resnet34-1.0.0", model_sha256: hash, threshold: 0.17,
     sites: { BR021: { frames, version, images: [hash, hash, hash], masks: [hash, hash],
       width: 10, height: 10, counts: { total: 100, usable_ab: 90, usable_ac: 80, flagged: 10,
         visible: 8, persistent: 6, changed_ac: 17 } } },

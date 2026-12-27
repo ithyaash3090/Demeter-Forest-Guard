@@ -51,6 +51,7 @@ export function ChangeResult({ caseId, run, entry, role, show, toggle, compare }
   const snapshot = {
     case_id: caseId, evidence_version: entry.version, frames: entry.frames,
     model: run.model, model_sha256: run.model_sha256, dataset_revision: run.dataset_revision,
+    calibration: run.calibration, threshold_on_calibrated: run.threshold_on_calibrated,
     threshold: run.threshold, threshold_source: run.threshold_source, confidence_available: false,
     rgb_sha256: entry.images, mask_sha256: entry.masks, width: entry.width, height: entry.height,
     counts: { ...entry.counts, flagged: usable_ab ? flagged : null,
@@ -74,11 +75,11 @@ export function ChangeResult({ caseId, run, entry, role, show, toggle, compare }
           Show predicted change
         </label>}
       {show && <p>Orange marks model flags. Shaded pixels were excluded.</p>}
-      <small>Multiscale detector · Image change alone cannot confirm forest loss.</small>
+      <small>Siamese U-Net · Image change alone cannot confirm forest loss.</small>
       <details>
         <summary>Model details</summary>
-        <p>Forest-Change · Gradient boosted trees · Validation threshold {run.threshold}</p>
-        <p>Each comparison uses baseline A. Only valid 49 × 49 pixel windows are scored. Accuracy at these sites is unknown.</p>
+        <p>Forest-Change · Siamese U-Net · ResNet-34 · Platt-calibrated threshold {run.threshold}</p>
+        <p>Each comparison uses baseline A. Only pixels usable on both dates count. Accuracy at these sites is unknown.</p>
         <a download={`Demeter-${caseId}-prediction.json`}
           href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(snapshot, null, 2))}`}>
           Download model result

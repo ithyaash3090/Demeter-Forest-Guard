@@ -1,3 +1,4 @@
+import release from "../../ml/forest_change_v1.json";
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
 import type { QueueState } from "./cases";
@@ -29,8 +30,12 @@ export interface Prediction {
   counts: Counts;
 }
 
+const unet = release.models.siamese_unet_resnet34;
+
 export interface Run {
-  model: "forest-change-multiscale-v1";
+  model: "siamese-unet-resnet34-1.0.0";
+  calibration: typeof unet.parameters;
+  threshold_on_calibrated: true;
   model_sha256: string;
   threshold: number;
   threshold_source: "validation_only";
@@ -62,11 +67,12 @@ export function validPrediction(id: SiteId, entry: Prediction) {
 }
 
 export function parseRun(data: Run): Run {
-  if (data?.model !== "forest-change-multiscale-v1" || !sha(data.model_sha256) ||
-      data.archive_sha256 !== "424931a075f00f8cf21d4d2f622df688de559494844df4876b59bde13d3d855d" ||
-      data.dataset_revision !== "e8b25bf09c85ec85633d1b1b554f7bb23e47724d" ||
-      data.threshold_source !== "validation_only" || data.confidence_available !== false ||
-      !Number.isFinite(data.threshold) || data.threshold <= 0 || data.threshold > 1 ||
+  if (data?.model !== unet.model_version || data.model_sha256 !== unet.checkpoint_sha256 ||
+      data.archive_sha256 !== release.archive_sha256 || data.dataset_revision !== release.dataset_revision ||
+      data.threshold_source !== release.threshold_selected_on || data.confidence_available !== false ||
+      data.threshold !== unet.decision_threshold || data.threshold_on_calibrated !== true ||
+      data.calibration?.method !== unet.parameters.method ||
+      data.calibration.slope !== unet.parameters.slope || data.calibration.intercept !== unet.parameters.intercept ||
       !siteIds.every(id => validPrediction(id, data.sites?.[id]))) throw new Error("Invalid prediction run");
   return data;
 }
