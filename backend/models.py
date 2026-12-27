@@ -621,3 +621,31 @@ class SyncCheckpointListResponse(BaseModel):
 
     total_checkpoints: int = Field(ge=0)
     checkpoints: list[SyncCheckpointRecord] = Field(default_factory=list)
+
+
+class DependencySpecStatus(BaseModel):
+    """Version check result for a single locked backend package requirement."""
+
+    package: str
+    requirement_spec: str
+    locked_version: str
+    installed_version: str | None = None
+    within_bounds: bool
+
+
+class StartupPreflightReport(BaseModel):
+    """Reproducible backend dependency, startup, and hygiene verification report."""
+
+    contract_version: str
+    python_version: str
+    requirements_sha256: str
+    lock_sha256: str
+    dependencies_locked: bool
+    dependencies_within_bounds: bool
+    cold_boot_ms: float = Field(ge=0.0)
+    seeded_case_count: int = Field(ge=0)
+    schema_triggers_verified: bool
+    backend_ast_clean: bool
+    dependencies: list[DependencySpecStatus] = Field(default_factory=list)
+    hygiene_warnings: list[str] = Field(default_factory=list)
+    all_passed: bool

@@ -31,6 +31,7 @@ FROZEN_API_ROUTES: dict[str, tuple[str, ...]] = {
     "/api/pipeline/qa-report": ("GET",),
     "/api/pipeline/stress-report": ("GET",),
     "/api/pipeline/checkpoints": ("GET", "POST"),
+    "/api/pipeline/startup-audit": ("GET",),
 }
 
 FROZEN_REQUIRED_MODELS: tuple[str, ...] = (
@@ -52,6 +53,7 @@ FROZEN_REQUIRED_MODELS: tuple[str, ...] = (
     "DecisionChainLink",
     "DecisionCreateRequest",
     "DecisionRecord",
+    "DependencySpecStatus",
     "EvidenceSnapshotRecord",
     "FiveCaseManifestEntry",
     "FiveCasesReadinessResponse",
@@ -66,6 +68,7 @@ FROZEN_REQUIRED_MODELS: tuple[str, ...] = (
     "RuntimeDiagnosticsResponse",
     "SignedDecisionReceipt",
     "SourceAlertRecord",
+    "StartupPreflightReport",
     "SyncCheckpointListResponse",
     "SyncCheckpointRecord",
     "SyncCheckpointRequest",

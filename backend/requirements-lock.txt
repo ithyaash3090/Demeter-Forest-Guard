@@ -1,0 +1,6 @@
+# Reproducible backend CPU runtime lock aligned with Python 3.12 CI & imagery/requirements.txt
+fastapi==0.143.0
+uvicorn==0.54.0
+pydantic==2.14.0
+httpx==0.28.1
+Pillow==12.2.0

@@ -353,6 +353,18 @@ def run_clean_db_route_regression(*, seed_defaults: bool = False) -> CleanDbQaRe
                     )
                 )
 
+            if "/api/pipeline/startup-audit" in openapi_paths:
+                boot_resp = client.get("/api/pipeline/startup-audit")
+                checks.append(
+                    _record(
+                        "/api/pipeline/startup-audit",
+                        "GET",
+                        boot_resp.status_code,
+                        boot_resp.status_code == 200 and boot_resp.json().get("all_passed") is True,
+                        "Dependency lock, AST hygiene, and cold startup preflight verified",
+                    )
+                )
+
     covered_routes = {c.route for c in checks}
     expected_routes = set(FROZEN_API_ROUTES.keys())
     coverage_pct = (
