@@ -1,4 +1,4 @@
-import { ArrowLeft, Trees } from "lucide-react";
+import { ArrowLeft, Satellite, Layers } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Benchmark } from "./Benchmark";
 import { ImageInspection } from "./ImageInspection";
@@ -18,6 +18,7 @@ function initialCase() {
 
 export function App({ practice = true, predictions = true }: { practice?: boolean; predictions?: boolean }) {
   const [selected, setSelected] = useState(initialCase);
+  const [gallery, setGallery] = useState(false);
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
   const result = useCase(practice ? selected : null, caseAttempt);
@@ -68,15 +69,24 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
   return (
     <>
       <header className="masthead">
-        <span className="brand"><Trees aria-hidden="true" />Demeter</span>
+        <span className="brand">
+          <svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor">
+            <path d="M20 2 5 20l15-7 15 7z"/>
+            <path d="m20 16-17 8v6l17-8 17 8v-6z" opacity=".85"/>
+            <path d="m20 25-15 7 15 6 15-6z" opacity=".6"/>
+          </svg>
+          Demeter
+        </span>
         <h1 className="product">Forest alert review</h1>
-        {practice && <span className="sample">{run ? "Model queue" : "Demo queue"}</span>}
+        <span className="sensor"><Satellite size={17} aria-hidden="true" />Sentinel-2 L2A</span>
+        {practice && <span className="sample"><Layers size={15} aria-hidden="true" />{run ? "Model queue" : "Demo queue"}</span>}
         {selected && <button className="back" type="button" onClick={() => select(null)}>
           <ArrowLeft size={16} aria-hidden="true" /> All sites
         </button>}
       </header>
-      <main ref={workspace} className={selected ? "workspace reviewing" : "workspace"}>
+      <main ref={workspace} className={selected ? "workspace reviewing" : gallery ? "workspace gallery" : "workspace"}>
         {groups ? <CaseList selected={selected} onSelect={select} groups={groups}
+          gallery={gallery && !selected} onGalleryChange={setGallery}
           labels={run ? reviewLabels : queues} imageryOnly={!practice && !run} /> : (
           <aside className="case-list">
             <h2>Review queue</h2>
@@ -96,8 +106,9 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
             </> : <p role="status">Loading cases…</p>}
           </aside>
         )}
-        <div className="canvas" ref={canvas}>
-          <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
+        {(!gallery || selected) && <div className="canvas" ref={canvas}>
+          <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length}
+            groups={groups} labels={run ? reviewLabels : queues} />
           {!selected && <Benchmark />}
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
@@ -112,7 +123,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
             placement={placement}
             labels={run ? reviewLabels : queues}
             result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}
-        </div>
+        </div>}
       </main>
     </>
   );
