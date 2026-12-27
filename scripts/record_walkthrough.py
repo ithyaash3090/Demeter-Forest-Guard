@@ -10,14 +10,15 @@ from pathlib import Path
 
 from playwright.sync_api import Locator, Page, expect, sync_playwright
 
-from scripts.check_review import get_case, serve
+from scripts.check_review import check_history, get_case, serve
+from scripts.verify_handover import checked_reference, inspect_file
 from scripts.serve_review import ROOT
 
 SITES = ("BR051", "BR012", "para_hotspot_xingu", "BR021", "tumucumaque_pa")
 CAPTIONS = Path(__file__).with_name("walkthrough.html")
 
 
-def demonstrate(page: Page, rehearse: bool) -> None:
+def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> None:
     started = time.monotonic()
     page.goto("/walkthrough", wait_until="domcontentloaded")
     site = page.frame_locator("iframe")
@@ -141,8 +142,13 @@ def demonstrate(page: Page, rehearse: bool) -> None:
     dialog.get_by_role("button", name="JSON", exact=True).click()
     with page.expect_download() as event:
         dialog.get_by_role("button", name="Download JSON").click()
-    payload = json.loads(event.value.path().read_text(encoding="utf-8"))
-    assert payload["decision_history"] == get_case(page, "BR021")["decisions"]
+    snapshot = samples / "BR021.json"
+    event.value.save_as(snapshot)
+    verified = inspect_file(snapshot, checked_reference(), database)
+    assert verified["passed"], verified["errors"]
+    payload = json.loads(snapshot.read_text(encoding="utf-8"))
+    rows = get_case(page, "BR021")["decisions"]
+    assert payload["decision_history"] == rows and len(rows) == 2
     dialog.locator("pre").evaluate("""node => {
         const offset = node.textContent.indexOf('"decision_history"');
         const range = document.createRange();
@@ -153,11 +159,13 @@ def demonstrate(page: Page, rehearse: bool) -> None:
     cue(238, 4, "Check the offline copy", "The HTML file carries both decisions, with their timestamps and evidence versions.")
     dialog.get_by_role("button", name="HTML", exact=True).click()
     html = dialog.frame_locator("iframe")
-    expect(html.locator("article")).to_have_count(2)
+    check_history(html.locator("article"), rows)
     show(html.locator("article").first)
     with page.expect_download() as event:
         dialog.get_by_role("button", name="Download HTML").click()
-    assert "Change outside the grove" in event.value.path().read_text(encoding="utf-8")
+    offline = samples / "BR021.html"
+    event.value.save_as(offline)
+    assert offline.read_text(encoding="utf-8") == dialog.locator("iframe").get_attribute("srcdoc")
     cue(245, 5, "Keep the time limit clear", "The local Hansen Global Forest Change loss-year tile records no loss here through 2024. This historical reference ends before these images.")
     dialog.get_by_role("button", name="Close report").click()
     select(5)
@@ -197,15 +205,19 @@ def main() -> None:
         page.route("https://**", lambda route: route.abort())
         page.route("**/walkthrough", lambda route: route.fulfill(path=CAPTIONS, content_type="text/html; charset=utf-8"))
         try:
-            demonstrate(page, args.rehearse)
+            samples = Path(tmp) / "samples"
+            samples.mkdir()
+            demonstrate(page, args.rehearse, samples, Path(tmp) / "review.sqlite3")
             assert not errors, errors
         finally:
             context.close()
         if not args.rehearse:
-            output = ROOT / "build" / f"Demeter-walkthrough-{time.strftime('%Y%m%d-%H%M%S')}.webm"
-            output.parent.mkdir(exist_ok=True)
-            page.video.save_as(output)
-            print(f"Recording saved to {output}")
+            destination = ROOT / "build" / time.strftime("walkthrough-%Y%m%d-%H%M%S")
+            destination.mkdir(parents=True)
+            page.video.save_as(destination / "Demeter.webm")
+            for sample in samples.iterdir():
+                (destination / sample.name).write_bytes(sample.read_bytes())
+            print(f"Recording and simulated exports saved to {destination}")
         browser.close()
 
 
