@@ -89,7 +89,7 @@ it("switches aligned acquisition previews and rejects a mismatched source scene"
   await user.click(screen.getByRole("radio", { name: /B · Comparison/ }));
   expect(screen.queryByAltText("Baseline satellite RGB preview")).toBeNull();
   expect(screen.getByAltText("Comparison satellite RGB preview").getAttribute("src")).toBe("/evidence/BR051/B.png");
-  await user.click(screen.getByText("Image quality and RGB layers"));
+  await user.click(screen.getByText("Inspect image quality"));
   expect((screen.getByRole("checkbox", { name: /Cloud mask/ }) as HTMLInputElement).disabled).toBe(true);
   await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
   expect(screen.queryByAltText("Follow-up satellite RGB preview")).toBeNull();
@@ -119,7 +119,7 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   expect(screen.getByText("2621.44 ha")).toBeTruthy();
   screen.getByRole("radio", { name: /A · Baseline/ }).focus();
   await user.keyboard("{ArrowRight}");
-  await user.click(screen.getByText("Image quality and RGB layers"));
+  await user.click(screen.getByText("Inspect image quality"));
   expect(screen.getByRole("checkbox", { name: /Change outline/ })).toBeTruthy();
   expect(screen.getByText("Usable area").nextElementSibling?.textContent).toBe("Unavailable");
   const image = screen.getByAltText("Comparison satellite RGB preview");
@@ -140,8 +140,8 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   expect(screen.getByText(/No usable pixels/)).toBeTruthy();
   expect(screen.getByText("99.8%")).toBeTruthy();
   expect(screen.queryByText(/did not match the image dimensions/)).toBeNull();
-  await user.click(screen.getByText("Image quality and RGB layers"));
-  expect((screen.getByRole("checkbox", { name: /Heatmap/ }) as HTMLInputElement).disabled).toBe(true);
+  await user.click(screen.getByText("Inspect image quality"));
+  expect((screen.getByRole("button", { name: "View change heatmap (C)" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("keeps a missing preview open for review without trying a different scene", async () => {
@@ -181,7 +181,7 @@ it.each([true, false])("shows model output only for matching RGB hashes (%s)", a
   const hash = "a".repeat(64);
   const run = {
     model: "siamese-unet-resnet34-1.0.0", model_sha256: hash, threshold: 0.17,
-    sites: { BR021: { frames, version, images: [hash, hash, hash], masks: [hash, hash],
+    sites: { BR021: { frames, version, images: [hash, hash, hash], masks: [hash, hash], heatmaps: [hash, hash],
       width: 10, height: 10, counts: { total: 100, usable_ab: 90, usable_ac: 80, flagged: 10,
         visible: 8, persistent: 6, changed_ac: 17 } } },
   } as unknown as Run;
@@ -199,14 +199,26 @@ it.each([true, false])("shows model output only for matching RGB hashes (%s)", a
     return;
   }
   const panel = screen.getByRole("region", { name: "Model prediction" });
+  expect(screen.getByText("11.11%")).toBeTruthy();
+  expect(screen.getByText("21.25%")).toBeTruthy();
   expect(panel.textContent).toContain("10 of 90 pixels flagged");
   expect(panel.textContent).toContain("6 of 8 visible");
   await userEvent.click(screen.getByText("Model details"));
   const link = screen.getByRole("link", { name: "Download model result" });
   const data = JSON.parse(decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? ""));
   expect(data.counts).toEqual(run.sites.BR021.counts);
+  expect(data.priority_flagged_share).toEqual({ ab: 10 / 90, ac: 17 / 80 });
   expect(data.confidence_available).toBe(false);
   expect(data.case_id).toBe("BR021");
+  const requests = vi.fn(async () => new Response("incorrect image bytes"));
+  vi.stubGlobal("fetch", requests);
+  await userEvent.click(screen.getByRole("button", { name: "View change heatmap (C)" }));
+  const next = screen.getByAltText("Follow-up satellite RGB preview");
+  Object.defineProperties(next, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+  fireEvent.load(next);
+  expect(await screen.findByText("Could not verify this model mask.")).toBeTruthy();
+  expect(requests.mock.calls[0]).toContain("/evidence/BR021/model-heat-C.png");
+  expect(screen.queryByAltText("Heatmap")).toBeNull();
 });
 
 it("shows the 3-date gallery, enables heatmap on B, and reports affected area only on reliable scale", async () => {
@@ -235,14 +247,14 @@ it("shows the 3-date gallery, enables heatmap on B, and reports affected area on
   const imageB = screen.getByAltText("Comparison satellite RGB preview");
   Object.defineProperties(imageB, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
   fireEvent.load(imageB);
-  const heatToggle = screen.getByRole("checkbox", { name: /Heatmap/ }) as HTMLInputElement;
-  expect(heatToggle.checked).toBe(true);
+  expect(screen.getByAltText("Heatmap").getAttribute("src")).toBe("/evidence/BR051/B-heat.png");
   expect(screen.getByText("0.25 ha (25 px)")).toBeTruthy();
   await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
   expect(screen.queryByText("0.25 ha (25 px)")).toBeNull();
   const imageC = screen.getByAltText("Follow-up satellite RGB preview");
   Object.defineProperties(imageC, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
   fireEvent.load(imageC);
+  expect(screen.queryByAltText("Heatmap")).toBeNull();
   expect(screen.getByText(/RGB change area unavailable/)).toBeTruthy();
 });
 
@@ -266,7 +278,7 @@ it("counts C-only changes, separates persistence, and restores the heatmap after
   await open();
   expect(screen.getByText("0.24 ha (24 px)")).toBeTruthy();
   expect(screen.getByText("0.02 ha (2 px)")).toBeTruthy();
-  await user.click(screen.getByRole("checkbox", { name: "Heatmap" }));
+  await user.click(screen.getByRole("button", { name: "Hide change heatmap (C)" }));
   expect(screen.queryByAltText("Heatmap")).toBeNull();
   await open();
   expect(screen.getByAltText("Heatmap")).toBeTruthy();
