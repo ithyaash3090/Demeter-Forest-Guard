@@ -141,9 +141,59 @@ BEGIN
     SELECT RAISE(ABORT, 'handover_manifests table is append-only; deletes are not permitted');
 END;
 
+CREATE TABLE IF NOT EXISTS decision_receipts (
+    receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    decision_id INTEGER NOT NULL UNIQUE REFERENCES decisions(decision_id) ON DELETE CASCADE,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    evidence_version INTEGER NOT NULL,
+    payload_sha256 TEXT NOT NULL,
+    previous_chain_sha256 TEXT NOT NULL,
+    chain_sha256 TEXT NOT NULL,
+    signature_scheme TEXT NOT NULL,
+    receipt_hmac_sha256 TEXT,
+    issued_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_receipt_update
+BEFORE UPDATE ON decision_receipts
+BEGIN
+    SELECT RAISE(ABORT, 'decision_receipts table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_receipt_delete
+BEFORE DELETE ON decision_receipts
+BEGIN
+    SELECT RAISE(ABORT, 'decision_receipts table is immutable; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS sync_checkpoints (
+    checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_store TEXT NOT NULL,
+    db_sha256 TEXT NOT NULL,
+    case_count INTEGER NOT NULL,
+    decision_count INTEGER NOT NULL,
+    head_chain_sha256 TEXT NOT NULL,
+    verified_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_checkpoint_update
+BEFORE UPDATE ON sync_checkpoints
+BEGIN
+    SELECT RAISE(ABORT, 'sync_checkpoints table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_checkpoint_delete
+BEFORE DELETE ON sync_checkpoints
+BEGIN
+    SELECT RAISE(ABORT, 'sync_checkpoints table is append-only; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
 CREATE INDEX IF NOT EXISTS idx_decisions_case_id ON decisions (case_id, decision_id ASC);
 CREATE INDEX IF NOT EXISTS idx_snapshots_case_id ON evidence_snapshots (case_id, evidence_version ASC);
 CREATE INDEX IF NOT EXISTS idx_handover_manifests_case_id ON handover_manifests (case_id, manifest_id ASC);
+CREATE INDEX IF NOT EXISTS idx_decision_receipts_case_id ON decision_receipts (case_id, receipt_id ASC);
+CREATE INDEX IF NOT EXISTS idx_sync_checkpoints_store ON sync_checkpoints (target_store, checkpoint_id DESC);
