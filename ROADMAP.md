@@ -90,7 +90,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P2-T3: Multi-Date Inspection** | `[P2-T3]` Expose image acquisition vs. alert dates and coverage breakdowns in `GET /api/cases/{id}`. | `[P2-T3]` Implement A/B/C date switcher and layer toggles (imagery, cloud, outline, heatmap, fire). | `[P2-T3]` Generate change-score maps from Siamese U-Net and RGB difference for side-by-side comparison. | `[P2-T3]` Generate geo-aligned change outlines and overlay PNG/GeoJSON assets for A, B and C. |
 | **P2-T4: Phase 2 Checkpoint** | `[P2-T4]` Add tests verifying A < B < C order enforcement and misaligned-grid rejection. | `[P2-T4]` Verify switching A/B/C dates on one footprint updates coverage & persistence explanations. | `[P2-T4]` Validate model vs. RGB-diff output alignment against Bavan's raster dimensions. | `[P2-T4]` Enforce ground-scale verification and leave hectares blank when scale is unreliable. |
 
-- [ ] Phase 2 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 2 PRs completed: Ithyaash (4/4) · Pranav (4/4 tasks, #18, #19, #38) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
@@ -105,7 +105,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P3-T3: Decision Workflow** | `[P3-T3]` Implement `POST /api/cases/{id}/decision` (escalate, monitor, request image, dismiss + reason). | `[P3-T3]` Build dismissal & decision form requiring a reason while preserving the original alert. | `[P3-T3]` Attach model version, threshold and calibration provenance tags to inference outputs. | `[P3-T3]` Render styled change heatmaps and boundary overlays for all priority demo sites. |
 | **P3-T4: Phase 3 Checkpoint** | `[P3-T4]` Test cloudy unranked gating and verify duplicate same-day pins do not inflate priority. | `[P3-T4]` Build decision history timeline showing reviewer, timestamp, reason and evidence version. | `[P3-T4]` Report held-out IoU, precision, recall, F1 and false-positive rate on test split. | `[P3-T4]` Package BR051, BR012, Xingu, BR021/FG-02 and Tumucumaque imagery bundles for API. |
 
-- [ ] Phase 3 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 3 PRs completed: Ithyaash (4/4) · Pranav (4/4 tasks, #40, #42, #43) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
@@ -161,7 +161,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P7-T3: Submission Audit** | `[P7-T3]` Verify `README.md`, `ROADMAP.md`, live URLs and Team Texperts (`HLT-EI-13`) metadata. | `[P7-T3]` Verify final demo recording, exported HTML/JSON samples and public access links. | `[P7-T3]` Verify AI assistance disclosure, model citations and benchmark accuracy. | `[P7-T3]` Verify external device access to hosted tiles, masks and Copernicus attribution. |
 | **P7-T4: Final Sign-Off** | `[P7-T4]` Tag release, confirm all 28 PRs/member across 7 phases and complete final submission. | `[P7-T4]` Confirm deployed frontend health check and sign off on demo readiness. | `[P7-T4]` Confirm final ML evaluation and dataset compliance sign-off. | `[P7-T4]` Confirm final geospatial pipeline and imagery attribution sign-off. |
 
-- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (1/4, production build) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
