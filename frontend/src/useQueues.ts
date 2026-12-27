@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
-import { type QueueState, queues, samples } from "./cases";
+import { type QueueState, queues } from "./cases";
 import { type SiteId, siteIds } from "./sites";
 
 type Groups = Record<QueueState, SiteId[]>;
 export const queueNames = Object.keys(queues) as QueueState[];
-const fixtures: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
-for (const id of Object.keys(samples) as SiteId[]) fixtures[samples[id].queue_state].push(id);
+
 
 export function indexedGroups(payload: unknown): Groups {
   const groups: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
@@ -52,5 +51,5 @@ export function useQueues(attempt = 0) {
     return () => controller.abort();
   }, [attempt]);
 
-  return { groups: groups ?? fixtures, sample: !groups, offline };
+  return { groups, offline };
 }

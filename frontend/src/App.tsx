@@ -23,8 +23,8 @@ export function App() {
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
   const caseResult = useCase(selected, caseAttempt);
-  const { groups, sample, offline } = useQueues(queueAttempt);
-  const placement = selected && queueNames.find(state => groups[state].includes(selected));
+  const { groups, offline } = useQueues(queueAttempt);
+  const placement = selected && groups && queueNames.find(state => groups[state].includes(selected));
   const record = caseResult?.status === "ready" ? caseResult.record : undefined;
 
   const fromQueue = useRef(false);
@@ -61,7 +61,7 @@ export function App() {
         <div className="toolbar">
           <div>
             <h1>Forest alert review</h1>
-            <p>Brazil · {siteIds.length} sites · {sample ? "Simulated review queues" : "API queues for indexed sites"}</p>
+            <p>Brazil · {siteIds.length} sites · {groups ? "API queues for indexed sites" : "Site index"}</p>
           </div>
           <label>Site
             <select value={selected ?? ""} onChange={event => {
@@ -73,16 +73,17 @@ export function App() {
           </label>
         </div>
         {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
-        {sample && (
+        {!groups && (
           <div className="service-note">
             <span role="status">{offline
-              ? "Queues unavailable. The list shows sample placements."
-              : "Loading live queues. Showing sample placements for now."}</span>
+              ? "Queues unavailable. Select a site on the map or from the site menu."
+              : "Loading live queues…"}</span>
             {offline && <button type="button" onClick={() => setQueueAttempt(n => n + 1)}>Retry queues</button>}
           </div>
         )}
         <div className="workspace">
-          <CaseList selected={selected} onSelect={openFromQueue} groups={groups} />
+          {groups ? <CaseList selected={selected} onSelect={openFromQueue} groups={groups} />
+            : <aside className="case-list">Rankings appear when the queue service responds.</aside>}
           <SiteMap selected={selected} overview={overview} onSelect={select}
             selectedReportCount={caseResult?.status === "ready" ? caseResult.record.alerts.length : undefined} />
           <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null} record={record}>

@@ -50,7 +50,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Select a case on the map or in the review queue to inspect the three acquisition dates. Expand **Source details** to check the scene IDs. The Leaflet basemap uses online OpenStreetMap tiles. The queue and case metadata also work offline after the app loads.
+Open the local URL printed by Vite. Select a case on the map or in the review queue to inspect the three acquisition dates. Expand **Source details** to check the scene IDs. The Leaflet basemap uses online OpenStreetMap tiles. The site menu and acquisition metadata remain available after loading. Queue positions and alert IDs come from the API. If it is offline, use the map or site menu and retry when service resumes.
 
 The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The queue order, states and prompts are simulated for UI testing. They do not establish field outcomes.
 

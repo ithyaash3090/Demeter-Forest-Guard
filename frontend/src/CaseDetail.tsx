@@ -26,7 +26,7 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
     );
   }
 
-  const { title, prompt, alert } = samples[selected];
+  const { title, prompt } = samples[selected];
   const site = sites[selected];
   const aligned = record?.frames === undefined || (
     Array.isArray(record.frames) && record.version === site.version &&
@@ -35,14 +35,14 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
       return live?.role === frame.role && live.acquired === frame.acquired && live.stac_id === frame.stac_id;
     })
   );
-  const report = reportFields(site, placement, record ?? alert);
+  const report = reportFields(site, placement, record);
   return (
     <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
       <div className="detail-heading">
         <h2>{title}</h2>
         {report.queue_state
           ? <span className={`status ${report.queue_state}`}>{queues[report.queue_state]}</span>
-          : <span className="status open_review">Outside API queue</span>}
+          : <span className="status open_review">Queue status unavailable</span>}
       </div>
       <p>{prompt}</p>
       {!aligned && <p role="alert">Saved evidence differs from the image index for this site. Review and export are paused until the images match.</p>}
