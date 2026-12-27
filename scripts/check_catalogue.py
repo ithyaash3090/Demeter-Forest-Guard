@@ -47,6 +47,10 @@ def check(client: httpx.Client):
                     images += 1
         if case["source_id"].startswith("SIM-RGB-"):
             raw = manifest["frames"][2]["followup"]
+            if raw["flagged"] == 0:
+                # The overlay has zero pixels. The API leaves persistence undefined.
+                assert raw["persistent"] == 0 and case["metrics"]["persistence"] is None
+                raw = {**raw, "persistent": None}
             for field in ("flagged", "visible", "persistent", "state"):
                 assert raw[field] == case["metrics"][field], (key, field)
         return images
