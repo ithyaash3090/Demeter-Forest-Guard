@@ -163,6 +163,14 @@ Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a
 3. Stage the [full archive](#explore-all-102-sites) and the approved previews. [Generate the trained predictions](#reproduce-the-trained-predictions) before building the frontend. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
 4. Link the staging directory with `vercel link --cwd build/vercel-release` and run `vercel deploy --cwd build/vercel-release --prod`. Use a fresh staging directory on subsequent releases. Deploying only `frontend/` would omit the API.
 
+To check the full RGB-only release, use a matching local build with all 102 sites staged and Playwright Chromium installed. Choose a new CSV path and set `DEPLOYED_REVISION` to the 12-character commit deployed to production.
+
+```sh
+python -m scripts.check_release_ui --team-key-file /private/path/team-login.txt --revision "$DEPLOYED_REVISION" --coverage-csv build/site-coverage.csv
+```
+
+The optional coverage check opens each case, compares the three image dates and quality values with the local previews, toggles each available heatmap and checks its alignment. It verifies that history and both download controls are available. It saves one row per date after the whole run passes. A clear comparison with zero flags shows 0.00 ha. Missing joint coverage shows Unknown. The model column stays unavailable. Omit `--coverage-csv` for a release with trained predictions.
+
 Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.txt` for all deployed cases. Check the five walkthrough cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
