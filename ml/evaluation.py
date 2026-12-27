@@ -66,7 +66,7 @@ from ml.provenance import (
     ThresholdSelectionSource,
     build_inference_provenance,
 )
-from ml.rgb_diff import _MAX_RGB_EUCLIDEAN
+from ml.rgb_diff import _MAX_RGB_EUCLIDEAN, RGBScorer
 from ml.siamese_unet import (
     TORCH_AVAILABLE,
     TORCHVISION_AVAILABLE,
@@ -984,6 +984,45 @@ def _open_pair_arrays(
     pixels_b = [(raw_b[i], raw_b[i + 1], raw_b[i + 2]) for i in range(0, len(raw_b), 3)]
     labels = [1 if v >= 128 else 0 for v in raw_l]
     return pixels_a, pixels_b, labels
+
+
+def _window_sums(values: Any) -> Any:
+    """Sum clipped 5x5 windows using a zero-bordered integral image."""
+    h, w = values.shape[:2]
+    integral = np.zeros((h + 1, w + 1, *values.shape[2:]), dtype=np.float64)
+    integral[1:, 1:] = values.cumsum(axis=0, dtype=np.float64).cumsum(axis=1)
+    y, x = np.ogrid[:h, :w]
+    top, bottom = np.maximum(y - 2, 0), np.minimum(y + 3, h)
+    left, right = np.maximum(x - 2, 0), np.minimum(x + 3, w)
+    return (integral[bottom, right] - integral[top, right]
+            - integral[bottom, left] + integral[top, left])
+
+
+def rgb_pair_scores(
+    before: Any, after: Any, *, scorer: RGBScorer = "rgb_diff_baseline",
+    valid_mask: Any = None,
+) -> Any:
+    """Return flat raw scores for aligned NumPy grids. Exclude masked centres from metrics."""
+    if not NUMPY_AVAILABLE:
+        raise RuntimeError("Array scoring requires NumPy")
+    a, b = np.asarray(before), np.asarray(after)
+    if a.ndim != 3 or a.shape != b.shape or a.shape[2] < 3 or not a.size:
+        raise ValueError("Expected aligned, nonempty RGB grids")
+    valid = None if valid_mask is None else np.asarray(valid_mask, dtype=bool)
+    if valid is not None and valid.shape != a.shape[:2]:
+        raise ValueError("valid_mask must match image dimensions")
+    if scorer == "rgb_diff_baseline":
+        return _rgb_diff_pair_scores(a[..., :3].astype(float), b[..., :3].astype(float))
+    if scorer != "rgb_signed_5x5":
+        raise ValueError(f"Unknown RGB scorer: {scorer}")
+    if valid is None:
+        valid = np.ones(a.shape[:2], dtype=bool)
+    delta = np.subtract(b[..., :3], a[..., :3], dtype=np.float64)
+    delta[~valid] = 0
+    counts = _window_sums(valid)
+    means = _window_sums(delta) / np.maximum(counts, 1)[..., None]
+    means[~valid] = 0
+    return np.clip(np.linalg.norm(means, axis=2) / _MAX_RGB_EUCLIDEAN, 0, 1).ravel()
 
 
 def _rgb_diff_pair_scores(before: Any, after: Any) -> Any:

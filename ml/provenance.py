@@ -45,6 +45,7 @@ ScoreType = Literal["raw_change_score", "calibrated_probability"]
 
 MODEL_VERSIONS: dict[str, str] = {
     "rgb_diff_baseline": "rgb-diff-1.0.0",
+    "rgb_signed_5x5": "rgb-signed-5x5-1.0.0",
     "siamese_unet_resnet34": "siamese-unet-resnet34-1.0.0",
 }
 
