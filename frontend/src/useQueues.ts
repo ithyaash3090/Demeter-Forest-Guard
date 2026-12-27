@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
+import { type MonitoringRow, monitoringRow } from "./monitoring";
 import { type QueueState, queues, samples } from "./cases";
 import { type SiteId, siteIds } from "./sites";
 
@@ -9,6 +10,11 @@ const fixtures: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [
 for (const id of Object.keys(samples) as SiteId[]) fixtures[samples[id].queue_state].push(id);
 
 export function indexedGroups(payload: unknown): Groups {
+  return snapshot(payload).groups;
+}
+
+export function snapshot(payload: unknown) {
+  const data: MonitoringRow[] = [];
   const groups: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
   if (!payload || typeof payload !== "object") throw new Error("Invalid queue response");
   const seen = new Set<SiteId>();
@@ -22,13 +28,14 @@ export function indexedGroups(payload: unknown): Groups {
       if (seen.has(id) || row.queue_state !== state) throw new Error("Ambiguous case placement");
       seen.add(id);
       groups[state].push(id);
+      data.push(monitoringRow(id, state, row));
     }
   }
-  return groups;
+  return { groups, data };
 }
 
 export function useQueues(attempt = 0) {
-  const [groups, setGroups] = useState<Groups | null>(null);
+  const [result, setResult] = useState<ReturnType<typeof snapshot> | null>(null);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -43,8 +50,8 @@ export function useQueues(attempt = 0) {
           return;
         }
         if (!response.ok) throw new Error("Queues unavailable");
-        const result = indexedGroups(await response.json());
-        if (!controller.signal.aborted) setGroups(result);
+        const next = snapshot(await response.json());
+        if (!controller.signal.aborted) setResult(next);
       } catch {
         if (!controller.signal.aborted) setOffline(true);
       }
@@ -52,5 +59,5 @@ export function useQueues(attempt = 0) {
     return () => controller.abort();
   }, [attempt]);
 
-  return { groups: groups ?? fixtures, sample: !groups, offline };
+  return { groups: result?.groups ?? fixtures, data: result?.data, sample: !result, offline };
 }
