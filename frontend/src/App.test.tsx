@@ -164,10 +164,7 @@ it("recovers unavailable services independently without clearing the draft decis
   expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
-  expect(await screen.findByRole("button", { name: "Preview report" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Decision history" })).toBeTruthy();
-  expect(screen.getByText("Record a demo decision").closest("details")?.open).toBe(false);
-  await user.click(screen.getByText("Record a demo decision"));
+  await user.click(await screen.findByText("Simulated review and exports"));
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
   await user.type(reason, "Keep this draft");
   await user.click(screen.getByRole("button", { name: "Retry queues" }));
@@ -203,26 +200,4 @@ it("shows imagery without requesting a detector or simulated case in an imagery-
   expect(screen.queryByText(/Demo reviews|Simulated review|Change flagged/)).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Queue" })).toBeNull();
   expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases", "/evidence/BR021/previews.json"]);
-});
-
-it("keeps the original test metrics visible and separate from every site", async () => {
-  render(<App practice={false} predictions={false} />);
-  const benchmark = screen.getByRole("region", { name: "Model performance" });
-  const summary = benchmark.querySelector("summary");
-  expect(summary?.textContent).toContain("53 test pairs");
-  for (const value of ["97.23%", "34.58%", "23.97%", "28.31%", "97.72%"]) {
-    expect(summary?.textContent).toContain(value);
-  }
-  await userEvent.click(within(benchmark).getByText("Siamese U-Net"));
-  const link = within(benchmark).getByRole("link", { name: "Download test results" });
-  const report = JSON.parse(decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? ""));
-  const { tp, tn, fp, fn, pixel_accuracy } = report.metrics;
-  expect(report.evaluation_split).toBe("test");
-  expect(report.split_counts).toEqual({ train: 232, val: 49, test: 53 });
-  expect([tp, tn, fp, fn]).toEqual([66846, 11805838, 126462, 212054]);
-  expect(pixel_accuracy).toBe((tp + tn) / (tp + tn + fp + fn));
-  expect(report.case_id).toBeUndefined();
-  await userEvent.click(await screen.findByRole("button", { name: /BR012 Forest boundary/ }));
-  expect(screen.getByRole("region", { name: "Case details" }).contains(benchmark)).toBe(false);
-  expect(screen.queryByRole("region", { name: "Model prediction" })).toBeNull();
 });

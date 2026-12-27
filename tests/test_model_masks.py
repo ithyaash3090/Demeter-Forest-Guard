@@ -5,37 +5,10 @@ import numpy as np
 from PIL import Image
 
 from scripts.predict_sites import load_original, predict
-from scripts.model_masks import RUN, check_run, classify, digest, overlay, recount, screening, verify_site
+from scripts.model_masks import RUN, check_run, classify, digest, overlay, recount, verify_site
 
 
 class MaskTests(unittest.TestCase):
-    def test_heatmap_preserves_mask_and_supplies_only_measured_priority_inputs(self):
-        valid = np.ones((1, 10), bool)
-        scores = np.array([[0.4, 0.8] * 5])
-        b = overlay(valid, classify(scores, valid, 0.3), scores)
-        self.assertEqual(b.getpixel((0, 0)), (255, 153, 0, 195))
-        self.assertEqual(b.getpixel((1, 0)), (255, 51, 0, 195))
-        c = overlay(valid, classify(scores, valid, 0.7), scores)
-        result = screening([b, c])
-        self.assertAlmostEqual(result["mean_flag_score"], 0.6)
-        # 18 for strength + 15 for persistence + 0.4 for area, out of 80.
-        self.assertEqual(result["priority"], 41.8)
-        self.assertEqual(result["missing_inputs"], ["repeat_alert_dates", "protected_area"])
-        self.assertEqual(recount([b, c])["persistent"], 5)
-
-    def test_screening_holds_cloudy_followup_and_never_ranks_empty_masks(self):
-        valid = np.ones((1, 10), bool)
-        b = overlay(valid, valid)
-        for usable, state in [(7, "ranked"), (6, "needs_clearer_imagery"), (0, "needs_clearer_imagery")]:
-            visible = np.arange(10)[None, :] < usable
-            result = screening([b, overlay(visible, visible)])
-            self.assertEqual(result["queue"], state)
-            self.assertEqual(result["priority"] is None, usable < 7)
-        empty = screening([overlay(valid, ~valid), b])
-        self.assertEqual(empty["queue"], "open_review")
-        self.assertIsNone(empty["priority"])
-        self.assertIsNone(empty["mean_flag_score"])
-
     def test_threshold_inclusive_only_on_valid_pixels(self):
         valid = np.array([[True, True, False]])
         scores = np.array([[0.2, 0.3, 1.]])
@@ -80,11 +53,10 @@ class MaskTests(unittest.TestCase):
                     masks.append(overlay(valid, valid))
                     masks[-1].save(folder / f"model-{role}.png")
             meta = dict(version=1, frames=frames)
-            entry = dict(**meta, width=2, height=2, images=hashes, counts=recount(masks), screening=screening(masks),
+            entry = dict(**meta, width=2, height=2, images=hashes, counts=recount(masks),
                          masks=[digest(folder / f"model-{role}.png") for role in "BC"])
             verify_site(folder, meta, entry)
-            for patch in (dict(counts={}), dict(screening={"priority": 100}), dict(pixel_area_m2=1),
-                          dict(images=hashes[::-1] + ["bad"]),
+            for patch in (dict(counts={}), dict(images=hashes[::-1] + ["bad"]),
                           dict(frames=frames[::-1]), dict(version=2), dict(masks=["bad", "bad"])):
                 with self.assertRaises(ValueError):
                     verify_site(folder, meta, entry | patch)

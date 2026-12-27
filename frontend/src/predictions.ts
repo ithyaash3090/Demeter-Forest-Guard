@@ -28,13 +28,6 @@ export interface Prediction {
   images: string[];
   masks: string[];
   counts: Counts;
-  pixel_area_m2?: 100 | null;
-  screening?: {
-    queue: QueueState;
-    priority: number | null;
-    mean_flag_score: number | null;
-    missing_inputs: string[];
-  };
 }
 
 const unet = release.models.siamese_unet_resnet34;
@@ -62,26 +55,15 @@ export function validPrediction(id: SiteId, entry: Prediction) {
       !Array.isArray(entry.masks) || entry.masks.length !== 2 || !entry.masks.every(sha) ||
       !integer(entry.width) || !integer(entry.height) || !entry.counts) return false;
   const { total, usable_ab, usable_ac, flagged, changed_ac, visible, persistent } = entry.counts;
-  return (entry.pixel_area_m2 == null || entry.pixel_area_m2 === 100) &&
-    [total, usable_ab, usable_ac, flagged, changed_ac, visible, persistent].every(integer) &&
+  return [total, usable_ab, usable_ac, flagged, changed_ac, visible, persistent].every(integer) &&
     total > 0 && total === entry.width * entry.height &&
     usable_ab <= total && usable_ac <= total && flagged <= usable_ab && changed_ac <= usable_ac &&
     visible <= flagged && visible <= usable_ac && flagged - visible <= total - usable_ac &&
     persistent <= visible && persistent <= changed_ac && changed_ac - persistent <= usable_ac - visible &&
-    validScreening(entry) && site.frames.every(({ role, acquired, stac_id }, i) => {
+    site.frames.every(({ role, acquired, stac_id }, i) => {
       const frame = entry.frames[i];
       return frame?.role === role && frame.acquired === acquired && frame.stac_id === stac_id;
     });
-}
-
-function validScreening(entry: Prediction) {
-  if (entry.screening === undefined) return true; // Legacy, unranked mask catalogue.
-  if (!entry.screening || entry.screening.queue !== disposition(entry)) return false;
-  const { priority, mean_flag_score: strength, queue } = entry.screening;
-  if (entry.counts.flagged ? typeof strength !== "number" || !Number.isFinite(strength) ||
-      strength < 0 || strength > 1 : strength !== null) return false;
-  return queue === "ranked" ? typeof priority === "number" && Number.isFinite(priority) &&
-    priority >= 0 && priority <= 100 : priority === null;
 }
 
 export function parseRun(data: Run): Run {
@@ -131,7 +113,5 @@ export function reviewGroups(groups: Record<QueueState, SiteId[]>, run: Run | nu
   for (const id of siteIds) {
     if (indexed.has(id)) result[disposition(run?.sites[id])].push(id);
   }
-  if (run) result.ranked.sort((a, b) =>
-    (run.sites[b].screening?.priority ?? -1) - (run.sites[a].screening?.priority ?? -1));
   return result;
 }

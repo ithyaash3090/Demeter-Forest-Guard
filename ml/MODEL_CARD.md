@@ -9,7 +9,7 @@ See also:
 
 ## 1. Model Overview
 
-The hosted reviewer accepts only the original P3-T4 Siamese U-Net checkpoint and the validation fit pinned in [forest_change_v1.json](forest_change_v1.json). The viewer keeps the saved evaluation and separate RGB layers available when site predictions are unavailable. The [multiscale CPU experiment](CPU_MULTISCALE.md) is excluded from deployment. [Reproduction and scope](../README.md#reproduce-the-trained-predictions).
+The hosted reviewer accepts only the original P3-T4 Siamese U-Net checkpoint and the validation fit pinned in [forest_change_v1.json](forest_change_v1.json). The viewer shows imagery alone when the verified run is unavailable. The [multiscale CPU experiment](CPU_MULTISCALE.md) is excluded from deployment. [Reproduction and scope](../README.md#reproduce-the-trained-predictions).
 
 The separate frozen benchmark compares two change-detection approaches for paired imagery:
 

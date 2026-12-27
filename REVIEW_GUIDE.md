@@ -2,9 +2,7 @@
 
 ## Hosted imagery
 
-The thumbnails show all three dates and cloud cover. **Imagery report** downloads an HTML summary or JSON with the scene IDs, dates and quality measurements. Usable hectares describe the area that can be seen. A missing prediction leaves the amount of change unknown.
-
-Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login). Choose a site from the map or search the review queue. Select A, B or C to compare the dated satellite images. Expand **Siamese U-Net** below the map to see the training split and download the evaluation on 53 held-out Forest-Change pairs. These test results apply to the dataset as a whole. Site predictions require the original weights. On B or C, expand **Image quality and RGB layers** to see colour differences from A. On C, **RGB baseline comparison** shows which differences persisted. Missing predictions cannot rule out forest change. The hosted viewer accepts only the original P3-T4 Siamese U-Net release.
+Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login). Choose a site from the map or search the review queue. Select A, B or C to compare the dated satellite images. The imagery-only view has no model output. Missing predictions cannot rule out forest change. The hosted viewer accepts only the original P3-T4 Siamese U-Net release.
 
 ## Local practice
 
@@ -12,15 +10,15 @@ Use fictional reviewer names and simulated decisions in the disposable local dat
 
 1. Choose a pin or queue row. For keyboard review, Tab to the search field and type a site ID. Press Enter on a unique match or focus a queue row and press Enter. Tab moves to the acquisition controls.
 2. Confirm the case ID and evidence version. Expand **Source details** for satellite scene IDs. Compare the reported alert date with the acquisition dates. One case can contain several reports.
-3. Choose **View predicted change** to see the heatmap on B. Switch to C to compare C against A. Orange through red shows increasing change scores. Turn off **Show predicted change** for the original image. Only pixels originally flagged at B and still visible at C count toward persistence.
-4. Use **Model report** to download the HTML summary or the JSON measurements and provenance. **Model details** explains the calculation. A flag can reflect seasonal colour change. The detector has no field-verified Brazilian accuracy or case confidence. An empty mask leaves the case open.
-5. The selected image shows cloud cover and usable area. **Image quality and RGB layers** contains the independent RGB baseline. Cloud cover and usable area describe the image. **RGB baseline comparison** uses a separate raw threshold.
-6. For optional practice, expand **Record a demo decision**. Enter a reviewer, action and reason. Notes are optional. Save once, then verify the new history entry before changing sites. Switching sites can discard unsaved form values.
+3. Choose **View predicted change** to see B overlaid with orange flags. Switch to C and turn on **Show predicted change** to compare C against A. Only pixels originally flagged at B and still visible at C count toward persistence.
+4. Expand **Model details** to download counts and provenance. A flag can reflect seasonal colour change. The detector has no field-verified Brazilian accuracy or case confidence. An empty mask leaves the case open.
+5. **Image quality and RGB layers** contains Sentinel-2 classification measurements and the independent RGB baseline. Cloud cover and usable area describe the image. **RGB baseline comparison** uses a separate raw threshold.
+6. For practice, expand **Simulated review and exports**. Enter a reviewer, action and reason. Notes are optional. Save once, then verify the new history entry before changing sites. Switching sites can discard unsaved form values.
 7. Open **Preview report**. Compare HTML and JSON against the timeline, including prior entries, timestamps, reasons and evidence versions. Download both formats. Close and reopen the preview after another save to refresh the snapshot.
 
 ## Find a case without losing your place
 
-Type a site ID, label or title in **Find a case**. Use the filter beside search to narrow the matches by queue. Scroll within the results to see later cases. The list groups cases by predictions and visibility. Cases with sufficient imagery and initial flags are ordered by descending investigation priority. This score is independent of the simulated review history. If you see **Selection outside results**, your selected case and draft are still open. **Clear filters** restores the list and returns focus to the search field.
+Type a site ID, label or title in **Find a case**. Use the filter beside search to narrow the matches by queue. Scroll within the results to see later cases. The list groups cases by predictions and visibility. It assigns no priority numbers. If you see **Selection outside results**, your selected case and draft are still open. **Clear filters** restores the list and returns focus to the search field.
 
 On the map, zoom and pan to inspect a boundary. Rotating or resizing the screen preserves the view of the selected site. Choose **All sites** to fit the whole set again. Press Escape to close a report and return to **Preview report**.
 

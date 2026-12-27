@@ -1,18 +1,17 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Cloud, ScanEye, ScanLine, Search, SlidersHorizontal } from "lucide-react";
 import { type QueueState, samples } from "./cases";
-import { reviewLabels as queues, type Run } from "./predictions";
+import { reviewLabels as queues } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
   imageryOnly?: boolean;
-  run?: Run | null;
   groups: Record<QueueState, SiteId[]>;
   selected: SiteId | null;
   onSelect: (id: SiteId) => void;
 }
 
-export function CaseList({ imageryOnly = false, selected, onSelect, groups, run }: Props) {
+export function CaseList({ imageryOnly = false, selected, onSelect, groups }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<QueueState | "all">("all");
   const search = useRef<HTMLInputElement>(null);
@@ -97,14 +96,11 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, run 
           return (
             <section key={state} aria-label={queues[state]}>
               {!imageryOnly && <h3>{queues[state]} <span className="count">{rows.length}</span></h3>}
-              {state === "ranked" && run?.sites[rows[0].id].screening &&
-                <p className="order-note">Highest investigation priority first</p>}
               {rows.map(({ id, title, label }) => {
                 const last = dateLabel(sites[id].frames[2].acquired);
-                const score = run?.sites[id].screening?.priority;
                 return (
                   <button className="case-row" type="button" key={id}
-                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}${score == null ? "" : `, priority ${score} out of 100`}`}
+                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}`}
                     aria-pressed={selected === id} onClick={() => onSelect(id)}>
                     <span className={`symbol ${state}`} aria-hidden="true">
                       {state === "ranked" ? <ScanLine size={18} /> :
@@ -115,8 +111,7 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, run 
                       {selected === id && <span className="current-site">Selected</span>}
                       <span className="last-image">{label !== title && !title.endsWith(id) && `${label} · `}{last}</span>
                     </span>
-                    {score == null ? <ChevronRight size={18} aria-hidden="true" /> :
-                      <span className="queue-score">{score.toFixed(1)}<small>/100</small></span>}
+                    <ChevronRight size={18} aria-hidden="true" />
                   </button>
                 );
               })}
