@@ -3,11 +3,14 @@
 import argparse
 import csv
 import json
+import re
 from pathlib import Path, PurePosixPath
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 from PIL import Image
+
+from scripts.july_rgb import render_july
 
 REPO = Path(__file__).resolve().parents[1]
 SITES = REPO / "frontend" / "src" / "sites.json"
@@ -37,7 +40,7 @@ def hotspot_previews(root):
         grid = (site.get("crs"), tuple(site.get("bbox_wgs84", [])), tuple(site.get("shape", [])))
         for role, obs in site["observations"].items():
             path = root / "sentinel2" / site_id / role / "visual_preview.png"
-            if not path.is_file():
+            if root.name == "july_256" or not path.is_file():
                 path = path.with_name("visual_rgb.tif")
             if not path.resolve().is_relative_to(root.resolve()):
                 raise ValueError("Source outside dataset")
@@ -70,9 +73,12 @@ def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=No
         sizes = set()
         for frame, (_, path, _) in zip(frames, matches):
             filename = f"{frame['role']}-{frame['acquired']}.png"
-            with Image.open(path) as rgb:
+            july = path.name == "visual_rgb.tif" and path.parts[-5:-3] == ("july_256", "sentinel2")
+            with (render_july(path, frame) if july else Image.open(path)) as rgb:
                 sizes.add(rgb.size)
-                if path.suffix == ".tif":
+                if july:
+                    rgb.save(pending / filename, compress_level=3)
+                elif path.suffix == ".tif":
                     rgb.convert("RGB").save(pending / filename)
                 else:
                     rgb.verify()
@@ -82,12 +88,22 @@ def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=No
             raise ValueError(f"RGB dimensions differ for {site_id}")
         if overlays:
             from scripts.frontend_layers import add_layers
-            add_layers(index, [match[1] for match in matches], pending, fire_csv)
+            add_layers(index, [match[1] for match in matches], pending, fire_csv, use_staged_rgb=True)
+        previous = folder / "previews.json"
+        obsolete = set()
+        if previous.is_file():
+            old = json.loads(previous.read_text(encoding="utf-8"))
+            if old.get("case_id") == site_id:
+                obsolete = {name for frame in old["frames"] for name in frame["layers"].values()
+                            if re.fullmatch(r"[ABC]-\d{4}-\d\d-\d\d-(persistent|below|obscured|fire)\.png", name)}
+        obsolete.difference_update(asset.name for asset in pending.glob("*.png"))
         for asset in pending.glob("*.png"):
             asset.replace(folder / asset.name)
         manifest = pending / "previews.json"
         manifest.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
         manifest.replace(folder / "previews.json")
+        for name in obsolete:
+            (folder / name).unlink(missing_ok=True)
 
 
 def main():
