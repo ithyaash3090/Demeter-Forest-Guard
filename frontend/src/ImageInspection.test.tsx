@@ -208,3 +208,35 @@ it.each([true, false])("shows model output only for matching RGB hashes (%s)", a
   expect(data.confidence_available).toBe(false);
   expect(data.case_id).toBe("BR021");
 });
+
+it("shows the 3-date gallery, enables heatmap on B, and reports affected area only on reliable scale", async () => {
+  const frames: Observation[] = [
+    { role: "A", acquired: "2023-07-12", stac_id: "scene-a" },
+    { role: "B", acquired: "2024-07-21", stac_id: "scene-b" },
+    { role: "C", acquired: "2025-07-21", stac_id: "scene-c" },
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    case_id: "BR051",
+    frames: [
+      { ...frames[0], usable_fraction: 1, usable_hectares: 655.36, cloud_fraction: 0, layers: { image: "A.png" } },
+      { ...frames[1], usable_fraction: 1, usable_hectares: 655.36, cloud_fraction: 0, threshold: 0.5,
+        layers: { image: "B.png", heatmap: "B-heat.png", outline: "B-out.png" } },
+      { ...frames[2], usable_fraction: 1, usable_hectares: null, cloud_fraction: 0, threshold: 0.5,
+        layers: { image: "C.png", heatmap: "C-heat.png" },
+        followup: { total: 100, usable_ab: 95, flagged: 25, visible: 20, persistent: 12, state: "eligible" } },
+    ],
+  })));
+  render(<ImageInspection caseId="BR051" frames={frames} />);
+  const gallery = await screen.findByRole("region", { name: "Before, after and follow-up satellite images" });
+  expect(gallery.querySelectorAll("img")).toHaveLength(3);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "View change heatmap (B)" }));
+  const imageB = screen.getByAltText("Comparison satellite RGB preview");
+  Object.defineProperties(imageB, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
+  fireEvent.load(imageB);
+  const heatToggle = screen.getByRole("checkbox", { name: /Heatmap/ }) as HTMLInputElement;
+  expect(heatToggle.checked).toBe(true);
+  expect(screen.getByText("0.25 ha (25 px)")).toBeTruthy();
+  await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
+  expect(screen.getByText("Unavailable (scale unverified)")).toBeTruthy();
+});

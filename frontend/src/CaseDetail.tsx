@@ -1,4 +1,5 @@
 import { Satellite } from "lucide-react";
+import { EvidenceMetrics } from "./EvidenceMetrics";
 import { reviewLabels, type Run } from "./predictions";
 import { SourceReports } from "./SourceReports";
 import type { CaseResult } from "./caseApi";
@@ -13,12 +14,13 @@ import "./inspection.css";
 interface Props {
   selected: SiteId;
   placement: QueueState | null;
+  labels?: Record<QueueState, string>;
   run?: Run | null;
   result: CaseResult;
   onRetry: () => void;
 }
 
-export function CaseDetail({ selected, placement, run, result, onRetry }: Props) {
+export function CaseDetail({ selected, placement, labels = reviewLabels, run, result, onRetry }: Props) {
   const record = result.status === "ready" ? result.record : undefined;
   const { title } = samples[selected];
   const site = sites[selected];
@@ -36,11 +38,12 @@ export function CaseDetail({ selected, placement, run, result, onRetry }: Props)
         <h2>{title}</h2>
         {!title.includes(selected) && <span className="case-id">{selected}</span>}
         {report.queue_state
-          ? <span className={`status ${report.queue_state}`}>{reviewLabels[report.queue_state]}</span>
+          ? <span className={`status ${report.queue_state}`}>{labels[report.queue_state]}</span>
           : <span className="status open_review">Queue status unavailable</span>}
       </div>
       {!aligned && <p role="alert">Saved evidence differs from the image index for this site. Review and export are paused until the images match.</p>}
       {aligned && <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} run={run} />}
+      {record && <EvidenceMetrics record={record} />}
       <details className="sources" key={selected}>
         <summary><Satellite aria-hidden="true" size={16} />{site.source} · Source details</summary>
         <p>Case {report.case_id} · Evidence v{record?.version ?? report.version}</p>
@@ -56,10 +59,7 @@ export function CaseDetail({ selected, placement, run, result, onRetry }: Props)
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}
-      {record?.frames && aligned && <details className="demo-review" key={`review-${record.case_id}`}>
-        <summary>Simulated review and exports</summary>
-        <Review record={record} />
-      </details>}
+      {record?.frames && aligned && <Review key={`review-${record.case_id}`} record={record} />}
     </section>
   );
 }

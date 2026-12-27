@@ -11,6 +11,6 @@ if (!root) throw new Error("Missing application root");
 const deployment = document.querySelector<HTMLMetaElement>('meta[name="demeter-deployment"]');
 createRoot(root).render(
   <StrictMode>
-    <App practice={!deployment} predictions={!deployment || deployment.dataset.model === "siamese-v1"} />
+    <App practice={true} predictions={!deployment || deployment.dataset.model === "siamese-v1"} />
   </StrictMode>,
 );
