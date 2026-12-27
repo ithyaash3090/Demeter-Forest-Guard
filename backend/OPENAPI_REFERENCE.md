@@ -1,9 +1,9 @@
 # Demeter - Forest Guard API — OpenAPI Reference
 
 - **Contract Version:** `1.0.0`
-- **OpenAPI SHA-256:** `9e3142377bd108aaeae01b60a8f4dc23621c0b84902bea695f27b68fe6a6b709`
-- **Frozen Endpoints:** `18`
-- **Component Schemas:** `44`
+- **OpenAPI SHA-256:** `430484b7bc3e302ffbd2d4e26d68cb51494384681879a14d7aa1095869756cb2`
+- **Frozen Endpoints:** `19`
+- **Component Schemas:** `46`
 
 FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dates (A < B < C), and evidence versions distinct. Never auto-dismisses alerts or overwrites prior reviewer decisions.
 
@@ -39,6 +39,7 @@ FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dat
 | `GET` | `/api/pipeline/five-cases` | `pipeline` | Verify readiness of all five evaluation demo cases | 200 |
 | `GET` | `/api/pipeline/handover-bundle` | `pipeline` | Generate verified SHA-256 manifest bundle across the five demo cases | 200, 404 |
 | `GET` | `/api/pipeline/qa-report` | `pipeline` | Run clean-DB multi-route regression checks using independent fixtures | 200, 422 |
+| `GET` | `/api/pipeline/rehearsal-readiness` | `pipeline` | Verify deterministic demo DB reset and 5-case live walkthrough stability | 200, 422 |
 | `GET` | `/api/pipeline/startup-audit` | `pipeline` | Verify dependency lock bounds, AST hygiene, and reproducible cold startup | 200 |
 | `GET` | `/api/pipeline/stress-report` | `pipeline` | Stress-test DBSCAN clustering and multi-site ranking stability after 5 cases pass | 200, 422 |
 | `GET` | `/health` | `health` | Check backend liveness | 200 |
