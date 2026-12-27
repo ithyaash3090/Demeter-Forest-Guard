@@ -389,6 +389,18 @@ def run_clean_db_route_regression(*, seed_defaults: bool = False) -> CleanDbQaRe
                     )
                 )
 
+            if "/api/pipeline/release-signoff" in openapi_paths:
+                sig_resp = client.get("/api/pipeline/release-signoff", params={"quick": "true"})
+                checks.append(
+                    _record(
+                        "/api/pipeline/release-signoff",
+                        "GET",
+                        sig_resp.status_code,
+                        sig_resp.status_code == 200 and sig_resp.json().get("all_signed_off") is True,
+                        "Final release sign-off gates and 7-phase ROADMAP tally passed",
+                    )
+                )
+
     covered_routes = {c.route for c in checks}
     expected_routes = set(FROZEN_API_ROUTES.keys())
     coverage_pct = (

@@ -39,6 +39,7 @@ from .models import (
     DecisionAuditHistoryResponse,
     DecisionCreateRequest,
     DecisionRecord,
+    FinalReleaseSignoffReport,
     FiveCasesReadinessResponse,
     FiveCaseStatusItem,
     FrozenApiContractResponse,
@@ -62,6 +63,7 @@ from .receipts import (
 )
 from .rehearsal import run_rehearsal_stability_probe
 from .schema_freeze import API_CONTRACT_VERSION, get_frozen_contract_summary
+from .signoff import run_final_release_signoff
 from .stress_test import run_ranking_stability_stress_test
 from .submission_audit import run_submission_audit
 
@@ -355,6 +357,24 @@ def create_app(
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
             return run_submission_audit(record_conn=conn)
+
+    @app.get(
+        "/api/pipeline/release-signoff",
+        response_model=FinalReleaseSignoffReport,
+        tags=["pipeline"],
+        summary="Verify all 7 phases, 28 backend task gates, and record release sign-off",
+    )
+    def get_release_signoff(
+        release_tag: str = Query(default="v1.0.0"),
+        quick: bool = Query(default=False),
+    ) -> FinalReleaseSignoffReport:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return run_final_release_signoff(
+                release_tag=release_tag,
+                quick=quick,
+                record_conn=conn,
+            )
 
     @app.get(
         "/api/cases/{case_id}/receipts",

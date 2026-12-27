@@ -257,6 +257,30 @@ BEGIN
     SELECT RAISE(ABORT, 'submission_audits table is immutable; deletes are not permitted');
 END;
 
+CREATE TABLE IF NOT EXISTS release_signoffs (
+    signoff_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    release_tag TEXT NOT NULL,
+    contract_version TEXT NOT NULL,
+    openapi_sha256 TEXT NOT NULL,
+    trigger_count INTEGER NOT NULL,
+    gates_passed INTEGER NOT NULL,
+    total_gates INTEGER NOT NULL,
+    signed_off INTEGER NOT NULL CHECK (signed_off IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_release_signoff_update
+BEFORE UPDATE ON release_signoffs
+BEGIN
+    SELECT RAISE(ABORT, 'release_signoffs table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_release_signoff_delete
+BEFORE DELETE ON release_signoffs
+BEGIN
+    SELECT RAISE(ABORT, 'release_signoffs table is immutable; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
@@ -268,3 +292,4 @@ CREATE INDEX IF NOT EXISTS idx_sync_checkpoints_store ON sync_checkpoints (targe
 CREATE INDEX IF NOT EXISTS idx_runtime_boot_audits_ts ON runtime_boot_audits (recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_rehearsal_resets_ts ON rehearsal_resets (recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_submission_audits_ts ON submission_audits (recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_release_signoffs_ts ON release_signoffs (recorded_at DESC);
