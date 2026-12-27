@@ -1,3 +1,4 @@
+import { FollowUpCenter } from "./followup/FollowUpCenter";
 import { FlaskConical, Trees } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CaseDetail } from "./CaseDetail";
@@ -90,6 +91,7 @@ export function App() {
             {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
           </CaseDetail>
         </div>
+        <FollowUpCenter onSelect={openFromQueue} />
       </main>
     </>
   );
