@@ -215,30 +215,54 @@ function PairArea({ frame, total }: { frame: Preview; total: number }) {
   return <section className="pair-area" aria-label="RGB area measurement">
     <h3>RGB change · A → {frame.role}</h3>
     <strong>{measurement}</strong>
-    <p>At or above {frame.threshold} RGB difference. Compared {area(frame, pair.usable, total)}.</p>
+    <p>RGB difference of {frame.threshold} or more in pixels usable on both dates.</p>
     <p>Colour changes can include crops and seasonal variation. Forest loss is unverified.</p>
   </section>;
 }
 
-function PairPriorities({ entry, overview, total }: { entry?: Prediction; overview?: Preview[]; total: number }) {
+function PairPriorities({ entry, series, total, role }: {
+  entry?: Prediction; series?: Preview[]; total: number; role: Role;
+}) {
+  if (!entry) {
+    return <section className="pair-priorities" aria-label="Investigation priority">
+      <h3>Siamese U-Net unavailable</h3>
+      <p role="status">No verified model result for this site. Priority and predicted change area are unavailable.</p>
+      {role === "A" && series && <section className="rgb-overview" aria-label="RGB measurements">
+        <h3>Satellite colour change</h3>
+        <div className="comparison-values">
+          {(["B", "C"] as const).map(target => {
+            const frame = series.find(item => item.role === target);
+            return <div key={target}>
+              <span>A → {target}</span>
+              <strong>{frame && frame.comparison?.usable === 0 ? "No coverage" :
+                (frame && rgbArea(frame, total, true)) ?? "Unavailable"}</strong>
+            </div>;
+          })}
+        </div>
+        <p>RGB differences only. Forest loss is unverified.</p>
+      </section>}
+    </section>;
+  }
   return <section className="pair-priorities" aria-label="Investigation priority">
-    <h3>Model priority</h3>
-    <div className="priority-pairs">
-      {(["B", "C"] as const).map(role => {
-        const share = pairPriority(entry, role);
-        const frame = overview?.find(item => item.role === role);
-        const measurement = frame && !entry ? rgbArea(frame, total, true) : null;
-        const label = share === null ? (entry ? "No coverage" : "Unavailable") :
+    <h3>Siamese U-Net · predicted change</h3>
+    <div className="comparison-values priority-pairs">
+      {(["B", "C"] as const).map(target => {
+        const share = pairPriority(entry, target);
+        const label = share === null ? "No coverage" :
           share > 0 && share < 0.0001 ? "<0.01%" : share < 1 && share > 0.9999 ? ">99.99%" : `${(100 * share).toFixed(2)}%`;
-        return <div key={role}>
-          <span>A → {role}</span><strong>{label}</strong>
-          {measurement && <small>RGB change · {measurement}</small>}
-          {share !== null && <meter min={0} max={1} value={share} aria-label={`A to ${role} flagged share`} />}
+        const pixels = target === "B" ? entry.counts.flagged : entry.counts.changed_ac;
+        const frame = series?.find(item => item.role === target);
+        return <div key={target}>
+          <span>A → {target}</span>
+          <strong>{share === null ? label : frame ? area(frame, pixels, total, true) : "Area unavailable"}</strong>
+          {share !== null && <>
+            <small>Priority <b>{label}</b></small>
+            <meter min={0} max={1} value={share} aria-label={`A to ${target} flagged share`} />
+          </>}
         </div>;
       })}
     </div>
-    {entry ? <p>Share of usable pixels flagged by Siamese U-Net. Higher shares take priority.</p>
-      : <p role="status">No verified model result. Heatmaps show RGB differences only.</p>}
+    <p>Priority is the share of usable pixels flagged by the model.</p>
   </section>;
 }
 
@@ -321,7 +345,7 @@ function PreviewLayers({ aligned, heatRequested, closeHeat, practice, caseId, fo
       </figure>
       <div>
         {!noImage && size && <PairPriorities entry={matched ? entry : undefined}
-          overview={aligned && preview.role === "A" ? series : undefined} total={size.width * size.height} />}
+          series={aligned ? series : undefined} role={preview.role} total={size.width * size.height} />}
         {!noImage && size && matched && entry && run && <ChangeResult caseId={caseId} entry={entry} run={run} role={preview.role}
               pixelArea={series.every(item => item.pixel_area_m2 === 100) ? 100 : undefined} show={show} compare={compare}
               toggle={value => { setEnabled(["image"]); setMaskError(false); setShow(value); if (heatRequested) closeHeat(); }} />}
@@ -329,23 +353,23 @@ function PreviewLayers({ aligned, heatRequested, closeHeat, practice, caseId, fo
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
         {size && !noImage && aligned && !entry && <PairArea frame={preview} total={size.width * size.height} />}
         {practice && <section className="image-tools" aria-label="Evidence quality">
-          <h3>Evidence quality · {preview.role}</h3>
-          <dl className="scene-quality">
-            <div><dt>Usable tile</dt><dd>{fraction(preview.usable_fraction)}</dd></div>
-            <div><dt>Cloud cover</dt><dd>{fraction(preview.cloud_fraction)}</dd></div>
-            <div><dt>Usable area</dt><dd>{typeof preview.usable_hectares === "number" &&
-              Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
-              ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
-          </dl>
           <details className="layer-options">
-            <summary>Inspect image quality</summary>
+            <summary>Sentinel-2 image quality · {preview.role}</summary>
+            <p>Scene classification for {dateLabel(preview.acquired)}. Coverage describes how much of the image can be assessed.</p>
+            <dl className="scene-quality">
+              <div><dt>Usable pixels</dt><dd>{fraction(preview.usable_fraction)}</dd></div>
+              <div><dt>Cloud cover</dt><dd>{fraction(preview.cloud_fraction)}</dd></div>
+              <div><dt>Usable image footprint</dt><dd>{typeof preview.usable_hectares === "number" &&
+                Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
+                ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
+            </dl>
             <fieldset className="layer-controls">
-            <legend>Reference layers</legend>
-            {control("cloud")}
-            {!entry && preview.role !== "A" && control("outline")}
-          </fieldset>
-          {shown.includes("cloud") && <p>White marks cloud and cirrus.</p>}
-          {outline && !heat && <p>Cyan outlines mark RGB differences of {preview.threshold} or higher.</p>}
+              <legend>Reference layers</legend>
+              {control("cloud")}
+              {!entry && preview.role !== "A" && control("outline")}
+            </fieldset>
+            {shown.includes("cloud") && <p>White marks cloud and cirrus.</p>}
+            {outline && !heat && <p>Cyan outlines mark RGB differences of {preview.threshold} or higher.</p>}
           </details>
           {!noImage && failed.length > 0 && (
             <div className="service-note">

@@ -13,7 +13,7 @@
 .preview-overlay { visibility: hidden; position: absolute; inset: 0; pointer-events: none; }
 .scene-quality { display: flex; gap: 24px; margin: 0 0 18px; }
 .scene-quality dt { font-size: 13px; color: var(--muted); }
-.scene-quality dd { margin: 4px 0 0; font-size: 21px; font-weight: 650; }
+.scene-quality dd { margin: 4px 0 0; font-size: 14px; font-weight: 650; }
 .layer-controls label:has(:disabled) { color: var(--muted); cursor: default; }
 .layer-controls small { margin-left: auto; font-size: 11px; }
 .rgb-followup { padding-top: 12px; }
@@ -79,12 +79,12 @@
 .heatmap-jump:disabled { cursor: default; background: #e7ece9; color: #50605a; }
 .pair-priorities { margin: 0 0 18px; }
 .pair-priorities h3 { margin: 0; font-size: 16px; }
-.priority-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.priority-pairs div { border: 1px solid var(--line); border-radius: 9px; padding: 10px; min-width: 0; }
-.priority-pairs span, .priority-pairs strong { display: block; font-size: 14px; }
-.priority-pairs strong { color: var(--pine); margin-top: 5px; font-variant-numeric: tabular-nums; }
-.priority-pairs small { display: block; margin-top: 5px; color: var(--muted); }
-.priority-pairs meter { width: 100%; }
+.comparison-values { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.comparison-values div { border: 1px solid var(--line); border-radius: 9px; padding: 10px; min-width: 0; }
+.comparison-values span, .comparison-values strong { display: block; font-size: 14px; }
+.comparison-values strong { color: var(--pine); font-size: 17px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.comparison-values small { display: block; margin-top: 5px; color: var(--muted); }
+.comparison-values meter { width: 100%; }
 .pair-priorities p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 8px 0; }
 .layer-options summary, .rgb-followup summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--pine); }
 .layer-options[open] summary { margin-bottom: 10px; }
@@ -95,3 +95,7 @@
   .gallery-card strong { font-size: 12px; }
   .heatmap-actions .heatmap-jump { font-size: 12px; }
 }
+
+.rgb-overview { margin-top: 18px; }
+.rgb-overview .comparison-values div { background: #eff6ec; border-color: transparent; }
+.layer-options > p { color: var(--muted); font-size: 13px; line-height: 1.5; }
