@@ -51,6 +51,7 @@ export function Review({ record }: { record: CaseRecord }) {
         return;
       }
       setRows(result.rows);
+      window.dispatchEvent(new Event("demeter:decision-saved"));
       setStatus(result.version === record.version ? "saved" : "versionMismatch");
       form.reset();
     } catch {

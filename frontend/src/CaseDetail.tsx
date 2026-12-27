@@ -1,3 +1,4 @@
+import { FieldKit } from "./field-evidence/FieldKit";
 import { MousePointerClick, Satellite } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CaseRecord } from "./caseApi";
@@ -59,6 +60,7 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
         ))}
       </details>
       {children}
+      {aligned && <FieldKit key={`field-kit-${selected}`} site={site} />}
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}
