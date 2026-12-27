@@ -72,7 +72,7 @@ The detector applies its threshold before rendering. For reproducibility the hea
 
 ### Reproduce the trained predictions
 
-The hosted viewer shows dated Sentinel-2 imagery and the site queue. Simulated decisions and the independent RGB comparison stay in the local practice interface. When no verified prediction run is staged, the website shows imagery only. An unavailable prediction does not establish that a site is unchanged.
+The hosted viewer shows dated Sentinel-2 imagery and the site queue. The Siamese U-Net panel shows the original Forest-Change test results even when the checkpoint is missing. Expand it to download the counts and rates. Pixel accuracy is (TP + TN) divided by the total labelled pixel count. Because 97.72% of these pixels were unchanged, read the 97.23% accuracy alongside 23.97% change recall. The RGB comparison is available separately under the imagery. Simulated decisions stay in the local practice interface. An unavailable prediction does not establish that a site is unchanged.
 
 The only accepted weights are the original P3-T4 Siamese U-Net with shared ResNet-34 encoder. [The release record](ml/forest_change_v1.json) pins the SHA-256 digest, validation-only Platt parameters and calibrated cutoff of 0.17. The weights stayed on the training machine. A different checkpoint, including a retrained model, fails verification before deserialization.
 
