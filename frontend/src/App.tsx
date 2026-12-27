@@ -1,5 +1,5 @@
 import { FlaskConical, Trees } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
@@ -26,6 +26,22 @@ export function App() {
   const { groups, sample, offline } = useQueues(queueAttempt);
   const placement = selected && queueNames.find(state => groups[state].includes(selected));
   const record = caseResult?.status === "ready" ? caseResult.record : undefined;
+
+  const fromQueue = useRef(false);
+  useLayoutEffect(() => {
+    if (selected && fromQueue.current) {
+      document.getElementById("case-evidence")?.focus();
+      fromQueue.current = false;
+    }
+  }, [selected]);
+
+  function openFromQueue(id: SiteId) {
+    // On narrow screens the list comes after the case. Move to the updated
+    // evidence even when the selected row is activated a second time.
+    if (id === selected) document.getElementById("case-evidence")?.focus();
+    else fromQueue.current = true;
+    select(id);
+  }
 
   function select(id: SiteId | null) {
     const url = new URL(window.location.href);
@@ -66,7 +82,7 @@ export function App() {
           </div>
         )}
         <div className="workspace">
-          <CaseList selected={selected} onSelect={select} groups={groups} />
+          <CaseList selected={selected} onSelect={openFromQueue} groups={groups} />
           <SiteMap selected={selected} overview={overview} onSelect={select}
             selectedReportCount={caseResult?.status === "ready" ? caseResult.record.alerts.length : undefined} />
           <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null} record={record}>

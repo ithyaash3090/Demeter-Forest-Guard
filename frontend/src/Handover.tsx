@@ -14,13 +14,21 @@ interface Props {
 
 export function Handover({ record, rows, disabled }: Props) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  function closePreview() {
+    setOpen(false);
+    // WebKit may leave the previous control focused after a pointer activation.
+    // The dialog's native restore target can then be unrelated to the report.
+    trigger.current?.focus();
+  }
   return (
     <>
-      <button type="button" disabled={disabled} className="report-trigger" onClick={() => setOpen(true)}>
+      <button ref={trigger} type="button" disabled={disabled} className="report-trigger" onClick={() => setOpen(true)}>
         <FileText aria-hidden="true" size={17} />Preview report
       </button>
       {open && createPortal(
-        <Preview record={record} rows={rows} onClose={() => setOpen(false)} />, document.body,
+        <Preview record={record} rows={rows} onClose={closePreview} />, document.body,
       )}
     </>
   );
