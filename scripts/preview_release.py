@@ -27,7 +27,8 @@ def inspect_assets(folder, index):
                 size = size or image.size
                 if image.format != "PNG" or image.n_frames != 1 or image.size != size:
                     raise ValueError(f"Misaligned or invalid preview {name}")
-                if kind != "image" and image.mode != "RGBA":
+                indexed_alpha = image.mode == "P" and "transparency" in image.info
+                if kind != "image" and image.mode != "RGBA" and not indexed_alpha:
                     raise ValueError(f"Expected transparent overlay {name}")
             hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return hashes
