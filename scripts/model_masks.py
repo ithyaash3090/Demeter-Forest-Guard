@@ -1,0 +1,78 @@
+"""Build and verify change overlays for aligned Sentinel-2 review previews."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+NAME = "forest-change-multiscale-v1"
+INDEX = "model-results.json"
+# Alpha encodes the three states so a release can recount the displayed masks.
+CLEAR, EXCLUDED, FLAG = 0, 95, 195
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def classify(scores, usable, threshold):
+    if (usable.ndim != 2 or usable.dtype != bool or scores.shape != usable.shape
+            or not np.isfinite(scores).all() or scores.min() < 0 or scores.max() > 1
+            or not 0 < threshold <= 1):
+        raise ValueError("Invalid score map, validity grid or threshold")
+    return (scores >= threshold) & usable
+
+
+def overlay(valid, changed):
+    if (valid.dtype != bool or changed.dtype != bool or valid.shape != changed.shape
+            or valid.ndim != 2 or (changed & ~valid).any()):
+        raise ValueError("Invalid prediction mask")
+    rgba = np.zeros((*valid.shape, 4), dtype=np.uint8)
+    rgba[~valid] = (22, 40, 50, EXCLUDED)
+    rgba[changed] = (255, 165, 0, FLAG)
+    return Image.fromarray(rgba)
+
+
+def recount(images):
+    ab, ac = [np.asarray(image.getchannel("A")) for image in images]
+    if ab.shape != ac.shape or any(not np.isin(a, [CLEAR, EXCLUDED, FLAG]).all() for a in (ab, ac)):
+        raise ValueError("Invalid overlay encoding or alignment")
+    initial = ab == FLAG
+    visible = initial & (ac != EXCLUDED)
+    return dict(total=int(ab.size), usable_ab=int((ab != EXCLUDED).sum()),
+                usable_ac=int((ac != EXCLUDED).sum()), flagged=int(initial.sum()),
+                changed_ac=int((ac == FLAG).sum()), visible=int(visible.sum()),
+                persistent=int((visible & (ac == FLAG)).sum()))
+
+
+def verify_site(folder, meta, entry):
+    if entry["version"] != meta["version"] or entry["frames"] != meta["frames"]:
+        raise ValueError("Different scene or evidence version")
+    size = (entry["width"], entry["height"])
+    for frame, expected in zip(meta["frames"], entry["images"], strict=True):
+        path = folder / f"{frame['role']}-{frame['acquired']}.png"
+        with Image.open(path) as image:
+            if image.size != size or digest(path) != expected:
+                raise ValueError(f"Stale model input {path}")
+    masks = []
+    for role, checksum in zip("BC", entry["masks"], strict=True):
+        path = folder / f"model-{role}.png"
+        with Image.open(path) as image:
+            if image.size != size or image.mode != "RGBA" or digest(path) != checksum:
+                raise ValueError(f"Stale model mask {path}")
+            masks.append(image.copy())
+    if recount(masks) != entry["counts"]:
+        raise ValueError("Model counts differ from the published overlays")
+
+
+def check_run(index, sites):
+    lock = json.loads(Path("ml/forest_change_v1.json").read_text(encoding="utf8"))
+    if (index["model"] != NAME or index["confidence_available"] is not False
+            or index["archive_sha256"] != lock["archive_sha256"]
+            or index["dataset_revision"] != lock["dataset_revision"]
+            or index["threshold_source"] != "validation_only"
+            or not 0 < index["threshold"] <= 1 or index["sites"].keys() != sites.keys()
+            or len(bytes.fromhex(index["model_sha256"])) != 32):
+        raise ValueError("Incomplete or unsupported prediction run")
