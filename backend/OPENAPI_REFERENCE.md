@@ -1,7 +1,7 @@
 # Demeter - Forest Guard API — OpenAPI Reference
 
 - **Contract Version:** `1.0.0`
-- **OpenAPI SHA-256:** `c8f81e0765d4628f820ad72c036e3ff7650da60127212401ff3bab6ec02a7a72`
+- **OpenAPI SHA-256:** `dae305288841a7e420baaf9badc2495245d4d828689fc6a1053aec26938c5308`
 - **Frozen Endpoints:** `21`
 - **Component Schemas:** `56`
 

@@ -164,6 +164,35 @@ class BackendExportTests(unittest.TestCase):
             self.assertIn("Unranked (Needs clearer imagery)", html_doc)
             self.assertIn("No reviewer decisions recorded.", html_doc)
 
+    def test_export_includes_uncertainty_exclusions_and_non_training_feedback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            client = TestClient(
+                create_app(
+                    db_path=Path(tmpdir) / "demeter.sqlite3",
+                    imagery_dir=Path(tmpdir) / "imagery",
+                )
+            )
+            fb_resp = client.post(
+                "/api/cases/BR021/feedback",
+                json={
+                    "reviewer": "Field Bot <qa>",
+                    "classification": "seasonal_crops",
+                    "notes": "Crop rotation <script>alert(1)</script>",
+                },
+            )
+            self.assertEqual(fb_resp.status_code, 201)
+            payload = client.get("/api/cases/BR021/export").json()
+            self.assertTrue(payload["model_version"])
+            self.assertTrue(payload["uncertainty_summary"])
+            self.assertTrue(payload["exclusions"])
+            self.assertEqual(len(payload["reviewer_feedback"]), 1)
+            self.assertTrue(payload["reviewer_feedback"][0]["not_training_label"])
+            html_doc = client.get("/api/cases/BR021/export?format=html").text
+            self.assertIn("Exclusions &amp; Uncertainty", html_doc)
+            self.assertIn("Reviewer Feedback (Separate from Training Labels)", html_doc)
+            self.assertIn("seasonal_crops", html_doc)
+            self.assertNotIn("<script>alert(1)</script>", html_doc)
+
 
 if __name__ == "__main__":
     unittest.main()

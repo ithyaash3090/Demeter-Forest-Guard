@@ -115,3 +115,36 @@ it("blocks a conflicting first decision without retrying the write or losing the
   expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   expect(api).toHaveBeenCalledTimes(2);
 });
+
+it("records non-training reviewer feedback separately from decisions", async () => {
+  const feedbackReceipt = {
+    feedback_id: 1,
+    case_id: "BR021",
+    evidence_version: 2,
+    reviewer: "QA Observer",
+    classification: "seasonal_crops",
+    notes: "Annual soy harvest",
+    not_training_label: true,
+    created_at: "2026-12-27T11:00:00Z",
+  };
+  const api = vi.fn()
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json(feedbackReceipt, { status: 201 }));
+  vi.stubGlobal("fetch", api);
+  render(<Review record={record} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByText("Reviewer feedback (non-training)"));
+  await user.type(screen.getByLabelText("Feedback reviewer"), "QA Observer");
+  await user.selectOptions(screen.getByLabelText("Observed class"), "seasonal_crops");
+  await user.type(screen.getByLabelText("Feedback notes (optional)"), "Annual soy harvest");
+  await user.click(screen.getByRole("button", { name: "Save feedback (non-training)" }));
+  expect(await screen.findByText("Feedback saved (marked non-training).")).toBeTruthy();
+  expect(api.mock.calls[1][0]).toBe("/api/cases/BR021/feedback");
+  expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({
+    reviewer: "QA Observer",
+    classification: "seasonal_crops",
+    notes: "Annual soy harvest",
+    evidence_version: 2,
+  });
+  expect(within(screen.getByRole("region", { name: "Decision history" })).getAllByRole("listitem")).toHaveLength(1);
+});

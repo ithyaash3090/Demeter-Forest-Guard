@@ -22,6 +22,11 @@
 .add-decision summary { color: var(--pine); font-size: 14px; font-weight: 600; cursor: pointer; }
 .add-decision:not([open]) { float: right; margin: 18px 0 10px 8px; }
 .review section > p { clear: both; color: var(--muted); font-size: 13px; }
+.feedback-section { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+.feedback-section summary { color: var(--pine); font-size: 14px; font-weight: 600; cursor: pointer; }
+.feedback-note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.feedback-list { margin-top: 12px; display: grid; gap: 8px; }
+.feedback-list article { border-left: 2px solid var(--line); padding: 4px 0 4px 12px; font-size: 13px; }
 @media (max-width: 480px) {
   .add-decision:not([open]) { float: none; margin-left: 0; }
 }

@@ -492,10 +492,16 @@ def create_app(
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
             case = get_case_detail(conn, case_id)
-        if case is None:
-            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+            if case is None:
+                raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+            feedback = list_reviewer_feedback(conn, case_id)
+            predictions = list_case_predictions(conn, case_id)
 
-        payload = build_case_export(case)
+        payload = build_case_export(
+            case,
+            reviewer_feedback=feedback,
+            predictions=predictions,
+        )
         safe_stem = safe_export_stem(case.case_id)
         if format == "html":
             html_doc = render_case_handover_html(payload)
