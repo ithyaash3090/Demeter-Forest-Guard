@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
 
+from .archive import add_archive
 from .clustering import AlertPoint, group_alerts_dbscan
 from .db import (
     DecisionConflictError,
@@ -52,7 +53,10 @@ def _ensure_initialized(app: FastAPI) -> Path:
         init_db(db_path)
         if app.state.seed_on_startup:
             with get_connection(db_path) as conn:
+                conn.execute('BEGIN IMMEDIATE')
                 seed_default_cases(conn, imagery_dir=app.state.imagery_dir)
+                if app.state.include_archive:
+                    add_archive(conn)
         app.state.db_initialized = True
     return db_path
 
@@ -62,6 +66,7 @@ def create_app(
     imagery_dir: Path | str | None = None,
     seed_on_startup: bool = True,
     allowed_origins: list[str] | None = None,
+    include_archive: bool = False,
 ) -> FastAPI:
     """Create and configure the Demeter - Forest Guard FastAPI application."""
     app = FastAPI(
@@ -72,6 +77,7 @@ def create_app(
     app.state.db_path = Path(db_path) if db_path is not None else Path("build/demeter.sqlite3")
     app.state.imagery_dir = Path(imagery_dir) if imagery_dir is not None else None
     app.state.seed_on_startup = seed_on_startup
+    app.state.include_archive = include_archive
     app.state.db_initialized = False
 
     configure_cors(app, allowed_origins=allowed_origins)
@@ -261,4 +267,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(include_archive=True)

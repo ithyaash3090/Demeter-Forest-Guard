@@ -171,6 +171,7 @@ def build_deployed_app(config: DeploymentConfig | None = None) -> FastAPI:
     )
     app = create_app(
         db_path=safe_db_path,
+        include_archive=True,
         imagery_dir=cfg.imagery_dir,
         seed_on_startup=cfg.seed_on_startup,
         allowed_origins=list(cfg.allowed_origins),

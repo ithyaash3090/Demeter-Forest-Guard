@@ -25,7 +25,7 @@ def review_app(db_path: Path, dist: Path = DIST) -> FastAPI:
     if database.is_relative_to(public):
         raise ValueError("Choose a SQLite file outside the published frontend")
     database.parent.mkdir(parents=True, exist_ok=True)
-    app = create_app(db_path=database)
+    app = create_app(db_path=database, include_archive=True)
     app.mount("/", StaticFiles(directory=public, html=True), name="frontend")
     return app
 
