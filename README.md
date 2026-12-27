@@ -126,6 +126,8 @@ With the five-site previews staged before the build and Chromium installed, run 
 
 ### Vercel team demo
 
+Select the clock in the review or visit planner header for the deployment date, environment and Git revision. The timestamp uses India Standard Time and records when Vercel builds that release. Local Vite builds omit the clock. Build the frontend from a clean checkout of the revision being published before running `python -m scripts.stage_vercel build/new-release`. The staged Vercel build stamps the page once, so reloads and API restarts preserve the same time.
+
 Open the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
 Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for demo traffic. Each write transfers the complete SQLite file.

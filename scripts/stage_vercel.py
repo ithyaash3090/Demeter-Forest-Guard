@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -67,8 +68,13 @@ def stage(target: Path) -> None:
             dst.parent.mkdir(exist_ok=True, parents=True)
             shutil.copy(src, dst)
     shutil.copy(ROOT / "backend/requirements.txt", target / "requirements.txt")
+    # The Vercel CLI uploads a staged directory without .git. Pass only the revision.
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()[:12]
+    shutil.copy(ROOT / "scripts/stamp_deployment.mjs", target)
     config = {
-        "framework": None, "buildCommand": "", "outputDirectory": "public",
+        "framework": None, "buildCommand": f"node stamp_deployment.mjs {revision}", "outputDirectory": "public",
         "functions": {"api/index.py": {"includeFiles": "{backend/**,ml/**,imagery/**,frontend/src/*.json}"}},
         "rewrites": [{"source": "/api/(.*)", "destination": "/api/index"}],
     }

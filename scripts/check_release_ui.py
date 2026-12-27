@@ -39,9 +39,39 @@ def check_outage(browser: Browser) -> None:
         print("PASS simulated API outage | site navigation available without invented ranks or saves")
 
 
+def check_deployment(browser: Browser, origin: str, revision: str) -> None:
+    with browser.new_context(base_url=origin, service_workers="block") as context:
+        page = context.new_page()
+        page.route("**/*", lambda route: route.continue_()
+                   if route.request.url.startswith(origin + "/") else route.abort())
+        page.route("**/api/**", lambda route: route.fulfill(status=503))
+        timestamps = set()
+        for width, path in [(320, "/"), (390, "/?visits"), (1280, "/")]:
+            page.set_viewport_size({"width": width, "height": 720})
+            page.goto(path, wait_until="domcontentloaded")
+            trigger = page.get_by_role("button", name=re.compile("^Latest deployment"))
+            expect(trigger).to_be_visible()
+            page.evaluate("document.fonts.ready")
+            assert page.locator(".masthead").evaluate("el => el.scrollWidth <= el.clientWidth")
+            trigger.press("Enter")
+            panel = page.get_by_role("region", name="Deployment details")
+            expect(panel).to_be_in_viewport(ratio=1)
+            expect(panel).to_contain_text("Production")
+            expect(panel.locator("code")).to_have_text(revision)
+            stamp = panel.locator("time").get_attribute("datetime")
+            assert stamp and stamp == trigger.locator("time").get_attribute("datetime")
+            timestamps.add(stamp)
+            page.keyboard.press("Escape")
+            expect(panel).to_have_count(0)
+            expect(trigger).to_be_focused()
+        assert len(timestamps) == 1
+        print(f"PASS deployment {revision} at {timestamps.pop()} | 320, 390 and 1280px")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--team-key-file", type=Path, required=True)
+    parser.add_argument("--revision", help="Verify the deployed header against a 12-character Git revision")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Enable assertions for the release check")
@@ -72,6 +102,8 @@ def main() -> None:
             print(f"PASS {len(ids)} indexed sites placed exactly once")
             browser = pw.chromium.launch()
             try:
+                if args.revision:
+                    check_deployment(browser, TEAM, args.revision)
                 check_outage(browser)
                 check_hosted(browser, TEAM, api.storage_state())
             finally:
