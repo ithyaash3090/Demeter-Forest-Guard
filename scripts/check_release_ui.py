@@ -70,7 +70,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--team-key-file", type=Path, required=True)
     parser.add_argument("--revision", help="Verify the deployed metadata against a 12-character Git revision")
+    parser.add_argument("--coverage-csv", type=Path, help="Check all RGB-only cases and save a new CSV")
     args = parser.parse_args()
+    if args.coverage_csv:
+        if args.coverage_csv.exists():
+            parser.error("Choose a new CSV path")
+        if (DIST / "evidence/model-results.json").exists():
+            parser.error("--coverage-csv verifies the RGB-only release")
     if not __debug__:
         parser.error("Enable assertions for the release check")
     expected = assets((DIST / "index.html").read_text(encoding="utf-8"))
@@ -113,11 +119,18 @@ def main() -> None:
                 if args.revision:
                     check_deployment(browser, TEAM, args.revision)
                 check_outage(browser)
-                check_hosted(browser, TEAM, api.storage_state())
+                session = api.storage_state()
+                check_hosted(browser, TEAM, session)
             finally:
                 browser.close()
         finally:
             api.dispose()
+
+    if args.coverage_csv:
+        import asyncio
+        from scripts.check_live_coverage import audit_catalogue
+
+        asyncio.run(audit_catalogue(ids, session, args.revision, args.coverage_csv))
 
 
 if __name__ == "__main__":
