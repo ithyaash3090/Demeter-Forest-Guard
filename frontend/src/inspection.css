@@ -6,6 +6,7 @@
 .dates { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dates label { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .layer-controls label { min-height: 39px; border-top: 1px solid var(--line); }
+.rgb-followup label { flex-wrap: wrap; padding-block: 6px; }
 .dates label:has(:checked) { background: #edf6ed; border-color: #54826f; }
 .dates time { display: block; margin-top: 4px; color: var(--pine); font-weight: 620; }
 .inspection-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr); gap: 22px; margin-top: 16px; }
@@ -19,6 +20,18 @@
 .scene-quality dd { margin: 4px 0 0; font-size: 21px; font-weight: 650; }
 .layer-controls label:has(:disabled) { color: var(--muted); cursor: default; }
 .layer-controls small { margin-left: auto; font-size: 11px; }
+.rgb-followup { grid-column: 1 / -1; padding: 16px; background: #f4f8f4; border: 1px solid var(--line); border-radius: 12px; }
+.rgb-followup h3 { margin: 0; font-size: 16px; }
+.rgb-followup dl { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.rgb-followup dt { font-size: 13px; color: var(--muted); }
+.rgb-followup dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rgb-followup .coverage-warning { padding: 10px; border-left: 3px solid #a26313; background: #fff3de; color: #62400d; }
+.rgb-followup .layer-controls { margin-top: 14px; }
+.rgb-followup strong { margin-left: auto; }
+.pixel-key { flex: 0 0 12px; height: 12px; border: 1px solid #294039; }
+.pixel-key.persistent { background: #ffb000; }
+.pixel-key.below { background: #39ccff; }
+.pixel-key.obscured { background: #da8cff; }
 @media (max-width: 1040px) {
   .dates label { font-size: 13px; padding: 9px; }
 }

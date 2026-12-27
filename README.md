@@ -76,6 +76,12 @@ Select a date with the arrow keys. **Usable tile** and **Cloud cover** refer to 
 
 The cloud mask follows the [imagery classification policy](imagery/previews.py). The heatmap and outline use the [raw RGB difference baseline](ml/rgb_diff.py) against A, excluding unusable pixels on either date. The outline uses the detector’s default 0.5 threshold. A fire layer appears on C only when the existing [Global Forest Watch VIIRS sample](https://data.globalforestwatch.org/) for Pará in Q4 2026 includes points inside the tile from B through C. Missing detections in this limited sample cannot establish an absence of fire. Keep the underlying source terms and attribution with the imagery and fire data.
 
+### Trace a change through all three dates
+
+Stage the previews with overlays enabled, then select **C · Follow-up**. The three-date RGB comparison follows only pixels flagged at B against A. Toggle the layers to locate pixels that still meet the threshold, those now below it and those that cannot be assessed at C. Changes first seen at C appear in the ordinary heatmap only.
+
+Coverage divides visible flags by all original flags. Persistence divides flags still above threshold by visible flags. If none are visible, persistence is unavailable. Below 70% usable A/B coverage or 70% visibility of the original flags, wait for clearer imagery. An empty initial mask with sufficient A/B coverage leaves the case open. These raw preview measurements do not change the simulated API score, queue or exported evidence.
+
 ### Five-case browser check
 
 After installing the backend requirements and building the frontend, run these optional checks from the repo root in your virtual environment. Playwright is only needed for this walkthrough.

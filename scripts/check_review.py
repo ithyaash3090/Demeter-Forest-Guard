@@ -81,6 +81,19 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
                 expect(panel.get_by_role("checkbox", name=label)).to_be_disabled()
         elif frame["role"] != "A":
             layers.extend(["Change outline", "Heatmap"])
+        if frame["role"] == "C":
+            followup = panel.get_by_role("region", name="Three-date RGB comparison")
+            expect(followup).to_be_visible()
+            if case_id == "para_hotspot_xingu":
+                expect(followup.locator("dd").last).to_have_text("Unavailable")
+            for toggle in followup.get_by_role("checkbox").all():
+                if toggle.is_enabled():
+                    toggle.check()
+                    outcome = panel.locator(".preview-overlay").last
+                    expect(outcome).to_be_visible()
+                    outcome.evaluate("image => image.decode()")
+                    assert outcome.bounding_box() == rgb.bounding_box()
+                    toggle.uncheck()
         for label in layers:
             panel.get_by_role("checkbox", name=label, exact=True).check()
             overlay = panel.get_by_alt_text(label, exact=True)

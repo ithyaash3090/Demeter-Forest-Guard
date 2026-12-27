@@ -8,6 +8,7 @@ import rasterio
 from PIL import Image, ImageDraw, ImageFilter
 from rasterio.warp import transform
 
+from imagery.evidence import measure
 from imagery.previews import classify
 from ml.rgb_diff import compute_rgb_diff
 
@@ -39,6 +40,10 @@ def read_frame(path: Path):
 def difference_layers(baseline, current, valid):
     """Use the project's uncalibrated RGB detector on jointly visible pixels."""
     result = compute_rgb_diff(baseline.tolist(), current.tolist(), valid_mask=valid.tolist())
+    return render_difference(result, valid)
+
+
+def render_difference(result, valid):
     scores = np.asarray(result.score_map)
     mask = Image.fromarray(np.asarray(result.binary_mask, dtype="uint8") * 255)
     # Keep the stroke inside changed pixels. Pad first to include the tile boundary.
@@ -53,6 +58,36 @@ def difference_layers(baseline, current, valid):
     heat[:, :, 1] = 200 * (1 - scores)
     heat[:, :, 3] = np.where(valid, np.minimum(scores * 400, 220), 0)
     return outline, Image.fromarray(heat), result.decision_threshold
+
+
+def followup_layers(valid_a, valid_b, valid_c, changed_ab, changed_ac):
+    """Partition the original flags, never counting new C-only changes as persistent."""
+    masks = (valid_a, valid_b, valid_c, changed_ab, changed_ac)
+    if any(mask.ndim != 2 or mask.dtype != bool or mask.shape != valid_a.shape for mask in masks):
+        raise ValueError("Expected aligned boolean A/B/C masks")
+    metrics = measure(*(Image.fromarray(mask) for mask in masks))
+    initial = valid_a & valid_b & changed_ab
+    visible = initial & valid_c
+    # A missing denominator stays null. The map shows counts, including zero.
+    summary = {
+        "total": int(initial.size),
+        "usable_ab": int((valid_a & valid_b).sum()),
+        "flagged": metrics["flagged"],
+        "visible": metrics["visible"] or 0,
+        "persistent": metrics["persistent"] or 0,
+        "state": metrics["state"],
+    }
+    layers = {}
+    for name, pixels, color in (
+        ("persistent", visible & changed_ac, "#ffb000"),
+        ("below", visible & ~changed_ac, "#39ccff"),
+        ("obscured", initial & ~valid_c, "#da8cff"),
+    ):
+        if pixels.any():
+            image = Image.new("RGBA", (initial.shape[1], initial.shape[0]), color)
+            image.putalpha(Image.fromarray(pixels.astype("uint8") * 210))
+            layers[name] = image
+    return summary, layers
 
 
 def fire_layer(csv_path, grid, start, end):
@@ -78,11 +113,14 @@ def fire_layer(csv_path, grid, start, end):
 
 
 def add_layers(index, paths, folder, fire_csv):
+    if len(paths) != 3 or [f["role"] for f in index["frames"]] != list("ABC"):
+        raise ValueError("Expected three ordered frames A/B/C")
     observations = [read_frame(path) for path in paths]
     baseline, baseline_valid, _, grid = observations[0]
     if any(entry[3] != grid for entry in observations):
         raise ValueError("A/B/C raster transforms, dimensions or coordinate systems differ")
 
+    changes = {}
     for frame, (rgb, valid, cloud, _) in zip(index["frames"], observations):
         role = frame["role"]
         frame["usable_fraction"] = float(valid.mean())
@@ -90,10 +128,21 @@ def add_layers(index, paths, folder, fire_csv):
         mask = Image.new("RGBA", (cloud.shape[1], cloud.shape[0]), "white")
         mask.putalpha(Image.fromarray(cloud.astype("uint8") * 185))
         layers = {"cloud": mask}
-        if role != "A" and (valid & baseline_valid).any():
-            outline, heat, threshold = difference_layers(baseline, rgb, valid & baseline_valid)
-            layers.update(outline=outline, heatmap=heat)
-            frame["threshold"] = threshold
+        if role != "A":
+            usable = valid & baseline_valid
+            changes[role] = np.zeros_like(usable)
+            if usable.any():
+                result = compute_rgb_diff(baseline.tolist(), rgb.tolist(), valid_mask=usable.tolist())
+                changes[role] = np.asarray(result.binary_mask)
+                outline, heat, threshold = render_difference(result, usable)
+                layers.update(outline=outline, heatmap=heat)
+                frame["threshold"] = threshold
+        if role == "C":
+            summary, overlays = followup_layers(
+                baseline_valid, observations[1][1], valid, changes["B"], changes["C"]
+            )
+            frame["followup"] = summary
+            layers.update(overlays)
         if role == "C" and fire_csv:
             start = index["frames"][1]["acquired"]
             fire, count = fire_layer(fire_csv, grid, start, frame["acquired"])
