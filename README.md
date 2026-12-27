@@ -138,6 +138,24 @@ To verify your local `datasets/` bundle (`datasets/brazil_hackathon/` ~42.7 MB +
 python scripts/setup_datasets.py --verify
 ```
 
+## Check a downloaded handover
+
+From the repository root, with the backend and imagery dependencies installed, run the following commands. Replace the sample paths with your JSON downloads and demo database.
+
+```sh
+python -m scripts.audit_ml_release
+python -m scripts.verify_handover build/exports/BR021-handover.json
+python -m scripts.verify_handover --db build/review-demo.sqlite3 build/exports/BR021-handover.json build/exports/BR051-handover.json
+```
+
+The release audit checks shared package pins including imagery requirements, recomputes held-out metrics from the frozen confusion counts and compares them with the API benchmark and README. If the original evaluation JSON is present under `build/ml_benchmark`, the audit checks its digest and provenance too.
+
+The handover checker accepts server JSON downloaded in the browser or written by `backend.exports`. It checks both copies of the decision history, evidence versions, grid alignment, visible and persistent pixel counts, queue eligibility, confidence fields and the published benchmark. A browser-only fallback without benchmark evidence cannot pass this check. No weights, satellite files or network access are required.
+
+Each file gets a SHA-256 digest and a list of failures in the JSON output. Exit code 1 means a check failed. For example, `benchmark.siamese_unet_resnet34.recall` indicates a changed test result. With `--db`, the tool also compares the case to a read-only SQLite snapshot. A newer review can cause `database.case.decisions` on an otherwise consistent older export. Reopen the case and export again to check the latest revision.
+
+Use a trusted checkout and database. Internal consistency alone cannot establish who produced a file, whether decisions were removed from both copies, or whether a field observation was correct. The checker does not authenticate a signature or assess forest loss.
+
 ## Verify the Forest-Change release
 
 The [v1 release record](ml/forest_change_v1.json) pins the Siamese U-Net checkpoint digest, dataset revision, validation-fitted Platt parameters, thresholds and test counts. Both detectors used the same 53 held-out pairs. The U-Net missed about 76% of labeled change pixels. These results cannot establish accuracy at Brazilian sites or rule out change in an empty mask.

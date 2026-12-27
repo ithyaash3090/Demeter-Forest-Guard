@@ -756,12 +756,12 @@ def get_case_detail(conn: sqlite3.Connection, case_id: str) -> CaseDetailRespons
         decisions=decisions,
         missing_inputs=missing_inputs,
         priority_breakdown=priority_breakdown,
-        dates_summary=_build_dates_summary(summary, frames, alerts),
-        coverage_breakdown=_build_coverage_breakdown(summary.metrics, frames),
+        dates_summary=build_dates_summary(summary, frames, alerts),
+        coverage_breakdown=build_coverage_breakdown(summary.metrics, frames),
     )
 
 
-def _build_dates_summary(
+def build_dates_summary(
     summary: CaseSummary,
     frames: list[FrameRecord],
     alerts: list[SourceAlertRecord],
@@ -784,7 +784,7 @@ def _build_dates_summary(
     )
 
 
-def _build_coverage_breakdown(
+def build_coverage_breakdown(
     metrics: ImageryMetrics,
     frames: list[FrameRecord],
 ) -> CoverageBreakdown:

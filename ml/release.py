@@ -114,8 +114,8 @@ def check(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def load_release() -> Release:
-    release = Release.model_validate_json(LOCK.read_bytes(), strict=True)
+def load_release(path: Path = LOCK) -> Release:
+    release = Release.model_validate_json(path.read_bytes(), strict=True)
     config = default_ml_config()
     ensure_dataset_permitted(config, release.dataset_id, purpose="evaluation")
     source = next(
