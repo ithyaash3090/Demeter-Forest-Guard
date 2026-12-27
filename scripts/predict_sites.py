@@ -7,8 +7,23 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scripts.model_masks import INDEX, RUN, check_run, classify, digest, model_heatmap, overlay, recount, verify_site
-from scripts.stage_frontend_previews import OUTPUT, SITES, hotspot_previews, sentinel_previews
+from scripts.model_masks import (
+    INDEX,
+    RUN,
+    check_run,
+    classify,
+    digest,
+    model_heatmap,
+    overlay,
+    recount,
+    verify_site,
+)
+from scripts.stage_frontend_previews import (
+    OUTPUT,
+    SITES,
+    hotspot_previews,
+    sentinel_previews,
+)
 
 
 def inputs_for(site, meta, sources, output=OUTPUT):
@@ -36,7 +51,10 @@ def inputs_for(site, meta, sources, output=OUTPUT):
                     or info["cloud_fraction"] != float(cloud.mean())):
                 raise ValueError(f"Source RGB or classification mismatch for {path}")
             grid = current
-            info["usable_hectares"] = usable_hectares(grid, valid)
+            measured = usable_hectares(grid, valid)
+            if measured is None or info.get("usable_hectares", measured) != measured:
+                raise ValueError(f"Incorrect source footprint for {path}")
+            info["usable_hectares"] = measured
         else:
             # stage_brazil checks the raster grid and exports SCL validity, not just cloud.
             with Image.open(path.with_stem(path.stem + "-valid")) as mask:
@@ -63,6 +81,7 @@ def load_original(checkpoint):
 
 def predict(model, before, after):
     import torch
+
     from ml.calibration import PlattParameters
     from ml.evaluation import apply_platt_array
 
@@ -81,9 +100,28 @@ def predict(model, before, after):
     return apply_platt_array(raw, PlattParameters(**RUN["calibration"]))
 
 
-def run_site(site, meta, sources, model, output=OUTPUT):
+def verify_grid(folder, manifest, valid, *, archived, from_rasters):
+    for frame, mask in zip(manifest["frames"], valid, strict=True):
+        if (frame.get("pixel_area_m2") != 100 or frame.get("usable_hectares") != int(mask.sum()) / 100
+                or mask.shape != valid[0].shape):
+            raise ValueError(f"Unverified 10 m footprint in {folder}")
+        if archived:
+            path = folder / f"{frame['role']}-{frame['acquired']}-valid.png"
+            with Image.open(path) as image:
+                if (mask.shape != (256, 256) or image.mode != "1" or not np.array_equal(np.asarray(image), mask)
+                        or (not from_rasters and manifest["sha256"].get(path.name) != digest(path))):
+                    raise ValueError(f"Restage unverified validity mask {path}")
+        if frame["role"] != "A":
+            pair = frame.get("comparison", {})
+            if pair.get("total") != mask.size or pair.get("usable") != int((valid[0] & mask).sum()):
+                raise ValueError(f"Incorrect pair coverage in {folder}")
+
+
+def run_site(site, meta, sources, model, output=OUTPUT, *, archived=None):
     folder = output / site
-    _, images, valid, hashes = inputs_for(site, meta, sources, output)
+    manifest, images, valid, hashes = inputs_for(site, meta, sources, output)
+    if archived is not None:
+        verify_grid(folder, manifest, valid, archived=archived, from_rasters=site in sources)
     masks, checksums, heatmaps = [], [], []
     for i, role in enumerate("BC", 1):
         support = valid[0] & valid[i]
@@ -103,16 +141,57 @@ def run_site(site, meta, sources, model, output=OUTPUT):
     return entry
 
 
+def catalogue():
+    primary = json.loads(SITES.read_text(encoding="utf8"))
+    additional = json.loads(SITES.with_name("additional.json").read_text(encoding="utf8"))
+    expected = {f"BR{i:03}" for i in range(1, 101)} | {"para_hotspot_xingu", "tumucumaque_pa"}
+    sites = primary | additional
+    if primary.keys() & additional.keys() or sites.keys() != expected:
+        raise ValueError("Expected exactly 102 distinct catalogue sites")
+    for site, meta in sites.items():
+        frames = meta["frames"]
+        if (meta["case_id"] != site or [f["role"] for f in frames] != list("ABC")
+                or not frames[0]["acquired"] < frames[1]["acquired"] < frames[2]["acquired"]):
+            raise ValueError(f"Invalid dated frames for {site}")
+    return sites, primary
+
+
+def source_paths(datasets):
+    paths = {}
+    if (datasets / "Sentinel-2/manifest.csv").is_file():
+        paths.update(sentinel_previews(datasets / "Sentinel-2"))
+    if (datasets / "brazil_hackathon/manifest.json").is_file():
+        paths.update(hotspot_previews(datasets / "brazil_hackathon"))
+    return paths
+
+
+def sources_for(site, meta, paths, primary):
+    if site not in primary:
+        originals = [paths.get((site, frame["stac_id"])) for frame in meta["frames"]]
+        if not all(item and item[1].is_file() for item in originals):
+            return {}
+    result = {}
+    for frame in meta["frames"]:
+        scene = frame["stac_id"]
+        if (site, scene) not in paths:
+            raise FileNotFoundError(f"Missing source manifest entry for {site}/{scene}")
+        result[scene] = paths[site, scene]
+    return {site: result}
+
+
 def generate(checkpoint, datasets, output=OUTPUT):
     model = load_original(checkpoint)
-    sites = json.loads(SITES.read_text(encoding="utf8"))
-    paths = sentinel_previews(datasets / "Sentinel-2") | hotspot_previews(datasets / "brazil_hackathon")
-    sources = {site: {f["stac_id"]: paths[site, f["stac_id"]] for f in meta["frames"]}
-               for site, meta in sites.items()}
-    sites.update(json.loads(SITES.with_name("additional.json").read_text(encoding="utf8")))
+    sites, primary = catalogue()
+    paths = source_paths(datasets)
+    missing = [site for site in sites if not (output / site / "previews.json").is_file()]
+    if missing:
+        raise FileNotFoundError(f"Stage all sites before inference. Missing {len(missing)} including {missing[:3]}")
+    # Never expose a stale index alongside partially regenerated overlays.
+    (output / INDEX).unlink(missing_ok=True)
     index = dict(RUN, sites={})
     for site, meta in sites.items():
-        entry = run_site(site, meta, sources, model, output)
+        sources = sources_for(site, meta, paths, primary)
+        entry = run_site(site, meta, sources, model, output, archived=site not in primary)
         index["sites"][site] = entry
         print(site, entry["counts"], flush=True)
     check_run(index, sites)
@@ -121,10 +200,14 @@ def generate(checkpoint, datasets, output=OUTPUT):
     pending.replace(output / INDEX)
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, default=Path("build/ml_benchmark/siamese_p3t4.pt"))
     parser.add_argument("--datasets", type=Path, default=Path("datasets"))
-    args = parser.parse_args()
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args(argv)
     generate(args.checkpoint, args.datasets, args.output)
+
+
+if __name__ == "__main__":
+    main()

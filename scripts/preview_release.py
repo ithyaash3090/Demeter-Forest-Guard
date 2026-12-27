@@ -38,6 +38,14 @@ def publish(pending: Path, folder: Path, index: dict):
     hashes = inspect_assets(pending, index)
     if set(hashes) != {path.name for path in pending.glob("*.png")}:
         raise ValueError("Unindexed preview in staging area")
+    # A catalogue refresh must retain the original SCL mask digests from stage_brazil.
+    for frame in index["frames"]:
+        name = f"{frame['role']}-{frame['acquired']}-valid.png"
+        expected = index.get("sha256", {}).get(name)
+        if expected is not None:
+            if hashlib.sha256((folder / name).read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Stale archived validity mask {name}")
+            hashes[name] = expected
     index["sha256"] = hashes
     manifest = "previews.json"
     (pending / manifest).write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
@@ -45,7 +53,7 @@ def publish(pending: Path, folder: Path, index: dict):
     obsolete = {p.name for p in folder.iterdir() if NAME.fullmatch(p.name)} - hashes.keys()
     backup = pending / "previous"
     backup.mkdir()
-    order = [*sorted(hashes), *sorted(obsolete), manifest]
+    order = [*sorted(name for name in hashes if NAME.fullmatch(name)), *sorted(obsolete), manifest]
     for name in order:
         target = folder / name
         if target.is_symlink():

@@ -262,7 +262,7 @@ function PairPriorities({ entry, series, total, role }: {
         </div>;
       })}
     </div>
-    <p>Priority is the share of usable pixels flagged by the model.</p>
+    <p>Priority is the share of usable pixels flagged by the model. Site confidence is unverified.</p>
   </section>;
 }
 

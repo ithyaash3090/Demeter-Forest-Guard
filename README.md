@@ -70,11 +70,13 @@ The viewer separates the saved Siamese U-Net benchmark, dated Sentinel-2 RGB dif
 
 The only accepted weights are the original P3-T4 Siamese U-Net with shared ResNet-34 encoder. [The release record](ml/forest_change_v1.json) pins the SHA-256 digest, validation-only Platt parameters and calibrated cutoff of 0.17. The weights stayed on the training machine. A different checkpoint, including a retrained model, fails verification before deserialization.
 
-Stage the 102 sites first. With a trusted copy of the original file in the ignored location, run these commands in the imagery environment with the backend dependencies installed.
+Use a clean Python 3.11 environment and the [inference setup and audit guide](ml/PRODUCTION_INFERENCE.md). Stage the 102 sites first. With a trusted copy of the original file in the ignored location, run these commands from the repository root.
 
 ```sh
-python -m pip install torch==2.9.1 torchvision==0.24.1
+python -m pip install -r ml/requirements-inference.txt -r backend/requirements.txt
+npm --prefix frontend ci
 npm --prefix frontend run build
+python -m scripts.audit_predictions --built --report build/site-replay.json
 ```
 
 The scorer follows the CPU benchmark input layout and scaling. Each image pair uses A as its baseline. Only pixels usable on both dates contribute. The 97 extra sites require binary validity files from `scripts.stage_brazil`. The five primary sites are checked against their original RGB and SCL rasters. These sites have no verified local accuracy or case confidence.

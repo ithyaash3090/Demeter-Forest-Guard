@@ -64,16 +64,28 @@ def main():
         page.goto("/", wait_until="domcontentloaded")
         panel = page.locator(".image-inspection")
         model = (root / "model-results.json").is_file()
+        if model:
+            from scripts.model_masks import check_run, verify_site
+            index = json.loads((root / "model-results.json").read_text(encoding="utf8"))
+            check_run(index, sites)
         checked = 0
         for site, pairs in counts.items():
             page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{site} ")).click()
             expect(panel.locator(".gallery-card img")).to_have_count(3)
+            if model:
+                entry = index["sites"][site]
+                verify_site(root / site, sites[site], entry)
+                stats = entry["counts"]
+                expected = [f"{stats[key] / 100:.2f} ha" if stats[support] else "No coverage"
+                            for key, support in (("flagged", "usable_ab"), ("changed_ac", "usable_ac"))]
+                expect(panel.locator(".priority-pairs strong")).to_have_text(expected)
             for role, count in zip("BC", pairs, strict=True):
                 panel.get_by_role("radio").nth(1 if role == "B" else 2).check()
                 expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
                 if count is None:
                     expect(panel.get_by_role("button", name=f"View change heatmap ({role})")).to_be_disabled()
                     if model:
+                        assert stats["usable_a" + role.lower()] == 0, site
                         continue
                     expect(panel.get_by_text("No joint coverage", exact=False)).to_be_visible()
                     expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)

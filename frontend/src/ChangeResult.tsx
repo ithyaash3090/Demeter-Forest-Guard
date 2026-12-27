@@ -33,7 +33,7 @@ export function ModelOverlay({ url, checksum, entry, failed, alt = "Predicted ch
     };
   }, [url, checksum, failed]);
 
-  return src ? <img className="preview-overlay" alt={alt} src={src} onError={failed}
+  return src ? <img className="preview-overlay" style={{ imageRendering: "pixelated" }} alt={alt} src={src} onError={failed}
     onLoad={({ currentTarget: img }) => {
       if (img.naturalWidth !== entry.width || img.naturalHeight !== entry.height) failed();
       else img.style.visibility = "visible";
@@ -76,6 +76,8 @@ export function ChangeResult({ caseId, run, entry, role, show, toggle, compare, 
       {flagged > 0 && <p>{visible
         ? `${count(persistent)} of ${count(visible)} visible pixels flagged at B were flagged again at C.`
         : "Follow-up unavailable for the flagged pixels."}</p>}
+      {visible > persistent && <p>{count(visible - persistent)} visible B flags fell below the threshold at C.
+        Check seasonal crops, image alignment and recovery before interpreting loss.</p>}
       {role === "A" && !compared ? null : role === "A" ? <button type="button" onClick={compare}>View predicted change</button>
         : compared > 0 && <label className="mask-control">
           <input type="checkbox" checked={show} onChange={e => toggle(e.target.checked)} />

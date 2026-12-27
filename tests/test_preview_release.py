@@ -28,6 +28,18 @@ class PreviewReleaseTests(unittest.TestCase):
         self.stale = self.folder / "B-2026-01-01-heatmap.png"
         self.stale.write_bytes(b"old")
 
+    def test_refresh_preserves_verified_validity_and_rejects_replacement(self):
+        valid = self.folder / "A-2025-01-01-valid.png"
+        valid.write_bytes(b"original")
+        expected = hashlib.sha256(valid.read_bytes()).hexdigest()
+        self.index["sha256"] = {valid.name: expected}
+        publish(self.pending, self.folder, self.index)
+        self.assertEqual(self.index["sha256"][valid.name], expected)
+        valid.write_bytes(b"changed")
+        Image.new("RGB", (4, 4), "red").save(self.pending / self.name)
+        with self.assertRaisesRegex(ValueError, "Stale archived validity"):
+            publish(self.pending, self.folder, self.index)
+
     def test_orphan_cleanup_keeps_external_assets(self):
         for suffix in ("outline", "cloud", "fire", "obscured"):
             (self.folder / f"C-2026-01-02-{suffix}.png").touch()

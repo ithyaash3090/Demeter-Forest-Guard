@@ -58,6 +58,9 @@ def stage(target: Path) -> None:
             if site in additional:
                 valid = f"{frame['role']}-{frame['acquired']}-valid.png"
                 shutil.copy(source / valid, dest)
+                expected_valid = manifest.get("sha256", {}).get(valid)
+                if expected_valid is not None and hashlib.sha256((dest / valid).read_bytes()).hexdigest() != expected_valid:
+                    raise ValueError(f"Stale validity mask for {site}/{valid}")
                 if frame["role"] == "C":
                     measured = {k: v for k, v in counts[site].items() if k not in ("epsg", "left", "top")}
                     if frame.get("followup") != measured:

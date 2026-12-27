@@ -46,8 +46,14 @@ def model_heatmap(scores, usable, threshold):
     rgba = np.zeros((*usable.shape, 4), dtype=np.uint8)
     rgba[:, :, 0] = 255
     rgba[:, :, 1] = np.ceil(220 * np.maximum(0, 1 - scores / threshold))
-    rgba[:, :, 3] = np.where(usable, 1 + np.rint(219 * np.sqrt(scores)), 0)
-    rgba[flagged, 3] = np.maximum(160, rgba[flagged, 3])
+    # Subthreshold pixels stay faint. Keep alpha nonzero to encode valid support.
+    weak = np.minimum(scores / threshold, 1.0)
+    rgba[:, :, 3] = np.where(usable, 1 + np.rint(48 * weak**2), 0)
+    rgba[flagged, 3] = 160 + np.rint(60 * scores[flagged])
+    # One-pixel inner rim, including holes and tile edges. Never expand a flag.
+    windows = np.lib.stride_tricks.sliding_window_view(np.pad(flagged, 1), (3, 3))
+    rim = flagged & ~windows.all(axis=(-2, -1))
+    rgba[rim, 3] = 255
     return Image.fromarray(rgba)
 
 

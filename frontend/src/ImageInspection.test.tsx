@@ -208,6 +208,8 @@ it.each([true, false])("shows model output only for matching RGB hashes (%s)", a
   expect(screen.getByText("21.25%")).toBeTruthy();
   expect(panel.textContent).toContain("10 of 90 pixels flagged");
   expect(panel.textContent).toContain("6 of 8 visible");
+  expect(panel.textContent).toContain("2 visible B flags fell below");
+  expect(screen.getByText(/Site confidence is unverified/)).toBeTruthy();
   await userEvent.click(screen.getByText("Model details"));
   const link = screen.getByRole("link", { name: "Download model result" });
   const data = JSON.parse(decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? ""));

@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -64,6 +65,10 @@ def main():
         stage_site(site_id, meta, inputs, OUTPUT, overlays=True)
         validity_masks(site_id, meta, inputs, row)
         manifest = json.loads((OUTPUT / site_id / "previews.json").read_text(encoding="utf-8"))
+        for frame in manifest["frames"]:
+            name = f"{frame['role']}-{frame['acquired']}-valid.png"
+            manifest["sha256"][name] = hashlib.sha256((OUTPUT / site_id / name).read_bytes()).hexdigest()
+        (OUTPUT / site_id / "previews.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         summary = manifest["frames"][2]["followup"]
         if summary["total"] != 256 * 256 or (row["width_m"], row["height_m"]) != ("2560", "2560"):
             raise ValueError(f"Unexpected tile dimensions for {site_id}")

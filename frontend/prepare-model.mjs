@@ -7,15 +7,17 @@ import { join } from "node:path";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dist = join(root, "frontend", "dist");
 const evidence = join(dist, "evidence");
-const checkpoint = join(root, "build", "ml_benchmark", "siamese_p3t4.pt");
+const checkpoint = process.env.DEMETER_CHECKPOINT || join(root, "build", "ml_benchmark", "siamese_p3t4.pt");
 const manifest = join(evidence, "model-results.json");
 const release = JSON.parse(readFileSync(join(root, "ml/forest_change_v1.json"), "utf8"));
 const original = release.models.siamese_unet_resnet34;
 const hasWeights = existsSync(checkpoint);
+if (!hasWeights && process.env.DEMETER_CHECKPOINT) throw new Error("DEMETER_CHECKPOINT does not exist");
 if (hasWeights) {
   const env = join(root, "build", "model-env", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
   const python = process.env.DEMETER_PYTHON || (existsSync(env) ? env : "python");
-  const result = spawnSync(python, ["-m", "scripts.predict_sites", "--checkpoint", checkpoint, "--output", evidence],
+  const result = spawnSync(python, ["-m", "scripts.predict_sites", "--checkpoint", checkpoint, "--output", evidence,
+    "--datasets", process.env.DEMETER_DATASETS || "datasets"],
     { cwd: root, stdio: "inherit" });
   if (result.error || result.status !== 0) throw result.error ?? new Error("Original checkpoint inference failed");
 }
