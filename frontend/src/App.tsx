@@ -1,5 +1,5 @@
 import { ArrowLeft, Trees } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
@@ -27,11 +27,11 @@ export function App() {
   const canvas = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
 
-  function focusCase() {
+  const focusCase = useCallback(() => {
     document.getElementById("case-evidence")?.focus({ preventScroll: true });
     if (workspace.current) workspace.current.scrollTop = 0;
     if (canvas.current) canvas.current.scrollTop = 0;
-  }
+  }, []);
 
   useLayoutEffect(() => {
     if (selected) focusCase();
@@ -43,7 +43,7 @@ export function App() {
         ? origin : document.querySelector<HTMLElement>(".case-list input, .case-list select, .fit");
       target?.focus();
     }
-  }, [selected]);
+  }, [selected, focusCase]);
 
   function select(id: SiteId | null) {
     if (id === selected) {
