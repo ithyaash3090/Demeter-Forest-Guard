@@ -1,6 +1,7 @@
 """Regression checks for the Vercel review boundary and persisted SQLite snapshots."""
 
 import os
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from api.index import app
 from backend.db import get_connection, init_db, seed_default_cases
-from backend.review_store import Conflict, ReviewStore
+from backend.review_store import Conflict, ReviewStore, expand_snapshot
 
 ORIGIN = "https://review.example"
 PATH = "/api/cases/BR021"
@@ -39,6 +40,21 @@ class HostedReviewTests(unittest.TestCase):
         self.assertEqual(result.status_code, 303)
         self.assertIn("HttpOnly", result.headers["set-cookie"])
         self.assertIn("Secure", result.headers["set-cookie"])
+
+    def test_migrate_private_snapshot_once_with_saved_history(self):
+        self.login()
+        receipt = self.client.post(PATH + "/decision", json=DECISION).json()
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "expanded.sqlite3"
+            self.assertEqual(expand_snapshot(self.store.write.await_args.args[0], db), 97)
+            self.assertEqual(expand_snapshot(db.read_bytes(), db), 0)
+            with get_connection(db) as connection:
+                self.assertEqual(connection.execute("SELECT count(*) FROM cases").fetchone()[0], 104)
+            self.store.read.return_value = (db.read_bytes(), "expanded")
+            self.assertEqual(self.client.get(PATH).json()["decisions"], [receipt])
+            self.assertEqual(self.client.get("/api/cases/BR100/export").status_code, 200)
+            with self.assertRaises(sqlite3.DatabaseError):
+                expand_snapshot(b"corrupted snapshot", db)
 
     def test_team_boundary(self):
         self.assertEqual(self.client.get(PATH).status_code, 401)
