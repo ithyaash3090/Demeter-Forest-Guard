@@ -1,5 +1,6 @@
 import { ArrowLeft, Trees } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Benchmark } from "./Benchmark";
 import { ImageInspection } from "./ImageInspection";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
@@ -91,6 +92,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         )}
         <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} />
+          <Benchmark />
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
               <div className="detail-heading">
