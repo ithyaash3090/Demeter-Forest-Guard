@@ -64,7 +64,7 @@ Open **Simulated review and exports**, then choose **Preview report** under Deci
 
 ### Reproduce the trained predictions
 
-The hosted viewer shows dated Sentinel-2 imagery and the site queue. Simulated decisions and the independent RGB comparison stay in the local practice interface. When no verified prediction run is staged, the website shows imagery only. An unavailable prediction does not establish that a site is unchanged.
+The viewer separates the saved Siamese U-Net benchmark, dated Sentinel-2 RGB differences and practice reviews. The benchmark derives pixel accuracy, precision, recall and F1 from the frozen held-out confusion counts. A missing prediction leaves the site open for review.
 
 The only accepted weights are the original P3-T4 Siamese U-Net with shared ResNet-34 encoder. [The release record](ml/forest_change_v1.json) pins the SHA-256 digest, validation-only Platt parameters and calibrated cutoff of 0.17. The weights stayed on the training machine. A different checkpoint, including a retrained model, fails verification before deserialization.
 
@@ -72,13 +72,12 @@ Stage the 102 sites first. With a trusted copy of the original file in the ignor
 
 ```sh
 python -m pip install torch==2.9.1 torchvision==0.24.1
-python -m scripts.predict_sites --checkpoint build/ml_benchmark/siamese_p3t4.pt
 npm --prefix frontend run build
 ```
 
 The scorer follows the CPU benchmark input layout and scaling. Each image pair uses A as its baseline. Only pixels usable on both dates contribute. The 97 extra sites require binary validity files from `scripts.stage_brazil`. The five primary sites are checked against their original RGB and SCL rasters. These sites have no verified local accuracy or case confidence.
 
-For an imagery-only release, build from a clean staging directory containing the RGB evidence without `model-results.json` or model overlays. A failed scoring command must never be used as evidence of a successful run. Vercel staging rejects substitute model indexes, changed inputs, different scenes and inconsistent masks or counts. It never uploads weights. Restage, rebuild and redeploy when the original checkpoint becomes available.
+The production build runs CPU inference on both date pairs for every site when `build/ml_benchmark/siamese_p3t4.pt` exists. Set `DEMETER_PYTHON` to the Python executable with the imagery and PyTorch dependencies if needed. A mismatched checkpoint stops the build. Without the file, the build excludes old prediction files and publishes the RGB measurements and saved benchmark. Vercel staging verifies the source and overlay checksums and recounts model flags. It never uploads weights.
 
 When verified masks are available, the three display groups use the original flags. Below 70% usable A/B coverage or 70% visibility of those flags at C, the site needs clearer imagery. Otherwise a nonempty mask gives **Change flagged**, and an empty mask leaves **Open review**. Neither case is automatically dismissed. Case order within a group follows the site index.
 
@@ -110,7 +109,11 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 
 Use `--site BR051` to stage just one site or `--rgb-only` for the preview images alone. Vite serves the ignored `frontend/public/evidence/` directory and proxies `/api` to FastAPI on port 8000. Stage before building a local demo. Vite copies public files into the build, so check data permissions before sharing it.
 
-Select a date with the arrow keys. Expand **Image quality and RGB layers**. **Usable tile** and **Cloud cover** refer to that acquisition. The API reports seeded examples for A/B coverage, visible flagged pixels at C and persistence. Read the source and evidence version alongside those numbers.
+Use **A → B heatmap** or **A → C heatmap** to open a comparison directly. The measured area counts all jointly usable pixels meeting the raw RGB threshold on that pair. At 10 m resolution each verified UTM pixel contributes 0.01 ha. The C total includes changes first seen at C. Persistence counts only the original B flags still visible and flagged at C. No joint coverage means the area is unknown. Colour change alone cannot establish forest loss.
+
+For a previously staged full catalogue with its original primary rasters and archived validity masks, run `python -m scripts.measure_catalogue` before rebuilding to refresh all comparisons. With the built review server running at port 8000, `python -m scripts.check_heatmaps` independently recounts the source pixels and checks the displayed areas and alignment for every pair.
+
+Select a date with the arrow keys. Under **Image quality and RGB layers**, inspect the current scene. **Usable tile** and **Cloud cover** refer to that acquisition. The API reports seeded examples for A/B coverage, visible flagged pixels at C and persistence. Read the source and evidence version alongside those numbers.
 
 The cloud mask follows the [imagery classification policy](imagery/previews.py). The heatmap and outline use the [raw RGB difference baseline](ml/rgb_diff.py) against A, excluding unusable pixels on either date. The outline uses the detector’s default 0.5 threshold. A fire layer appears on C only when the existing [Global Forest Watch VIIRS sample](https://data.globalforestwatch.org/) for Pará in Q4 2026 includes points inside the tile from B through C. Missing detections in this limited sample cannot establish an absence of fire. Keep the underlying source terms and attribution with the imagery and fire data.
 

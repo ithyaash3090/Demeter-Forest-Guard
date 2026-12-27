@@ -57,27 +57,26 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     def select(index: int) -> None:
         case_id = SITES[index - 1]
         site.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
-        expect(detail.locator(".demo-review summary")).to_be_visible()
+        expect(review).to_be_visible()
         expect(detail.locator(".detail-heading .status")).to_be_visible()
         show(detail)
         image("A")
 
     def image(role: str) -> None:
         inspection.locator(f'input[value="{role}"]').check()
-        rgb = inspection.locator("img:not(.preview-overlay)")
+        rgb = inspection.locator(".preview-stack img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         rgb.evaluate("img => img.decode()")
         show(detail)
 
     def layer(name: str) -> None:
-        inspection.locator(".image-tools summary").click()
+        if name == "Change outline":
+            inspection.get_by_role("checkbox", name="Heatmap", exact=True).uncheck()
         inspection.get_by_role("checkbox", name=name, exact=True).check()
         expect(inspection.get_by_alt_text(name, exact=True)).to_be_visible()
         show(detail)
 
     def decision(action: str, reason: str, reviewer: str = "Demo reviewer") -> None:
-        if not review.is_visible():
-            detail.locator(".demo-review summary").click()
         show(review)
         review.get_by_label("Reviewer", exact=True).fill(reviewer)
         review.get_by_role("combobox", name="Action", exact=True).select_option(action)
@@ -117,7 +116,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     image("B")
     cue(142, 3, "Clouds obscure the view", "The December 2026 image has no usable pixels for this comparison. The heatmap and outline are unavailable.")
     image("C")
-    expect(inspection.get_by_text("No usable pixels", exact=False)).to_be_visible()
+    expect(inspection.get_by_text("No usable pixels on this date.", exact=True)).to_be_visible()
     cue(155, 3, "Inspect the cloud mask", "White marks clouds and cirrus. Missing visibility cannot establish that an alert is resolved.")
     layer("Cloud mask")
     cue(168, 3, "Leave the case unranked", "The follow-up fails the 70% visibility gate. Persistence is unavailable. A clearer observation is needed.")
@@ -182,7 +181,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
         f"On {benchmark['split_counts']['test']} held-out Forest-Change pairs, pixel IoU was "
         f"{iou['rgb_diff_baseline']:.3f} for RGB and {iou['siamese_unet_resnet34']:.3f} for Siamese U-Net. "
         "These results cannot establish accuracy in Brazil.")
-    detail.locator(".demo-review summary").click()
+    expect(review).to_be_visible()
     review.get_by_role("button", name="Preview report").click()
     heading = html.get_by_role("heading", name="Forest-Change benchmark")
     expect(heading).to_be_visible()

@@ -71,7 +71,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
     for index, frame in enumerate(frames):
         choice = panel.get_by_role("radio").nth(index)
         choice.check()
-        rgb = panel.locator("img:not(.preview-overlay)")
+        rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         filename = f"{frame['role']}-{frame['acquired']}.png"
         expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
@@ -79,7 +79,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
         expect(panel).to_be_visible()
         layers = ["Cloud mask"]
         if case_id == "para_hotspot_xingu" and frame["role"] == "C":
-            expect(panel.get_by_text("No usable pixels", exact=False)).to_be_visible()
+            expect(panel.get_by_text("No usable pixels on this date.", exact=True)).to_be_visible()
             for label in ("Change outline", "Heatmap"):
                 expect(panel.get_by_role("checkbox", name=label)).to_be_disabled()
         elif frame["role"] != "A":
@@ -440,16 +440,26 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
                 check_prediction(page, case_id, run["sites"][case_id])
             for index, frame in enumerate(sites[case_id]["frames"]):
                 panel.get_by_role("radio").nth(index).check()
-                rgb = panel.locator("img:not(.preview-overlay)")
+                rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
                 path = f"/evidence/{case_id}/{frame['role']}-{frame['acquired']}.png"
                 expect(rgb).to_have_attribute("src", path)
                 expect(rgb).to_be_visible()
                 rgb.evaluate("image => image.decode()")
-                expect(page.locator(".demo-review, .image-tools, .rgb-tools, .sources")).to_have_count(0)
+                expect(panel.get_by_role("region", name="Image quality and RGB layers")).to_be_visible()
+                if index:
+                    info = json.loads((DIST / "evidence" / case_id / "previews.json").read_text(encoding="utf8"))
+                    pair = info["frames"][index]["comparison"]
+                    if pair["usable"]:
+                        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_be_visible()
+                        expect(panel.locator(".pair-area strong")).to_have_text(
+                            f"{pair['flagged']/100:.2f} ha ({pair['flagged']:,} px)")
+                    else:
+                        expect(panel.get_by_text("No joint coverage", exact=False)).to_be_visible()
+                        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
                 if not run:
-                    expect(panel.get_by_text("Satellite imagery only", exact=False)).to_be_visible()
-                    expect(panel.locator(".change-result, .preview-overlay")).to_have_count(0)
-            print(f"PASS {case_id} | three dated images and no simulated results")
+                    expect(panel.get_by_text("No verified model result", exact=False)).to_be_visible()
+                    expect(panel.locator(".change-result")).to_have_count(0)
+            print(f"PASS {case_id} | three dated images and measured RGB comparisons")
         assert not errors, errors
         print("PASS hosted UI | five cases with original satellite imagery at phone width")
 

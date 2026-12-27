@@ -49,7 +49,7 @@ def verify(browser: Browser, name: str) -> None:
             page = clean.new_page()
             page.route("https://**", lambda route: route.abort())
             page.goto("/?case=BR021", wait_until="domcontentloaded")
-            page.locator(".demo-review summary").click()
+            expect(page.get_by_role("region", name="Case review")).to_be_visible()
             expect(page.get_by_role("region", name="Decision history").get_by_role("listitem")).to_have_count(2)
             assert get_case(page, "BR021") == case
         print(f"PASS {name} {width}x{height} | {'emulated touch' if touch else 'desktop'} | fresh session")

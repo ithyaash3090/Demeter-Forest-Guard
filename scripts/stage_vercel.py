@@ -5,6 +5,8 @@ import json
 import shutil
 import subprocess
 import sys
+
+from PIL import Image
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,11 +41,23 @@ def stage(target: Path) -> None:
                 raise ValueError(f"Unexpected imagery for {site}")
             if not {"cloud", "image"} <= frame["layers"].keys():
                 raise ValueError(f"Missing image or cloud mask for {site}")
+            if frame.get("pixel_area_m2") != 100:
+                raise ValueError(f"Unverified pixel area for {site}")
+            if frame["role"] != "A":
+                with Image.open(source / frame["layers"]["image"]) as image:
+                    total = image.width * image.height
+                pair = frame.get("comparison", {})
+                usable, flagged = pair.get("usable"), pair.get("flagged")
+                overlays = {"outline", "heatmap"}.intersection(frame["layers"])
+                if (pair.get("total") != total or type(usable) is not int
+                        or not 0 <= usable <= total * min(frame["usable_fraction"], manifest["frames"][0]["usable_fraction"])
+                        or (usable and (len(overlays) != 2 or frame.get("threshold") != 0.5
+                                        or type(flagged) is not int or not 0 <= flagged <= usable))
+                        or (not usable and (overlays or flagged is not None))):
+                    raise ValueError(f"Incomplete RGB measurement for {site}/{frame['role']}")
             if site in additional:
                 valid = f"{frame['role']}-{frame['acquired']}-valid.png"
                 shutil.copy(source / valid, dest)
-                if frame["role"] != "A" and not {"outline", "heatmap"} <= frame["layers"].keys():
-                    raise ValueError(f"Missing change layers for {site}")
                 if frame["role"] == "C":
                     measured = {k: v for k, v in counts[site].items() if k not in ("epsg", "left", "top")}
                     if frame.get("followup") != measured:
@@ -60,10 +74,11 @@ def stage(target: Path) -> None:
                 if filename != f"{frame['role']}-{frame['acquired']}{suffix}.png":
                     raise ValueError(f"Unexpected preview filename for {site}")
                 shutil.copy(source / filename, dest)
-                if "sha256" in manifest:
-                    actual = hashlib.sha256((dest / filename).read_bytes()).hexdigest()
-                    if manifest["sha256"].get(filename) != actual:
-                        raise ValueError(f"Stale preview for {site}/{filename}")
+                if "sha256" not in manifest:
+                    raise ValueError(f"Missing preview checksums for {site}")
+                actual = hashlib.sha256((dest / filename).read_bytes()).hexdigest()
+                if manifest["sha256"].get(filename) != actual:
+                    raise ValueError(f"Stale preview for {site}/{filename}")
         (dest / "previews.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     # Predictions are a separate, optional artifact. Reject incomplete or stale runs.
     if (dist / "evidence/model-results.json").exists():

@@ -72,7 +72,7 @@ def check(page, datasets):
             panel.get_by_role("radio").nth(index).check()
             expect(panel.locator("time").nth(index)).to_have_attribute("datetime", day)
             expected = f"/evidence/{site}/{frame['role']}-{day}.png"
-            expect(panel.locator("img:not(.preview-overlay)")).to_have_attribute("src", expected)
+            expect(panel.locator(".preview-stack img:not(.preview-overlay)")).to_have_attribute("src", expected)
             fields = expected_scene(path)
             for label, value in fields.items():
                 term = panel.locator("dt").filter(has_text=label)
