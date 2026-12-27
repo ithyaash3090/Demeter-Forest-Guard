@@ -507,3 +507,27 @@ class HandoverManifestBundleResponse(BaseModel):
     benchmark_sha256: str
     all_verified: bool
     cases: list[FiveCaseManifestEntry]
+
+
+class RouteRegressionCheck(BaseModel):
+    """Single API route verification result from clean-DB independent regression QA."""
+
+    route: str
+    method: str
+    status_code: int
+    passed: bool
+    detail: str
+
+
+class CleanDbQaReport(BaseModel):
+    """Aggregate clean-DB route coverage report returned by GET /api/pipeline/qa-report."""
+
+    contract_version: str
+    seed_defaults: bool
+    total_routes: int = Field(ge=0)
+    covered_routes: int = Field(ge=0)
+    route_coverage_pct: float = Field(ge=0.0, le=100.0)
+    passed_checks: int = Field(ge=0)
+    failed_checks: int = Field(ge=0)
+    all_passed: bool
+    checks: list[RouteRegressionCheck]

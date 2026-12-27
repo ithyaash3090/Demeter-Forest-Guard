@@ -1,0 +1,8 @@
+.followups { margin: 16px 0; background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px; font-size: 14px; }
+.followups summary { font-size: 16px; }
+.followups p { color: var(--muted); line-height: 1.55; margin: 10px 0; }
+.followups div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.followups span { flex: 1 1 200px; }
+.followups input, .followups button { max-width: 100%; font: inherit; padding: 10px; border: 1px solid #76978b; border-radius: 8px; background: #f4f8f6; color: var(--pine); }
+.followups button { margin-right: 6px; }
+.followups a { color: var(--pine); }

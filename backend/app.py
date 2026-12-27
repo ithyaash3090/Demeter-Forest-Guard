@@ -33,6 +33,7 @@ from .models import (
     CaseIngestRequest,
     CaseLedgerIntegrityResponse,
     CasesListResponse,
+    CleanDbQaReport,
     DecisionAuditHistoryResponse,
     DecisionCreateRequest,
     DecisionRecord,
@@ -44,6 +45,7 @@ from .models import (
     SourceAlertRecord,
 )
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
+from .qa_runner import run_clean_db_route_regression
 from .schema_freeze import get_frozen_contract_summary
 
 
@@ -195,7 +197,14 @@ def create_app(
     def get_handover_bundle() -> HandoverManifestBundleResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
-            return build_five_case_handover_bundle(conn)
+            try:
+                return build_five_case_handover_bundle(conn)
+            except ValueError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/pipeline/qa-report", response_model=CleanDbQaReport)
+    def get_clean_db_qa_report(seed_defaults: bool = Query(default=False)) -> CleanDbQaReport:
+        return run_clean_db_route_regression(seed_defaults=seed_defaults)
 
     @app.get("/api/cases/{case_id}/ledger", response_model=CaseLedgerIntegrityResponse)
     def get_case_ledger(case_id: str) -> CaseLedgerIntegrityResponse:

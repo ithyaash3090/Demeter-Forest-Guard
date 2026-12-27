@@ -1,4 +1,6 @@
-import { FlaskConical, Trees } from "lucide-react";
+import { FollowUpCenter } from "./followup/FollowUpCenter";
+import { ChartColumn, FlaskConical, Trees } from "lucide-react";
+import { Analytics } from "./Analytics";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
@@ -23,7 +25,8 @@ export function App() {
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
   const caseResult = useCase(selected, caseAttempt);
-  const { groups, offline } = useQueues(queueAttempt);
+  const [analytics, setAnalytics] = useState(false);
+  const { groups, offline, data } = useQueues(queueAttempt);
   const placement = selected && groups && queueNames.find(state => groups[state].includes(selected));
   const record = caseResult?.status === "ready" ? caseResult.record : undefined;
 
@@ -44,6 +47,7 @@ export function App() {
   }
 
   function select(id: SiteId | null) {
+    setAnalytics(false);
     const url = new URL(window.location.href);
     url.searchParams.set("case", id ?? "all");
     window.history.replaceState(window.history.state, "", url);
@@ -71,8 +75,15 @@ export function App() {
               {siteIds.map(id => <option key={id} value={id}>{siteLabel(id)}</option>)}
             </select>
           </label>
+          {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
+          <a className="visit-link" href="?visits" target="_blank" rel="noopener">Plan field visits ↗</a>
+          <button type="button" className="analytics-toggle" aria-expanded={analytics} onClick={() => {
+            if (!analytics) setQueueAttempt(n => n + 1);
+            setAnalytics(!analytics);
+          }}>
+            <ChartColumn size={18} aria-hidden="true" /> {analytics ? "Close analytics" : "Monitoring analytics"}
+          </button>
         </div>
-        {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
         {!groups && (
           <div className="service-note">
             <span role="status">{offline
@@ -81,6 +92,8 @@ export function App() {
             {offline && <button type="button" onClick={() => setQueueAttempt(n => n + 1)}>Retry queues</button>}
           </div>
         )}
+        {analytics && <Analytics data={data} offline={offline} onSelect={openFromQueue}
+          refresh={() => setQueueAttempt(n => n + 1)} />}
         <div className="workspace">
           {groups ? <CaseList selected={selected} onSelect={openFromQueue} groups={groups} />
             : <aside className="case-list">Rankings appear when the queue service responds.</aside>}
@@ -91,6 +104,7 @@ export function App() {
             {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
           </CaseDetail>
         </div>
+        <FollowUpCenter onSelect={openFromQueue} />
       </main>
     </>
   );
