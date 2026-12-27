@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Response
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
 from .clustering import AlertPoint, group_alerts_dbscan
@@ -20,6 +19,7 @@ from .db import (
     record_decision,
     seed_default_cases,
 )
+from .diagnostics import configure_cors, get_live_runtime_diagnostics
 from .error_handlers import register_error_handlers
 from .exports import build_case_export, render_case_handover_html
 from .models import (
@@ -36,6 +36,7 @@ from .models import (
     FiveCasesReadinessResponse,
     FiveCaseStatusItem,
     FrozenApiContractResponse,
+    RuntimeDiagnosticsResponse,
     SourceAlertRecord,
 )
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
@@ -57,6 +58,7 @@ def create_app(
     db_path: Path | str | None = None,
     imagery_dir: Path | str | None = None,
     seed_on_startup: bool = True,
+    allowed_origins: list[str] | None = None,
 ) -> FastAPI:
     """Create and configure the Demeter - Forest Guard FastAPI application."""
     app = FastAPI(
@@ -69,12 +71,7 @@ def create_app(
     app.state.seed_on_startup = seed_on_startup
     app.state.db_initialized = False
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    configure_cors(app, allowed_origins=allowed_origins)
     register_error_handlers(app)
 
     @app.get("/health")
@@ -84,6 +81,11 @@ def create_app(
     @app.get("/api/meta/contract", response_model=FrozenApiContractResponse)
     def get_api_contract() -> FrozenApiContractResponse:
         return FrozenApiContractResponse(**get_frozen_contract_summary(app))
+
+    @app.get("/api/meta/diagnostics", response_model=RuntimeDiagnosticsResponse)
+    def get_runtime_diagnostics() -> RuntimeDiagnosticsResponse:
+        db = _ensure_initialized(app)
+        return RuntimeDiagnosticsResponse(**get_live_runtime_diagnostics(app, db))
 
     @app.post("/api/alerts/group", response_model=AlertGroupResponse)
     def group_alerts(payload: AlertGroupRequest) -> AlertGroupResponse:
