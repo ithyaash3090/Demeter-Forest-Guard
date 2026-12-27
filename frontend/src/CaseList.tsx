@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Cloud, LayoutGrid, Map as MapIcon, ScanEye, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Cloud, ImageOff, LayoutGrid, Map as MapIcon, ScanEye, Search, SlidersHorizontal } from "lucide-react";
 import { type QueueState, samples } from "./cases";
 import { reviewLabels } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
@@ -35,6 +35,7 @@ function FollowUp({ id }: { id: SiteId }) {
         if (!controller.signal.aborted) setSrc(null);
       }
     }
+    if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         observer.disconnect();
@@ -46,7 +47,7 @@ function FollowUp({ id }: { id: SiteId }) {
   }, [id]);
   return <span className="thumbnail" ref={tile}>
     {src ? <img src={src} alt="" onError={() => setSrc(null)} /> :
-      src === null ? "Preview unavailable" : "Loading…"}
+      src === null ? <ImageOff size={18} aria-label="Preview unavailable" /> : null}
   </span>;
 }
 
@@ -98,7 +99,7 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, labe
       <div className="queue-controls" style={imageryOnly ? { gridTemplateColumns: "1fr" } : undefined}>
         <label className="search">
           <Search size={17} aria-hidden="true" />
-          <input ref={search} type="search" aria-label="Find a case" placeholder="Site ID or name" value={query}
+          <input ref={search} type="search" aria-label="Find a case" placeholder="Search by site name or ID" value={query}
             onChange={event => { resetScroll(); setQuery(event.target.value); }}
             onKeyDown={event => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing && count === 1) {
@@ -115,8 +116,8 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, labe
               const value = event.target.value;
               setFilter(states.find(state => state === value) ?? "all");
             }}>
-            <option value="all">All queues</option>
-            {states.map(state => <option key={state} value={state}>{queues[state]}</option>)}
+            <option value="all">All queues ({total})</option>
+            {states.map(state => <option key={state} value={state}>{queues[state]} ({groups[state].length})</option>)}
           </select>
         </label>}
         {!selected && onGalleryChange && <div className="view-switch">
@@ -128,7 +129,6 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, labe
           </button>
         </div>}
         {filtered && <div className="applied">
-          {!imageryOnly && <span>{filter === "all" ? "All queues" : queues[filter]}</span>}
           <button className="queue-clear" type="button" onClick={() => {
             resetScroll();
             setQuery("");
@@ -150,15 +150,15 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, labe
                   <button className="case-row" type="button" key={id}
                     aria-label={`${id} ${title}, last image ${last}, ${queues[state]}`}
                     aria-pressed={selected === id} onClick={() => onSelect(id)}>
-                    {gallery && <FollowUp id={id} />}
+                    <FollowUp id={id} />
                     <span className={`symbol ${state}`} aria-hidden="true">
                       {state === "ranked" ? groups[state].indexOf(id) + 1 :
                         state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
                     </span>
                     <span>
-                      <strong>{title}</strong>
+                      <strong>{title.startsWith("Sentinel-2 · ") ? id : title}</strong>
                       {selected === id && <span className="current-site">Selected</span>}
-                      <span className="last-image">{label !== title && !title.endsWith(id) && `${label} · `}{last}</span>
+                      <span className="last-image">{label !== title && !title.endsWith(id) && `${label} · `}<time dateTime={sites[id].frames[2].acquired}>{last}</time></span>
                     </span>
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>
