@@ -207,7 +207,7 @@ def check_reload(page: Page) -> dict:
 
 def check_history(entries: Locator, rows: list[dict], *, server_html: bool = False) -> None:
     """Check saved values in order, including empty notes, whitespace and HTML-like text."""
-    labels = {"monitor": "Monitor", "request_imagery": "Request clearer imagery"}
+    labels = {"dismiss": "Dismiss", "monitor": "Monitor", "request_imagery": "Request clearer imagery"}
     expect(entries).to_have_count(len(rows))
     for index, row in enumerate(rows):
         entry = entries.nth(index)
