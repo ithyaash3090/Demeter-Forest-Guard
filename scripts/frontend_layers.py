@@ -27,13 +27,15 @@ def read_frame(path: Path, *, preview=None):
 
     with rasterio.open(raster) as source, rasterio.open(classification) as scl:
         if (not source.crs or source.crs != scl.crs or source.bounds != scl.bounds
-                or source.shape != (height, width) or scl.count != 1
+                or source.shape != (height, width) or scl.dtypes != ('uint8',)
                 or source.transform.b or source.transform.d
                 or source.transform.a <= 0 or source.transform.e >= 0
                 or scl.transform.b or scl.transform.d or scl.transform.a <= 0 or scl.transform.e >= 0):
             raise ValueError(f"RGB and classification footprints differ for {path}")
         classes = scl.read(1, out_shape=(height, width), resampling=rasterio.enums.Resampling.nearest)
-        valid, cloud = classify(classes)
+        coverage = scl.read_masks(1, out_shape=(height, width),
+                                  resampling=rasterio.enums.Resampling.nearest)
+        valid, cloud = classify(np.where(coverage, classes, 0))
         return rgb, valid, cloud, (source.crs, source.transform, source.shape)
 
 

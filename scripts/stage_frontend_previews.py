@@ -3,7 +3,6 @@
 import argparse
 import csv
 import json
-import re
 from pathlib import Path, PurePosixPath
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -11,6 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 from scripts.july_rgb import render_july
+from scripts.preview_release import publish
 
 REPO = Path(__file__).resolve().parents[1]
 SITES = REPO / "frontend" / "src" / "sites.json"
@@ -89,21 +89,7 @@ def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=No
         if overlays:
             from scripts.frontend_layers import add_layers
             add_layers(index, [match[1] for match in matches], pending, fire_csv, use_staged_rgb=True)
-        previous = folder / "previews.json"
-        obsolete = set()
-        if previous.is_file():
-            old = json.loads(previous.read_text(encoding="utf-8"))
-            if old.get("case_id") == site_id:
-                obsolete = {name for frame in old["frames"] for name in frame["layers"].values()
-                            if re.fullmatch(r"[ABC]-\d{4}-\d\d-\d\d-(persistent|below|obscured|fire)\.png", name)}
-        obsolete.difference_update(asset.name for asset in pending.glob("*.png"))
-        for asset in pending.glob("*.png"):
-            asset.replace(folder / asset.name)
-        manifest = pending / "previews.json"
-        manifest.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
-        manifest.replace(folder / "previews.json")
-        for name in obsolete:
-            (folder / name).unlink(missing_ok=True)
+        publish(pending, folder, index)
 
 
 def main():

@@ -1,5 +1,6 @@
 """Stage a clean full-stack Vercel deployment using only built, approved previews."""
 
+import hashlib
 import json
 import shutil
 import sys
@@ -47,7 +48,9 @@ def stage(target: Path) -> None:
                     if frame.get("followup") != measured:
                         raise ValueError(f"Restage the measured evidence for {site}")
             # The hosted demo publishes only Sentinel-2 derivatives.
-            frame["layers"].pop("fire", None)
+            fire = frame["layers"].pop("fire", None)
+            if fire:
+                manifest.get("sha256", {}).pop(fire, None)
             frame.pop("fire_count", None)
             for layer, filename in frame["layers"].items():
                 if layer not in {"image", "cloud", "heatmap", "outline", "persistent", "below", "obscured"}:
@@ -56,6 +59,10 @@ def stage(target: Path) -> None:
                 if filename != f"{frame['role']}-{frame['acquired']}{suffix}.png":
                     raise ValueError(f"Unexpected preview filename for {site}")
                 shutil.copy(source / filename, dest)
+                if "sha256" in manifest:
+                    actual = hashlib.sha256((dest / filename).read_bytes()).hexdigest()
+                    if manifest["sha256"].get(filename) != actual:
+                        raise ValueError(f"Stale preview for {site}/{filename}")
         (dest / "previews.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     for pattern in (
         "backend/*.py", "backend/schema.sql", "backend/forest_change_benchmark.json", "backend/rgb_counts.json",
@@ -70,6 +77,9 @@ def stage(target: Path) -> None:
     config = {
         "framework": None, "buildCommand": "", "outputDirectory": "public",
         "functions": {"api/index.py": {"includeFiles": "{backend/**,ml/**,imagery/**,frontend/src/*.json}"}},
+        "headers": [{"source": "/evidence/(.*)", "headers": [
+            {"key": "Cache-Control", "value": "no-cache, must-revalidate"}
+        ]}],
         "rewrites": [{"source": "/api/(.*)", "destination": "/api/index"}],
     }
     (target / "vercel.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
