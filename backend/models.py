@@ -531,3 +531,28 @@ class CleanDbQaReport(BaseModel):
     failed_checks: int = Field(ge=0)
     all_passed: bool
     checks: list[RouteRegressionCheck]
+
+
+class ClusteringStressMetrics(BaseModel):
+    """Permutation-invariance and same-date flood metrics from DBSCAN stress testing."""
+
+    alert_count: int = Field(ge=0)
+    cluster_count: int = Field(ge=0)
+    singleton_count: int = Field(ge=0)
+    duplicate_flood_isolated: bool
+    permutation_invariant: bool
+    duration_ms: float = Field(ge=0.0)
+
+
+class RankingStressReport(BaseModel):
+    """Extended-site queue and ranking stability report returned by GET /api/pipeline/stress-report."""
+
+    five_cases_passed_first: bool
+    extra_sites_ingested: int = Field(ge=0)
+    total_cases_after_expansion: int = Field(ge=0)
+    ranked_order_deterministic: bool
+    primary_five_preserved: bool
+    queue_counts: dict[str, int]
+    clustering: ClusteringStressMetrics
+    duration_ms: float = Field(ge=0.0)
+    all_passed: bool

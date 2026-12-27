@@ -1,9 +1,9 @@
 # Demeter - Forest Guard API — OpenAPI Reference
 
 - **Contract Version:** `1.0.0`
-- **OpenAPI SHA-256:** `3c977aaeadaa4ed099c00ca9cef9f42e4e3a3271027f01277d14b7679e1cef1a`
-- **Frozen Endpoints:** `14`
-- **Component Schemas:** `35`
+- **OpenAPI SHA-256:** `993310ac01c878f2090ef983fd8c60ee0e5ae4c5693347f373d25d490166f252`
+- **Frozen Endpoints:** `15`
+- **Component Schemas:** `37`
 
 FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dates (A < B < C), and evidence versions distinct. Never auto-dismisses alerts or overwrites prior reviewer decisions.
 
@@ -36,6 +36,7 @@ FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dat
 | `GET` | `/api/pipeline/five-cases` | `pipeline` | Verify readiness of all five evaluation demo cases | 200 |
 | `GET` | `/api/pipeline/handover-bundle` | `pipeline` | Generate verified SHA-256 manifest bundle across the five demo cases | 200, 404 |
 | `GET` | `/api/pipeline/qa-report` | `pipeline` | Run clean-DB multi-route regression checks using independent fixtures | 200, 422 |
+| `GET` | `/api/pipeline/stress-report` | `pipeline` | Stress-test DBSCAN clustering and multi-site ranking stability after 5 cases pass | 200, 422 |
 | `GET` | `/health` | `health` | Check backend liveness | 200 |
 
 ## Standard Error Envelope (`400`, `404`, `409`, `422`, `500`)

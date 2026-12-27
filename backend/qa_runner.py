@@ -308,6 +308,18 @@ def run_clean_db_route_regression(*, seed_defaults: bool = False) -> CleanDbQaRe
                     )
                 )
 
+            if "/api/pipeline/stress-report" in openapi_paths:
+                stress_resp = client.get("/api/pipeline/stress-report", params={"sites": 6, "alerts": 45})
+                checks.append(
+                    _record(
+                        "/api/pipeline/stress-report",
+                        "GET",
+                        stress_resp.status_code,
+                        stress_resp.status_code == 200 and stress_resp.json().get("all_passed") is True,
+                        "Extended-site clustering and ranking stress endpoint passed",
+                    )
+                )
+
     covered_routes = {c.route for c in checks}
     expected_routes = set(FROZEN_API_ROUTES.keys())
     coverage_pct = (
