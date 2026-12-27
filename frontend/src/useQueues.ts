@@ -38,6 +38,10 @@ export function useQueues(attempt = 0) {
       try {
         const signal = readSignal(controller.signal, attempt);
         const response = await fetch("/api/cases", { signal, cache: "no-store" });
+        if (response.status === 401 && !controller.signal.aborted) {
+          window.location.replace("/api/login");
+          return;
+        }
         if (!response.ok) throw new Error("Queues unavailable");
         const result = indexedGroups(await response.json());
         if (!controller.signal.aborted) setGroups(result);

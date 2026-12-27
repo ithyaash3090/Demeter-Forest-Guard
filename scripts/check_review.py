@@ -238,7 +238,7 @@ def download(page: Page, case: dict, fmt: str) -> str:
     return file.path().read_text(encoding="utf-8")
 
 
-def check_exports(page: Page, case: dict, directory: Path) -> None:
+def check_exports(page: Page, case: dict, directory: Path | None) -> None:
     rows = case["decisions"]
     history = page.get_by_role("region", name="Decision history")
     check_history(history.get_by_role("listitem"), rows)
@@ -255,10 +255,12 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
     modal.get_by_role("button", name="JSON", exact=True).click()
     raw = download(page, case, "json")
     assert raw == modal.locator("pre").text_content()
-    browser_file = directory / "browser-handover.json"
-    browser_file.write_text(raw, encoding="utf-8")
     reference = checked_reference()
-    verified = inspect_file(browser_file, reference, directory / "review.sqlite3")
+    with tempfile.TemporaryDirectory() as temp:
+        browser_file = Path(temp) / "browser-handover.json"
+        browser_file.write_text(raw, encoding="utf-8")
+        database = directory / "review.sqlite3" if directory is not None else None
+        verified = inspect_file(browser_file, reference, database)
     assert verified["passed"], verified["errors"]
     payload = json.loads(raw)
     assert payload == response.value.json()
@@ -284,6 +286,8 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
         check_history(offline.locator("article[data-decision-id]"), rows, server_html=True)
         print("PASS FastAPI HTML | both decisions match the screen")
 
+        if directory is None:
+            return  # Hosted checks have no local SQLite file for the CLI.
         subprocess.run(
             [sys.executable, "-m", "backend.exports", case["case_id"],
              "--db", str(directory / "review.sqlite3"), "--out", str(directory)],

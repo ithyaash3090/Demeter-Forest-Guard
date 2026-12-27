@@ -106,14 +106,21 @@ For a team host, mount persistent storage and put access control in front of the
 
 With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in `build/`. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
 
-### Vercel frontend
+### Vercel team demo
 
-Set the Vercel project root to `frontend`. The [Vercel configuration](frontend/vercel.json) builds the Vite app with npm. The standalone frontend uses the app's sample queues and dates. For the full review workflow, route `/api/:path*` to an access-controlled FastAPI origin with persistent SQLite storage. Vercel Functions use an ephemeral filesystem. Keep review data on the API host.
+Open the [team sign-in](https://demeter-forest-guard-pranav.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
-Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context once the API and approved preview imagery are available at the same origin.
+Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for the small five-site demo.
+
+1. On a new Vercel project, connect a private Blob store to Production and set a random `DEMETER_TEAM_KEY` as a sensitive variable. Keep keys and session files outside the repository.
+2. Only for an empty store, supply its `BLOB_READ_WRITE_TOKEN` in a trusted local environment and run `python -m backend.review_store`. This creates and verifies a fresh SQLite snapshot with overwrite disabled. Remove the token from the local environment afterwards.
+3. Stage the approved previews and build the frontend as described above. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
+4. Link the staging directory with `vercel link --cwd build/vercel-release` and run `vercel deploy --cwd build/vercel-release --prod`. Use a fresh staging directory on subsequent releases. Deploying only `frontend/` would omit the API.
+
+Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
-python -m scripts.check_review --url https://your-team-demo.example
+python -m scripts.check_review --url https://demeter-forest-guard-pranav.vercel.app --storage-state /path/to/session.json
 ```
 
 For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.
