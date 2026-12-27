@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Benchmark } from "./Benchmark";
 import { ImageInspection } from "./ImageInspection";
 import { CaseDetail } from "./CaseDetail";
-import { CaseList } from "./CaseList";
+import { CaseList, useCaseFilters } from "./CaseList";
 import { siteLabel, queues } from "./cases";
 import { SiteMap } from "./SiteMap";
 import { useCase } from "./useCase";
@@ -28,6 +28,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
     if (!indexed) return undefined;
     return run ? reviewGroups(indexed, run) : indexed;
   }, [indexed, run]);
+  const filters = useCaseFilters(groups);
   const record = result?.status === "ready" ? result.record : undefined;
   const placement = selected && (run ? disposition(run.sites[selected]) :
     record?.queue_state ?? (indexed && queueNames.find(state => indexed[state].includes(selected))) ?? null);
@@ -85,7 +86,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         </button>}
       </header>
       <main ref={workspace} className={selected ? "workspace reviewing" : gallery ? "workspace gallery" : "workspace"}>
-        {groups ? <CaseList selected={selected} onSelect={select} groups={groups}
+        {groups ? <CaseList filters={filters} selected={selected} onSelect={select} groups={groups}
           gallery={gallery && !selected} onGalleryChange={setGallery}
           labels={run ? reviewLabels : queues} imageryOnly={!practice && !run} /> : (
           <aside className="case-list">
@@ -108,7 +109,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         )}
         {(!gallery || selected) && <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length}
-            groups={groups} labels={run ? reviewLabels : queues} />
+            groups={selected ? groups : filters.matches} filtered={!selected && filters.filtered} labels={run ? reviewLabels : queues} />
           {!selected && <Benchmark />}
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">

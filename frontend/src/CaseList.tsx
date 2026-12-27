@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Cloud, ImageOff, LayoutGrid, Map as MapIcon, ScanEye, Search, SlidersHorizontal } from "lucide-react";
 import { type QueueState, samples } from "./cases";
 import { reviewLabels } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
+  filters?: ReturnType<typeof useCaseFilters>;
   gallery?: boolean;
   onGalleryChange?: (gallery: boolean) => void;
   imageryOnly?: boolean;
@@ -51,9 +52,29 @@ function FollowUp({ id }: { id: SiteId }) {
   </span>;
 }
 
-export function CaseList({ imageryOnly = false, selected, onSelect, groups, labels = reviewLabels, gallery, onGalleryChange }: Props) {
+export function useCaseFilters(groups?: Props["groups"]) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<QueueState | "all">("all");
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term) || filter !== "all";
+  const matches = useMemo(() => {
+    if (!filtered || !groups) return groups;
+    const visible: Props["groups"] = { ranked: [], needs_clearer_imagery: [], open_review: [] };
+    for (const state of Object.keys(groups) as QueueState[]) {
+      if (filter !== "all" && filter !== state) continue;
+      visible[state] = groups[state].filter(id => {
+        const { title, label } = samples[id];
+        return [id, title, label].some(value => value.toLowerCase().includes(term));
+      });
+    }
+    return visible;
+  }, [groups, term, filter, filtered]);
+  return { query, setQuery, filter, setFilter, filtered, matches };
+}
+
+export function CaseList({ filters, imageryOnly = false, selected, onSelect, groups, labels = reviewLabels, gallery, onGalleryChange }: Props) {
+  const local = useCaseFilters(filters ? undefined : groups);
+  const { query, setQuery, filter, setFilter, filtered, matches } = filters ?? local;
   const search = useRef<HTMLInputElement>(null);
   const resultsPane = useRef<HTMLDivElement>(null);
   function resetScroll() {
@@ -72,20 +93,12 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups, labe
     }
   }, [selected, groups]);
   const queues = labels;
-  const term = query.trim().toLowerCase();
   const states = Object.keys(queues) as QueueState[];
   const total = states.reduce((sum, state) => sum + groups[state].length, 0);
-  const results = states.map(state => {
-    const rows = groups[state].map(id => ({
-      id, ...samples[id],
-    })).filter(({ id, title, label }) =>
-      (filter === "all" || filter === state) &&
-      [id, title, label].some(value => value.toLowerCase().includes(term))
-    );
-    return { state, rows };
-  });
+  const results = states.map(state => ({
+    state, rows: (matches ?? groups)[state].map(id => ({ id, ...samples[id] })),
+  }));
   const count = results.reduce((sum, group) => sum + group.rows.length, 0);
-  const filtered = Boolean(term) || filter !== "all";
   const hidden = selected && !results.some(group => group.rows.some(row => row.id === selected));
 
   return (

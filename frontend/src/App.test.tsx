@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("starts with only the queue and map and requests no case or imagery", async () => {
+it("defers case and thumbnail requests until selection or visibility", async () => {
   const requests = vi.spyOn(globalThis, "fetch");
   render(<App />);
   await screen.findByRole("region", { name: "Open review" });
@@ -247,4 +247,17 @@ it("keeps filters and queue positions when switching views and returning from a 
   expect(screen.getByRole("region", { name: "Site map" })).toBeTruthy();
   expect(screen.getByRole("searchbox")).toBe(search);
   expect(screen.getByText("1 of 5 cases")).toBeTruthy();
+});
+
+it("fits the map to search results and clears markers for an empty search", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const search = await screen.findByRole("searchbox");
+  await user.type(search, "BR051");
+  expect(screen.getByTitle("View site BR051")).toBeTruthy();
+  expect(document.querySelectorAll(".pin, .site-cluster")).toHaveLength(1);
+  await user.type(search, "x");
+  expect(document.querySelectorAll(".pin, .site-cluster")).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(document.querySelectorAll(".pin, .site-cluster").length).toBeGreaterThan(1);
 });
