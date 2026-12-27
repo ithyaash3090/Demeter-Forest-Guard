@@ -1,0 +1,212 @@
+{
+  "card_schema_version": "1.0.0",
+  "model_id": "siamese_unet_resnet34",
+  "model_version": "siamese-unet-resnet34-1.0.0",
+  "checkpoint_ref": null,
+  "checkpoint_sha256": null,
+  "provenance": {
+    "schema_version": "1.0.0",
+    "provenance_id": "prov-5c698ee7892b24e9",
+    "model_name": "siamese_unet_resnet34",
+    "model_version": "siamese-unet-resnet34-1.0.0",
+    "encoder": "resnet34",
+    "checkpoint_sha256": null,
+    "checkpoint_ref": null,
+    "fallback_used": true,
+    "fallback_reason": "Independent unseen-region/season test has not been executed on licensed local reference data; calibrated case confidence is disabled and RGB fallback is active.",
+    "threshold": {
+      "value": 0.17,
+      "selected_on": "baseline_heuristic",
+      "selection_criterion": null,
+      "reference_split": null
+    },
+    "calibration": {
+      "method": "none",
+      "fitted_on": "none",
+      "score_type": "raw_change_score",
+      "confidence_available": false,
+      "confidence_reason": "Independent unseen-region/season test has not been executed on licensed local reference data; calibrated case confidence is disabled and RGB fallback is active.",
+      "calibration_version": null
+    },
+    "evidence_version": null,
+    "dataset_id": "untested_brazil_local_calibration",
+    "dataset_revision": null
+  },
+  "case_confidence_enabled": false,
+  "calibration_fitted_on": "none",
+  "threshold_selected_on": "baseline_heuristic",
+  "calibration_method": "none",
+  "decision_threshold": 0.17,
+  "calibration_parameters": null,
+  "validation_report": null,
+  "validation_stability": null,
+  "split_isolation": {
+    "sample_counts": {
+      "train": 0,
+      "val": 0,
+      "test": 0
+    },
+    "train_regions": [],
+    "val_regions": [],
+    "test_regions": [],
+    "train_seasons": [],
+    "val_seasons": [],
+    "test_seasons": [],
+    "overlapping_test_regions": [],
+    "overlapping_test_seasons": [],
+    "unseen_region_verified": false,
+    "unseen_season_verified": false,
+    "zero_sample_overlap_verified": true
+  },
+  "release_gate": {
+    "passed": false,
+    "case_confidence_enabled": false,
+    "blocking_failures": [
+      "independent_test_required"
+    ],
+    "warnings": [],
+    "checks": [
+      {
+        "check_id": "independent_test_required",
+        "passed": false,
+        "blocking": true,
+        "observed": "samples=0, pixels=0",
+        "expected": "samples>=2, pixels>=40",
+        "detail": "Independent unseen-region/season test has not been executed on licensed local reference data; calibrated case confidence is disabled and RGB fallback is active."
+      },
+      {
+        "check_id": "rgb_fallback_preserved",
+        "passed": true,
+        "blocking": true,
+        "observed": "rgb_fallback_enabled=True",
+        "expected": "rgb_fallback_enabled=True",
+        "detail": "Mandatory RGB baseline fallback remains enabled."
+      }
+    ],
+    "summary": "Independent unseen-region/season test has not been executed on licensed local reference data; calibrated case confidence is disabled and RGB fallback is active."
+  },
+  "release_criteria": {
+    "min_test_samples": 2,
+    "min_test_pixels": 40,
+    "require_unseen_region": true,
+    "require_unseen_season": true,
+    "max_test_ece": 0.12,
+    "max_test_brier": 0.2,
+    "max_test_log_loss": 0.65,
+    "min_test_brier_improvement": 0.0,
+    "min_test_f1": 0.5,
+    "min_test_recall": 0.45,
+    "max_test_fpr": 0.15,
+    "min_slice_f1": 0.3,
+    "require_rgb_fallback": true
+  },
+  "error_slices": {
+    "pooled_test_metrics": null,
+    "by_region": [],
+    "by_season": [],
+    "by_region_season": [],
+    "by_visibility": [],
+    "by_land_cover_strata": [],
+    "worst_f1_slice": null,
+    "worst_ece_slice": null
+  },
+  "uncertainty_report": {
+    "sample_count": 0,
+    "valid_pixel_count": 0,
+    "excluded_pixel_count": 0,
+    "mean_usable_fraction": null,
+    "low_visibility_sample_count": 0,
+    "source_dates": {
+      "min_acquired_date": "2023-07-12",
+      "max_acquired_date": "2026-10-25",
+      "distinct_dates_count": 4,
+      "dates_by_split": {
+        "train": [],
+        "val": [],
+        "test": []
+      }
+    },
+    "missing_inputs_counts": {
+      "licensed_local_reference_labels": 1
+    },
+    "calibration_metrics": null,
+    "max_calibration_error": null,
+    "brier_skill_score": null,
+    "mean_predictive_entropy_bits": null,
+    "uncertain_margin_fraction": null,
+    "regional_f1_range": null,
+    "regional_ece_range": null,
+    "seasonal_f1_range": null,
+    "seasonal_ece_range": null,
+    "bootstrap_intervals": [],
+    "limitations": [
+      "No field-verified Brazilian ground-truth labels are committed to the repository.",
+      "Independent unseen-region/season validation must pass before enabling case confidence.",
+      "Change scores, calibrated probabilities, and RGB baselines indicate physical or spectral surface differences only; they never establish illegality, which requires independent external evidence."
+    ]
+  },
+  "fallback_policy": {
+    "policy_version": "1.0.0",
+    "rgb_fallback_enabled": true,
+    "min_usable_fraction": 0.7,
+    "require_independent_test": true,
+    "empty_mask_auto_dismiss": false,
+    "non_illegality_statement": "Change scores, calibrated probabilities, and RGB baselines indicate physical or spectral surface differences only; they never establish illegality, which requires independent external evidence.",
+    "rules": [
+      {
+        "trigger_id": "untested_region_or_season",
+        "condition": "Target region or season lacks a passing independent held-out test.",
+        "action": "Suppress calibrated probability; emit change_score_only with RGB fallback available.",
+        "queue_state": "open_review",
+        "confidence_available": false,
+        "preserves_rgb_fallback": true
+      },
+      {
+        "trigger_id": "release_gate_failed",
+        "condition": "Calibration or detection release gate failed or was not executed.",
+        "action": "Disable case confidence globally; fall back to raw change score.",
+        "queue_state": "open_review",
+        "confidence_available": false,
+        "preserves_rgb_fallback": true
+      },
+      {
+        "trigger_id": "low_usable_visibility",
+        "condition": "Usable observation fraction < 0.70 or follow-up C missing.",
+        "action": "Route case to needs_clearer_imagery and disable calibrated confidence.",
+        "queue_state": "needs_clearer_imagery",
+        "confidence_available": false,
+        "preserves_rgb_fallback": true
+      },
+      {
+        "trigger_id": "missing_required_inputs_or_weights",
+        "condition": "Primary model weights unavailable or required spectral/reference inputs missing.",
+        "action": "Fall back to rgb_diff_baseline raw change score and log missing_inputs.",
+        "queue_state": "open_review",
+        "confidence_available": false,
+        "preserves_rgb_fallback": true
+      },
+      {
+        "trigger_id": "empty_change_mask",
+        "condition": "Predicted binary change mask is empty on clear imagery.",
+        "action": "Never auto-dismiss; keep case in open_review because empty masks cannot rule out loss.",
+        "queue_state": "open_review",
+        "confidence_available": false,
+        "preserves_rgb_fallback": true
+      }
+    ]
+  },
+  "dataset_boundaries": [
+    "Forest-Change (MIT) benchmarks cannot establish accuracy in Brazil.",
+    "Sentinel-2 L2A (Copernicus 2023-2026) and GFW/PRODES references remain separate.",
+    "Private field data and weights are kept out of Git."
+  ],
+  "limitations": [
+    "No field-verified Brazilian ground-truth labels are committed to the repository.",
+    "Independent unseen-region/season validation must pass before enabling case confidence.",
+    "Change scores, calibrated probabilities, and RGB baselines indicate physical or spectral surface differences only; they never establish illegality, which requires independent external evidence."
+  ],
+  "non_illegality_notice": "Change scores, calibrated probabilities, and RGB baselines indicate physical or spectral surface differences only; they never establish illegality, which requires independent external evidence.",
+  "private_data_notice": "Private field annotations, raw satellite scenes, and binary model weights are excluded from Git artifacts; only aggregate metrics, calibration parameters, and provenance digests are published.",
+  "private_data_excluded": true,
+  "card_sha256": "6ce1d95a5f76deb36ad9e829065a97ae7089c9a21e0d71400b09a491780ed34f"
+}

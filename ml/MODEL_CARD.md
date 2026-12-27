@@ -3,6 +3,7 @@
 This model card documents the machine-learning and baseline change-detection models in **Demeter - Forest Guard**, their CPU runtime benchmarks, dataset license boundaries, citations, scope limits, and AI assistance disclosure.
 
 See also:
+- [Local Calibration & Release-Gate Model Card](LOCAL_CALIBRATION_MODEL_CARD.md)
 - [Dataset Permissions & Scope Audit](DATASET_PERMISSIONS.md)
 - [Forest-Change CPU Benchmark](CPU_BENCHMARK.md)
 - [Project README](../README.md#evidence-and-limits)
