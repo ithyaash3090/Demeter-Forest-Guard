@@ -16,7 +16,7 @@
 
 At **BR051 in Brazil**, the share of pixels classified as vegetation fell from **95.3%** in July 2023 to **15.2%** in July 2025. The fields turned brown while the forest edge remained visible. The vegetation class includes crops and grass. An officer needs to see *where* the change occurred before sending a team.
 
-This is the proposed workflow. The [build roadmap](ROADMAP.md) lists the 7 execution phases, 4 tasks per phase, per-member PR workflow, handoffs, milestones and acceptance tests.
+The [build roadmap](ROADMAP.md) tracks the seven phases. See [Field and review tools](#field-and-review-tools) for six additional features and [implementation status](ROADMAP.md#additional-feature-deliveries) for their commits, source files and tests.
 
 ## Team Members, Lead & Roles
 
@@ -143,6 +143,37 @@ python -m scripts.check_review --url https://demeter-forest-guard-pranav.vercel.
 ```
 
 For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.
+
+## Field and review tools
+
+Dwaragesh K implemented these six tools on four branches. At the [main snapshot](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/af37db3606cffab61fa4c155f46c3e824d5c47de), all six were awaiting integration. Choose the branch listed for the tool before following its instructions. For browser tools, use the [frontend setup](#run-the-frontend) on that branch.
+
+| Tool | Where to find it | What to do |
+| --- | --- | --- |
+| Forest monitoring analytics | [Analytics branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/forest-monitoring-analytics) · **Monitoring analytics** | Refresh the case list, select a queue or decision bar to filter sites, then open a site. The CSV contains the full snapshot. Persistence ranks only sites in the ranked queue with a known rate. |
+| Field visit planner | [Planner branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/field-visit-planner) · **Plan field visits** | Replace the sample start and stops. Compare distances for the original and suggested routes, then print or export GPX waypoints. Distances are one-way straight-line estimates. Check road access separately. |
+| Offline field evidence | [Field tools branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/field-evidence-followup-privacy) · **Field inspection · offline kit** | Download the site form before leaving coverage. Record a finding, notes, an optional photo and GPS fix. Export the inspection JSON from the same browser. It stays on the device and does not update the case. |
+| Follow-up reminders | [Field tools branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/field-evidence-followup-privacy) · **Follow-up reminders** | The latest decision suggests a review after three days for imagery requests or seven for monitoring. Snooze or change the date locally. Import the calendar file for reminders away from the app. Replace calendar events after rescheduling. |
+
+### Work with downloaded handovers
+
+Run each command from the repository root on its linked branch. Use original JSON handovers from **Preview report**. Neither command changes the source files.
+
+**Privacy-reduced reports** · [Field tools branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/field-evidence-followup-privacy/privacy). Choose a new output directory. UTF-8 mode also works on Windows consoles that cannot print the tool's arrows.
+
+```sh
+python -X utf8 -m privacy.report handover.json build/public-copy
+```
+
+Inspect `summary.html` and `summary.json` before sharing. The default profile removes coordinates, names, identifiers, notes and reasons. The optional `--profile regional` includes coordinates rounded to one decimal place. A distinctive location or sequence of decisions can still identify a case.
+
+**Case handover comparison** · [Comparison branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/handover-comparison). Supply two exports of the same case, oldest first.
+
+```sh
+python -m scripts.compare_handovers earlier.json later.json --json
+```
+
+The comparison lists changed evidence fields and added, removed or edited decisions. Exit code 1 means the earlier history was edited, reordered, removed or displaced. Appending decisions alone is allowed. To verify against the stored record, use the [handover verifier](#check-a-downloaded-handover).
 
 ## Local Dataset Setup (For All Teammates)
 
