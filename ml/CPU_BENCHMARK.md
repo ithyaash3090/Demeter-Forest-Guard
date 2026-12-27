@@ -12,6 +12,22 @@ should inspect missed changes even when the predicted area is small.
 
 ## Which pairs need inspection?
 
+The [release command](../README.md#verify-the-forest-change-release) generates an offline
+pair comparison. In this CPU replay the pooled U-Net F1 exceeded RGB F1 by 0.0756,
+yet RGB achieved higher F1 on 12 of the 53 pairs. The 53 pairs share just three
+linked groups. The last column removes each group in turn and pools the remaining
+pixel counts before calculating the F1 difference.
+
+| Linked group | Pairs | RGB F1 | U-Net F1 | U-Net misses | U-Net minus RGB F1 without group |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| group_01 | 25 | 0.1225 | 0.1837 | 84,901 | +0.0706 |
+| group_07 | 18 | 0.2455 | 0.2782 | 72,419 | +0.1003 |
+| group_17 | 10 | 0.2539 | 0.3698 | 54,722 | +0.0531 |
+
+The gap stays positive after each omission. These three comparisons describe
+sensitivity to this particular split. They cannot establish a confidence interval,
+predict performance on a new site or justify choosing thresholds on test pairs.
+
 Among pairs with some correct detections, missed pixels exceeded false positives
 on 39 U-Net pairs and 24 RGB pairs. False positives exceeded misses on 11 U-Net
 pairs and 29 RGB pairs. Three more U-Net pairs had predictions with **zero

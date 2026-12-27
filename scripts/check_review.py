@@ -19,6 +19,7 @@ import uvicorn
 from playwright.sync_api import Browser, Locator, Page, Route, expect, sync_playwright
 
 from scripts.serve_review import DIST, ROOT, review_app
+from scripts.verify_handover import checked_reference, inspect_file
 
 CASES = {
     "BR051": "ranked",
@@ -82,6 +83,19 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
                 expect(panel.get_by_role("checkbox", name=label)).to_be_disabled()
         elif frame["role"] != "A":
             layers.extend(["Change outline", "Heatmap"])
+        if frame["role"] == "C":
+            followup = panel.get_by_role("region", name="Three-date RGB comparison")
+            expect(followup).to_be_visible()
+            if case_id == "para_hotspot_xingu":
+                expect(followup.locator("dd").last).to_have_text("Unavailable")
+            for toggle in followup.get_by_role("checkbox").all():
+                if toggle.is_enabled():
+                    toggle.check()
+                    outcome = panel.locator(".preview-overlay").last
+                    expect(outcome).to_be_visible()
+                    outcome.evaluate("image => image.decode()")
+                    assert outcome.bounding_box() == rgb.bounding_box()
+                    toggle.uncheck()
         for label in layers:
             panel.get_by_role("checkbox", name=label, exact=True).check()
             overlay = panel.get_by_alt_text(label, exact=True)
@@ -224,7 +238,7 @@ def download(page: Page, case: dict, fmt: str) -> str:
     return file.path().read_text(encoding="utf-8")
 
 
-def check_exports(page: Page, case: dict, directory: Path) -> None:
+def check_exports(page: Page, case: dict, directory: Path | None) -> None:
     rows = case["decisions"]
     history = page.get_by_role("region", name="Decision history")
     check_history(history.get_by_role("listitem"), rows)
@@ -241,6 +255,13 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
     modal.get_by_role("button", name="JSON", exact=True).click()
     raw = download(page, case, "json")
     assert raw == modal.locator("pre").text_content()
+    reference = checked_reference()
+    with tempfile.TemporaryDirectory() as temp:
+        browser_file = Path(temp) / "browser-handover.json"
+        browser_file.write_text(raw, encoding="utf-8")
+        database = directory / "review.sqlite3" if directory is not None else None
+        verified = inspect_file(browser_file, reference, database)
+    assert verified["passed"], verified["errors"]
     payload = json.loads(raw)
     assert payload == response.value.json()
     assert payload["decision_history"] == rows == payload["case"]["decisions"]
@@ -265,12 +286,17 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
         check_history(offline.locator("article[data-decision-id]"), rows, server_html=True)
         print("PASS FastAPI HTML | both decisions match the screen")
 
+        if directory is None:
+            return  # Hosted checks have no local SQLite file for the CLI.
         subprocess.run(
             [sys.executable, "-m", "backend.exports", case["case_id"],
              "--db", str(directory / "review.sqlite3"), "--out", str(directory)],
             cwd=ROOT, check=True, timeout=60,
         )
         base = directory / f"{case['case_id']}-handover"
+        verified = inspect_file(base.with_suffix(".json"), reference, directory / "review.sqlite3")
+        assert verified["passed"], verified["errors"]
+        print("PASS benchmark, coverage and SQLite snapshot | browser and CLI JSON")
         cli = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
         assert cli["decision_history"] == cli["case"]["decisions"] == rows
         assert cli["case"]["case_id"] == case["case_id"]

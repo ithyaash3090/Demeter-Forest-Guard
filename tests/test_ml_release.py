@@ -155,6 +155,13 @@ class ReleaseTests(TestCase):
         self.assertEqual(report["status"], "verified")
         self.assertEqual(report["cpu"]["latency"][release.UNET]["p95_ms"], 51)
         self.assertEqual(report["unet_minus_rgb"]["f1"], 0)
+        review = report["cpu"]["error_review"]
+        self.assertEqual(len(review["pairs"]), 53)
+        self.assertEqual(sum(group["pair_count"] for group in review["groups"]), 53)
+        self.assertEqual(review["pooled"]["unet"]["tp"], 53)
+        page = (self.out / "errors.html").read_text(encoding="utf-8")
+        self.assertIn(report["cpu"]["report_sha256"], page)
+        self.assertNotIn(str(self.root), page)
         md = (self.out / "release.md").read_text()
         self.assertIn("U-Net minus RGB", md)
         self.assertIn(self.lock.scope_limitation, md)
@@ -263,11 +270,12 @@ class ReleaseTests(TestCase):
                 self.assertIn("different weights or threshold", self.run_cli())
 
     def test_render_failure_leaves_no_partial_bundle(self):
-        with mock.patch.object(
-            release, "markdown", side_effect=OSError("write failed")
-        ):
-            self.assertIn("write failed", self.run_cli("--out", str(self.out)))
-        self.assertFalse(self.out.exists())
+        for renderer in ("markdown", "render_review"):
+            with self.subTest(renderer=renderer), mock.patch.object(
+                release, renderer, side_effect=OSError("write failed")
+            ):
+                self.assertIn("write failed", self.run_cli("--out", str(self.out)))
+                self.assertFalse(self.out.exists())
 
 
 class PublishedMetricsTests(TestCase):

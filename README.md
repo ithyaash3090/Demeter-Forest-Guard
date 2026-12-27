@@ -76,6 +76,12 @@ Select a date with the arrow keys. **Usable tile** and **Cloud cover** refer to 
 
 The cloud mask follows the [imagery classification policy](imagery/previews.py). The heatmap and outline use the [raw RGB difference baseline](ml/rgb_diff.py) against A, excluding unusable pixels on either date. The outline uses the detector’s default 0.5 threshold. A fire layer appears on C only when the existing [Global Forest Watch VIIRS sample](https://data.globalforestwatch.org/) for Pará in Q4 2026 includes points inside the tile from B through C. Missing detections in this limited sample cannot establish an absence of fire. Keep the underlying source terms and attribution with the imagery and fire data.
 
+### Trace a change through all three dates
+
+Stage the previews with overlays enabled, then select **C · Follow-up**. The three-date RGB comparison follows only pixels flagged at B against A. Toggle the layers to locate pixels that still meet the threshold, those now below it and those that cannot be assessed at C. Changes first seen at C appear in the ordinary heatmap only.
+
+Coverage divides visible flags by all original flags. Persistence divides flags still above threshold by visible flags. If none are visible, persistence is unavailable. Below 70% usable A/B coverage or 70% visibility of the original flags, wait for clearer imagery. An empty initial mask with sufficient A/B coverage leaves the case open. These raw preview measurements do not change the simulated API score, queue or exported evidence.
+
 ### Five-case browser check
 
 After installing the backend requirements and building the frontend, run these optional checks from the repo root in your virtual environment. Playwright is only needed for this walkthrough.
@@ -100,14 +106,21 @@ For a team host, mount persistent storage and put access control in front of the
 
 With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in `build/`. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
 
-### Vercel frontend
+### Vercel team demo
 
-Set the Vercel project root to `frontend`. The [Vercel configuration](frontend/vercel.json) builds the Vite app with npm. The standalone frontend uses the app's sample queues and dates. For the full review workflow, route `/api/:path*` to an access-controlled FastAPI origin with persistent SQLite storage. Vercel Functions use an ephemeral filesystem. Keep review data on the API host.
+Open the [team sign-in](https://demeter-forest-guard-pranav.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
-Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context once the API and approved preview imagery are available at the same origin.
+Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for the small five-site demo.
+
+1. On a new Vercel project, connect a private Blob store to Production and set a random `DEMETER_TEAM_KEY` as a sensitive variable. Keep keys and session files outside the repository.
+2. Only for an empty store, supply its `BLOB_READ_WRITE_TOKEN` in a trusted local environment and run `python -m backend.review_store`. This creates and verifies a fresh SQLite snapshot with overwrite disabled. Remove the token from the local environment afterwards.
+3. Stage the approved previews and build the frontend as described above. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
+4. Link the staging directory with `vercel link --cwd build/vercel-release` and run `vercel deploy --cwd build/vercel-release --prod`. Use a fresh staging directory on subsequent releases. Deploying only `frontend/` would omit the API.
+
+Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
-python -m scripts.check_review --url https://your-team-demo.example
+python -m scripts.check_review --url https://demeter-forest-guard-pranav.vercel.app --storage-state /path/to/session.json
 ```
 
 For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.
@@ -132,6 +145,24 @@ To verify your local `datasets/` bundle (`datasets/brazil_hackathon/` ~42.7 MB +
 python scripts/setup_datasets.py --verify
 ```
 
+## Check a downloaded handover
+
+From the repository root, with the backend and imagery dependencies installed, run the following commands. Replace the sample paths with your JSON downloads and demo database.
+
+```sh
+python -m scripts.audit_ml_release
+python -m scripts.verify_handover build/exports/BR021-handover.json
+python -m scripts.verify_handover --db build/review-demo.sqlite3 build/exports/BR021-handover.json build/exports/BR051-handover.json
+```
+
+The release audit checks shared package pins including imagery requirements, recomputes held-out metrics from the frozen confusion counts and compares them with the API benchmark and README. If the original evaluation JSON is present under `build/ml_benchmark`, the audit checks its digest and provenance too.
+
+The handover checker accepts server JSON downloaded in the browser or written by `backend.exports`. It checks both copies of the decision history, evidence versions, grid alignment, visible and persistent pixel counts, queue eligibility, confidence fields and the published benchmark. A browser-only fallback without benchmark evidence cannot pass this check. No weights, satellite files or network access are required.
+
+Each file gets a SHA-256 digest and a list of failures in the JSON output. Exit code 1 means a check failed. For example, `benchmark.siamese_unet_resnet34.recall` indicates a changed test result. With `--db`, the tool also compares the case to a read-only SQLite snapshot. A newer review can cause `database.case.decisions` on an otherwise consistent older export. Reopen the case and export again to check the latest revision.
+
+Use a trusted checkout and database. Internal consistency alone cannot establish who produced a file, whether decisions were removed from both copies, or whether a field observation was correct. The checker does not authenticate a signature or assess forest loss.
+
 ## Verify the Forest-Change release
 
 The [v1 release record](ml/forest_change_v1.json) pins the Siamese U-Net checkpoint digest, dataset revision, validation-fitted Platt parameters, thresholds and test counts. Both detectors used the same 53 held-out pairs. The U-Net missed about 76% of labeled change pixels. These results cannot establish accuracy at Brazilian sites or rule out change in an empty mask.
@@ -149,7 +180,11 @@ python -m ml.release --checkpoint build/ml_benchmark/siamese_p3t4.pt --evaluatio
 
 The command verifies saved evidence without running inference or fitting new thresholds. It rebuilds the 25 linked groups, checks for image leakage, recomputes metrics from confusion counts, and checks CPU pair IDs, mask totals and timings. The CPU run recorded 12 more true positives and 47 more false positives for U-Net than the original evaluation. The cause is unresolved. The validator preserves these differences separately and blocks any other aggregate count changes.
 
-Omit `--out` for a read-only check. A successful check with `--out` creates `release.json` and `release.md` together in a new directory. A mismatch exits nonzero and leaves earlier reports intact. Latency varies by machine. Add `--max-p95-ms` with a positive limit to enforce a score-map timing budget on both models. Otherwise the report shows changes from the recorded p95 for review. Keep v1 unchanged when reviewing a new model or a new evaluation.
+Omit `--out` for a read-only check. A successful check with `--out` creates `release.json`, `release.md` and `errors.html` together in a new directory. A mismatch exits nonzero and leaves earlier reports intact. Latency varies by machine. Add `--max-p95-ms` with a positive limit to enforce a score-map timing budget on both models. Otherwise the report shows changes from the recorded p95 for review. Keep v1 unchanged when reviewing a new model or a new evaluation.
+
+Open `errors.html` offline to inspect the verified CPU replay. Filter by linked group, lower U-Net F1 or zero overlap, then select a pair ID to compare the two detectors. Pair IDs retain their archive prefixes even when the group-isolated loader assigns them to test. No images or weights are embedded.
+
+The report pools confusion counts before computing rates. **Gap without group** removes the entire named group, then subtracts RGB F1 from U-Net F1 on all remaining pairs. This shows how the result depends on which groups were sampled. A dash means a denominator or comparison is unavailable. The CPU results live under `cpu.error_review` in the JSON, separate from the frozen test metrics. See the [CPU error analysis](ml/CPU_BENCHMARK.md) for the recorded run.
 
 Run `python -m unittest discover -s tests -p test_ml_release.py -v` to exercise the release checks with synthetic inputs and no downloaded weights.
 

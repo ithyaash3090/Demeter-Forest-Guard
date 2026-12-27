@@ -6,6 +6,67 @@ import type { Observation } from "./sites";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+async function inspectFollowup(overrides = {}, baseline = "A") {
+  const frames: Observation[] = [
+    { role: "A", acquired: "2023-01-01", stac_id: "A" },
+    { role: "B", acquired: "2024-01-01", stac_id: "B" },
+    { role: "C", acquired: "2025-01-01", stac_id: "C" },
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    case_id: "BR051",
+    frames: [
+      { ...frames[0], stac_id: baseline, layers: { image: "A.png" } },
+      { ...frames[1], threshold: 0.5, layers: { image: "B.png" } },
+      { ...frames[2], threshold: 0.5,
+        layers: { image: "C.png", persistent: "still.png", below: "below.png", obscured: "unknown.png" },
+        followup: { total: 100, usable_ab: 95, flagged: 10, visible: 8, persistent: 6, state: "eligible", ...overrides } },
+    ],
+  })));
+  render(<ImageInspection caseId="BR051" frames={frames} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
+  const image = await screen.findByAltText("Follow-up satellite RGB preview");
+  Object.defineProperties(image, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+  fireEvent.load(image);
+  return user;
+}
+
+it("uses separate visibility and persistence denominators and isolates layers to C", async () => {
+  const user = await inspectFollowup();
+  expect(screen.getByText("8 of 10 · 80%")).toBeTruthy();
+  expect(screen.getByText("75%")).toBeTruthy();
+  const toggle = screen.getByRole("checkbox", { name: /Still above threshold 6/ });
+  toggle.focus();
+  await user.keyboard(" ");
+  expect(screen.getByAltText("Still above threshold").getAttribute("src")).toBe("/evidence/BR051/still.png");
+  expect(screen.getByRole("checkbox", { name: /Now below threshold 2/ })).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: /Unusable at C 2/ })).toBeTruthy();
+  await user.click(screen.getByRole("radio", { name: /B · Comparison/ }));
+  expect(screen.queryByAltText("Still above threshold")).toBeNull();
+  expect(screen.queryByText(/What happened/)).toBeNull();
+});
+
+it("keeps clouded pixels unknown and avoids presenting zero persistence", async () => {
+  await inspectFollowup({ visible: 0, persistent: 0, state: "needs_clearer_imagery" });
+  expect(screen.getByText(/Fewer than 70%/)).toBeTruthy();
+  expect(screen.getByText("Persistent among visible").nextElementSibling?.textContent).toBe("Unavailable");
+  expect(screen.queryByText(/Now below/)).toBeNull();
+});
+
+it("keeps empty initial masks open", async () => {
+  await inspectFollowup({ flagged: 0, visible: 0, persistent: 0, state: "open_review" });
+  expect(screen.getByText(/Keep the alert open/)).toBeTruthy();
+  expect(screen.queryByText(/Show original flags/)).toBeNull();
+});
+
+it.each([[{}, "wrong"], [{ visible: 12 }, "A"], [{ total: 110 }, "A"], [{ visible: 6 }, "A"]] as const)(
+  "rejects inconsistent counts or a stale baseline %o %s", async (changes, baseline) => {
+    await inspectFollowup(changes, baseline);
+    expect(screen.getByText(/could not be verified/)).toBeTruthy();
+    expect(screen.queryByText(/What happened/)).toBeNull();
+  },
+);
+
 it("switches aligned acquisition previews and rejects a mismatched source scene", async () => {
   const frames: Observation[] = [
     { role: "A", acquired: "2023-07-12", stac_id: "scene-a" },

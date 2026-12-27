@@ -4,55 +4,60 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-def parse_requirements(path: Path) -> Dict[str, str]:
-    """Parse pinned `pkg==version` entries from a requirements file."""
-    deps: Dict[str, str] = {}
-    if not path.exists():
-        return deps
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "==" not in line:
-            raise ValueError(f"Unpinned dependency in {path}: {line}")
-        name, version = line.split("==", 1)
-        deps[name.strip().lower()] = version.strip()
-    return deps
+from ml.release import check_evaluation, load_release
+from scripts.verify_handover import checked_reference
 
 
 def check_requirements_alignment(repo_root: Path) -> List[str]:
-    """Verify ml/requirements.txt and requirements-datasets.txt are pinned and aligned."""
+    """Audit direct and included pins used by imagery and ML installs."""
+    root = repo_root.resolve()
     errors: List[str] = []
-    ml_req = repo_root / "ml" / "requirements.txt"
-    ds_req = repo_root / "requirements-datasets.txt"
+    pins: dict[str, tuple[str, str]] = {}
+    seen: set[Path] = set()
 
-    if not ml_req.exists():
-        errors.append("Missing ml/requirements.txt")
-        return errors
-    if not ds_req.exists():
-        errors.append("Missing requirements-datasets.txt")
-        return errors
+    def visit(path: Path, parents: tuple[Path, ...] = ()) -> None:
+        path = path.resolve()
+        if not path.is_relative_to(root):
+            errors.append("Requirements include outside repository")
+            return
+        label = path.relative_to(root).as_posix()
+        if path in parents:
+            errors.append(f"Circular requirements include at {label}")
+            return
+        if path in seen:
+            return
+        seen.add(path)
+        if not path.is_file():
+            errors.append(f"Missing {label}")
+            return
+        for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            line = raw.partition("#")[0].strip()
+            if not line:
+                continue
+            if line.startswith(("-r ", "--requirement ")):
+                visit(path.parent / line.split(maxsplit=1)[1], (*parents, path))
+                continue
+            source = f"{label}:{number}"
+            match = re.fullmatch(r"([\w.-]+)\s*==\s*([\w.+!-]+)", line)
+            if not match:
+                errors.append(f"Unpinned dependency in {source}: {line}")
+                continue
+            name = re.sub(r"[-_.]+", "-", match[1]).lower()
+            version = match[2]
+            previous, origin = pins.setdefault(name, (version, source))
+            if previous != version:
+                errors.append(f"Version mismatch for {name}: {origin} has {previous}, {source} has {version}")
 
-    try:
-        ml_deps = parse_requirements(ml_req)
-        ds_deps = parse_requirements(ds_req)
-    except ValueError as exc:
-        errors.append(str(exc))
-        return errors
-
-    for pkg, ds_ver in ds_deps.items():
-        if pkg in ml_deps and ml_deps[pkg] != ds_ver:
-            errors.append(
-                f"Version mismatch for {pkg}: ml/requirements.txt has {ml_deps[pkg]}, "
-                f"requirements-datasets.txt has {ds_ver}"
-            )
+    for filename in ("ml/requirements.txt", "requirements-datasets.txt", "imagery/requirements.txt"):
+        visit(root / filename)
     return errors
 
 
@@ -85,22 +90,32 @@ def check_docs_and_benchmarks(repo_root: Path) -> List[str]:
     if "Benchmark results cannot establish accuracy at the Brazilian sites" not in rm_text:
         errors.append("README.md missing Brazilian site benchmark disclaimer")
 
-    # Cross-check benchmark JSONs if present
-    json_candidates = [
-        repo_root / "ml" / "forest_change_v1.json",
-        repo_root / "backend" / "forest_change_benchmark.json",
-        repo_root / "build" / "ml_benchmark" / "forest_change_p3t4.json",
-    ]
-    for jpath in json_candidates:
-        if not jpath.exists():
-            continue
+    # Validate the actual API projection against the frozen confusion counts.
+    try:
+        reference = checked_reference(repo_root)
+    except (OSError, ValueError) as exc:
+        errors.append(f"Invalid benchmark release: {exc}")
+    else:
+        labels = {"rgb_diff_baseline": "RGB difference", "siamese_unet_resnet34": "Siamese U-Net"}
+        rows = [[cell.strip() for cell in line.strip("|").split("|")]
+                for line in rm_text.splitlines() if line.startswith("|")]
+        for model in reference.models:
+            label = labels[model.model_name]
+            values = (model.decision_threshold, model.iou, model.precision, model.recall,
+                      model.f1, model.false_positive_rate)
+            matches = [row[1:] for row in rows if row[0] == label]
+            try:
+                if len(matches) != 1 or tuple(map(float, matches[0])) != values:
+                    errors.append(f"README.md benchmark mismatch for {label}")
+            except ValueError:
+                errors.append(f"README.md invalid benchmark numbers for {label}")
+
+    evaluation = repo_root / "build/ml_benchmark/forest_change_p3t4.json"
+    if evaluation.is_file():
         try:
-            data = json.loads(jpath.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            errors.append(f"Invalid JSON in {jpath.relative_to(repo_root)}: {exc}")
-            continue
-        if not isinstance(data, dict):
-            errors.append(f"Expected JSON object in {jpath.relative_to(repo_root)}")
+            check_evaluation(load_release(repo_root / "ml/forest_change_v1.json"), evaluation.read_bytes())
+        except (OSError, ValueError) as exc:
+            errors.append(f"Invalid evaluation evidence: {exc}")
 
     # Ensure measured CPU benchmark numbers in MODEL_CARD.md are present
     expected_measured_numbers = ["4.83", "262.26", "231,273", "219,846", "126,509", "212,042"]

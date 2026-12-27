@@ -16,6 +16,7 @@ API_CONTRACT_VERSION = "1.0.0"
 FROZEN_API_ROUTES: dict[str, tuple[str, ...]] = {
     "/health": ("GET",),
     "/api/meta/contract": ("GET",),
+    "/api/meta/diagnostics": ("GET",),
     "/api/alerts/group": ("POST",),
     "/api/cases": ("GET",),
     "/api/cases/ingest": ("POST",),
@@ -47,6 +48,7 @@ FROZEN_REQUIRED_MODELS: tuple[str, ...] = (
     "GridSpec",
     "ImageryMetrics",
     "PriorityBreakdownItem",
+    "RuntimeDiagnosticsResponse",
     "SourceAlertRecord",
 )
 

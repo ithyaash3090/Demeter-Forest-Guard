@@ -30,7 +30,7 @@ PHASE1_GRID_PRESETS: dict[str, dict[str, object]] = {
         "pixel_size_m": 10.0,
     },
     "BR051": {
-        "crs": "EPSG:32721",
+        "crs": "EPSG:32720",
         "size": (256, 256),
         "pixel_size_m": 10.0,
     },

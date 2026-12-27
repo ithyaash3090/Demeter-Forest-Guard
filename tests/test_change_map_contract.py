@@ -38,14 +38,15 @@ class ChangeMapContractTests(unittest.TestCase):
     def test_br051_json_round_trip(self) -> None:
         contract = build_default_uncalibrated_contract(
             "BR051",
-            crs="EPSG:32721",
+            crs="EPSG:32720",
             size=(256, 256),
             pixel_size_m=10.0,
-            transform=(10.0, 0.0, 500000.0, 0.0, -10.0, 9500000.0),
+            transform=(10.0, 0.0, 381920.0, 0.0, -10.0, 8943720.0),
         )
         payload = json.loads(contract.model_dump_json())
         restored = ChangeMapContract.model_validate(payload)
         self.assertEqual(restored, contract)
+        self.assertEqual(restored.grid.crs, PHASE1_GRID_PRESETS["BR051"]["crs"])
 
     def test_unavailable_confidence_rejects_calibrated_score_type(self) -> None:
         with self.assertRaises(ValidationError):
