@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ChangeResult, ModelOverlay } from "./ChangeResult";
+import type { Run } from "./predictions";
 import { readSignal } from "./caseApi";
-import { dateLabel, isArchiveSite, roles, type Observation, type Role } from "./sites";
+import { dateLabel, roles, type Observation, type Role, type SiteId } from "./sites";
 
 const labels = { A: "Baseline", B: "Comparison", C: "Follow-up" };
 const baseLayers = {
@@ -62,14 +64,16 @@ function checkedFollowup(series: Preview[], frames: readonly Observation[], pixe
   return { ...c.followup, threshold: b.threshold };
 }
 
-export function ImageInspection({ caseId, frames }: { caseId: string; frames: readonly Observation[] }) {
+export function ImageInspection({ caseId, frames, run }: { caseId: SiteId; frames: readonly Observation[]; run?: Run | null }) {
   const [role, setRole] = useState<Role>("A");
+  const [showPrediction, setShowPrediction] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [previews, setPreviews] = useState<Preview[] | null>(null);
+  const [manifest, setManifest] = useState<{ frames: Preview[]; sha256?: Record<string, string> } | null>(null);
+  const previews = manifest?.frames ?? null;
   const folder = `${import.meta.env.BASE_URL}evidence/${encodeURIComponent(caseId)}`;
 
   useEffect(() => {
-    setPreviews(null);
+    setManifest(null);
     const controller = new AbortController();
     void (async () => {
       try {
@@ -80,15 +84,19 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
         if (!response.ok) throw new Error("Preview index unavailable");
         const data = await response.json();
         if (!controller.signal.aborted) {
-          setPreviews(data?.case_id === caseId && Array.isArray(data.frames) ? data.frames : []);
+          setManifest(data?.case_id === caseId && Array.isArray(data.frames) ? data : { frames: [] });
         }
       } catch {
-        if (!controller.signal.aborted) setPreviews([]);
+        if (!controller.signal.aborted) setManifest({ frames: [] });
       }
     })();
     return () => controller.abort();
   }, [caseId, folder, attempt]);
 
+  const entry = run?.sites[caseId];
+  const matchesInputs = entry && previews?.length === 3 && previews.every((item, i) =>
+    item?.role === entry.frames[i].role && item.acquired === entry.frames[i].acquired &&
+    item.stac_id === entry.frames[i].stac_id && manifest?.sha256?.[item.layers?.image ?? ""] === entry.images[i]);
   const frame = frames.find(entry => entry.role === role);
   const matches = previews?.filter(entry => entry?.role === role && frame &&
     entry.acquired === frame.acquired && entry.stac_id === frame.stac_id);
@@ -101,7 +109,7 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
         {frames.map(entry => (
           <label key={entry.role}>
             <input type="radio" name={`acquisition-${caseId}`} value={entry.role}
-              checked={role === entry.role} onChange={() => setRole(entry.role)} />
+              checked={role === entry.role} onChange={() => { setShowPrediction(false); setRole(entry.role); }} />
             <span>{entry.role} · {labels[entry.role]}
               <time dateTime={entry.acquired}>{dateLabel(entry.acquired)}</time>
             </span>
@@ -116,18 +124,24 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
         </div>
       )}
       {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} caseId={caseId} folder={folder} preview={preview}
-        series={previews} frames={frames}
+        series={previews} frames={frames} run={matchesInputs ? run : null} startWithMask={showPrediction}
+        compare={() => { setShowPrediction(true); setRole("B"); }}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
-  caseId: string; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
+function PreviewLayers({ caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask }: {
+  startWithMask: boolean; run?: Run | null; compare: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
 }) {
   const [enabled, setEnabled] = useState<Layer[]>(["image"]);
   const [failed, setFailed] = useState<Layer[]>([]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [show, setShow] = useState(startWithMask);
+  const [maskError, setMaskError] = useState(false);
+  const failedMask = useCallback(() => { setShow(false); setMaskError(true); }, []);
+  const entry = run?.sites[caseId];
+  const matched = size && size.width === entry?.width && size.height === entry.height;
   const available = Object.keys(layers) as Layer[];
   const noImage = failed.includes("image");
   const outline = enabled.includes("outline") && !failed.includes("outline");
@@ -140,8 +154,10 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
       (layer !== "image" && !size) || failed.includes(layer);
     return <label key={layer}>
       <input type="checkbox" disabled={disabled} checked={!disabled && enabled.includes(layer)}
-        onChange={event => setEnabled(event.target.checked
-          ? [...enabled, layer] : enabled.filter(item => item !== layer))} />
+        onChange={event => {
+          setShow(false);
+          setEnabled(event.target.checked ? [...enabled, layer] : enabled.filter(item => item !== layer));
+        }} />
       {count !== undefined && <span className={`pixel-key ${layer}`} aria-hidden="true" />}
       {layers[layer]}{" "}
       {count !== undefined && <strong>{count.toLocaleString("en")}</strong>}
@@ -163,6 +179,9 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
               style={{ visibility: enabled.includes("image") ? "visible" : "hidden" }}
               onLoad={event => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
               onError={() => setFailed(items => [...items, "image"])} />
+            {matched && entry && show && preview.role !== "A" && <ModelOverlay
+              url={`${folder}/model-${preview.role}.png`} checksum={entry.masks[preview.role === "B" ? 0 : 1]}
+              entry={entry} failed={failedMask} />}
             {size && available.filter(layer => layer !== "image" && enabled.includes(layer) && !failed.includes(layer)).map(layer => (
               <img className="preview-overlay" key={layer} src={`${folder}/${preview.layers[layer]}`} alt={layers[layer]}
                 onLoad={event => {
@@ -180,6 +199,15 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
         <figcaption>Contains modified Copernicus Sentinel data · {preview.acquired.slice(0, 4)}</figcaption>
       </figure>
       <div>
+        {!noImage && size && (matched && entry && run
+          ? <ChangeResult caseId={caseId} entry={entry} run={run} role={preview.role} show={show} compare={compare}
+              toggle={value => { setEnabled(["image"]); setMaskError(false); setShow(value); }} />
+          : <p role="status">No verified model result. RGB comparison only.</p>)}
+        {maskError && <p role="alert">Could not verify this model mask.</p>}
+        {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
+        <details className="image-tools">
+        <summary>Image quality and RGB layers</summary>
+        <p>Sentinel-2 scene classification for this date</p>
         <dl className="scene-quality">
           <div><dt>Usable tile</dt><dd>{fraction(preview.usable_fraction)}</dd></div>
           <div><dt>Cloud cover</dt><dd>{fraction(preview.cloud_fraction)}</dd></div>
@@ -187,9 +215,8 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
             Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
             ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
         </dl>
-        {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date. Wait for clearer imagery.</p>}
         <fieldset className="layer-controls">
-          <legend>Layers</legend>
+          <legend>Reference layers</legend>
           {(Object.keys(baseLayers) as Layer[])
             .filter(layer => layer !== "fire" || preview.layers.fire)
             .filter(layer => preview.role !== "A" || (layer !== "outline" && layer !== "heatmap"))
@@ -208,13 +235,13 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
             <button type="button" onClick={onRetry}>Reload imagery</button>
           </div>
         )}
+        </details>
       </div>
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
-      {result && <section className="rgb-followup" aria-label="Three-date RGB comparison">
+      {result && <details className="rgb-tools"><summary>RGB baseline comparison</summary>
+      <section className="rgb-followup" aria-label="Three-date RGB comparison">
         <h3>Three-date RGB comparison</h3>
-        <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. {isArchiveSite(caseId)
-            ? "The review queue uses these counts. They measure colour change, not calibrated confidence."
-            : "These counts are separate from the simulated case and do not change its priority."}</p>
+        <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. These are colour differences, separate from the trained model.</p>
         <dl>
           <div><dt>Usable on A and B</dt><dd>{fraction(result.usable_ab / result.total)}</dd></div>
           <div><dt>Visible at C</dt><dd>{result.flagged
@@ -234,7 +261,7 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
           {result.visible > 0 && control("below", result.visible - result.persistent)}
           {control("obscured", result.flagged - result.visible)}
         </fieldset>}
-      </section>}
+      </section></details>}
     </div>
   );
 }

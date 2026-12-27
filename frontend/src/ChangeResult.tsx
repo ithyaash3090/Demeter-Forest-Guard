@@ -1,0 +1,90 @@
+import { useEffect, useState } from "react";
+import type { Prediction, Run } from "./predictions";
+import type { Role } from "./sites";
+
+const count = (n: number) => n.toLocaleString("en");
+
+export function ModelOverlay({ url, checksum, entry, failed }: {
+  url: string; checksum: string; entry: Prediction; failed: () => void;
+}) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = "";
+    void (async () => {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) });
+        if (!response.ok) throw new Error("Cannot retrieve mask");
+        const bytes = await response.arrayBuffer();
+        const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        if (Array.from(hash, b => b.toString(16).padStart(2, "0")).join("") !== checksum) {
+          throw new Error("Stale mask");
+        }
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+        setSrc(objectUrl);
+      } catch {
+        if (!controller.signal.aborted) failed();
+      }
+    })();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, checksum, failed]);
+
+  return src ? <img className="preview-overlay" alt="Predicted change mask" src={src} onError={failed}
+    onLoad={({ currentTarget: img }) => {
+      if (img.naturalWidth !== entry.width || img.naturalHeight !== entry.height) failed();
+      else img.style.visibility = "visible";
+    }} /> : null;
+}
+
+export function ChangeResult({ caseId, run, entry, role, show, toggle, compare }: {
+  caseId: string; run: Run; entry: Prediction; role: Role; show: boolean;
+  toggle: (checked: boolean) => void; compare: () => void;
+}) {
+  const { total, flagged, visible, persistent, usable_ab, usable_ac, changed_ac } = entry.counts;
+  const latest = role === "C";
+  const changed = latest ? changed_ac : flagged;
+  const compared = latest ? usable_ac : usable_ab;
+  const snapshot = {
+    case_id: caseId, evidence_version: entry.version, frames: entry.frames,
+    model: run.model, model_sha256: run.model_sha256, dataset_revision: run.dataset_revision,
+    threshold: run.threshold, threshold_source: run.threshold_source, confidence_available: false,
+    rgb_sha256: entry.images, mask_sha256: entry.masks, width: entry.width, height: entry.height,
+    counts: { ...entry.counts, flagged: usable_ab ? flagged : null,
+      changed_ac: usable_ac ? changed_ac : null, persistent: visible ? persistent : null },
+    scope: "Predicted image change only. No field-verified loss labels for these sites.",
+  };
+  return (
+    <section className="change-result" aria-label="Model prediction">
+      <h3>Predicted change · A to {latest ? "C" : "B"}</h3>
+      {compared ? <>
+        <p><strong>{count(changed)}</strong> of {count(compared)} pixels flagged</p>
+        {changed === 0 && <p>An empty mask cannot rule out change.</p>}
+        {compared < total && <p>{count(total - compared)} pixels excluded for image quality.</p>}
+      </> : <p>No usable comparison for this date.</p>}
+      {flagged > 0 && <p>{visible
+        ? `${count(persistent)} of ${count(visible)} visible pixels flagged at B were flagged again at C.`
+        : "Follow-up unavailable for the flagged pixels."}</p>}
+      {role === "A" && !compared ? null : role === "A" ? <button type="button" onClick={compare}>View predicted change</button>
+        : compared > 0 && <label className="mask-control">
+          <input type="checkbox" checked={show} onChange={e => toggle(e.target.checked)} />
+          Show predicted change
+        </label>}
+      {show && <p>Orange marks model flags. Shaded pixels were excluded.</p>}
+      <small>Multiscale detector · Image change alone cannot confirm forest loss.</small>
+      <details>
+        <summary>Model details</summary>
+        <p>Forest-Change · Gradient boosted trees · Validation threshold {run.threshold}</p>
+        <p>Each comparison uses baseline A. Only valid 49 × 49 pixel windows are scored. Accuracy at these sites is unknown.</p>
+        <a download={`Demeter-${caseId}-prediction.json`}
+          href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(snapshot, null, 2))}`}>
+          Download model result
+        </a>
+        <p>Model SHA-256 · <code>{run.model_sha256}</code></p>
+      </details>
+    </section>
+  );
+}

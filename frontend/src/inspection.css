@@ -51,3 +51,15 @@
   .dates label:has(:checked) { border: 2px solid Highlight; }
   .dates label:focus-within { outline-color: Highlight; }
 }
+
+.change-result { padding-bottom: 14px; }
+.change-result h3 { margin: 0; font-size: 15px; }
+.change-result p strong { color: var(--pine); font-size: 24px; font-variant-numeric: tabular-nums; }
+.change-result small { display: block; margin: 12px 0; color: var(--muted); line-height: 1.5; }
+.change-result button, .mask-control { margin-top: 14px; font-size: 14px; font-weight: 600; }
+.change-result a { display: inline-block; color: var(--pine); font-size: 14px; margin-top: 10px; }
+.change-result button { background: var(--pine); color: white; border-radius: 8px; border: 0; padding: 11px 14px; }
+.mask-control { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.mask-control:has(:checked) { background: #fff0d5; border-color: #cc8721; }
+.image-tools .scene-quality { flex-wrap: wrap; gap: 14px; }
+.rgb-tools { grid-column: 1 / -1; }

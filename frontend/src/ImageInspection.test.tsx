@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ImageInspection } from "./ImageInspection";
-import type { Observation } from "./sites";
+import type { Run } from "./predictions";
+import { type Observation, sites } from "./sites";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -35,6 +36,7 @@ it("uses separate visibility and persistence denominators and isolates layers to
   const user = await inspectFollowup();
   expect(screen.getByText("8 of 10 · 80%")).toBeTruthy();
   expect(screen.getByText("75%")).toBeTruthy();
+  await user.click(screen.getByText("RGB baseline comparison"));
   const toggle = screen.getByRole("checkbox", { name: /Still above threshold 6/ });
   toggle.focus();
   await user.keyboard(" ");
@@ -87,6 +89,7 @@ it("switches aligned acquisition previews and rejects a mismatched source scene"
   await user.click(screen.getByRole("radio", { name: /B · Comparison/ }));
   expect(screen.queryByAltText("Baseline satellite RGB preview")).toBeNull();
   expect(screen.getByAltText("Comparison satellite RGB preview").getAttribute("src")).toBe("/evidence/BR051/B.png");
+  await user.click(screen.getByText("Image quality and RGB layers"));
   expect((screen.getByRole("checkbox", { name: /Cloud mask/ }) as HTMLInputElement).disabled).toBe(true);
   await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
   expect(screen.queryByAltText("Follow-up satellite RGB preview")).toBeNull();
@@ -116,6 +119,7 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   expect(screen.getByText("2621.44 ha")).toBeTruthy();
   screen.getByRole("radio", { name: /A · Baseline/ }).focus();
   await user.keyboard("{ArrowRight}");
+  await user.click(screen.getByText("Image quality and RGB layers"));
   expect(screen.getByRole("checkbox", { name: /Change outline/ })).toBeTruthy();
   expect(screen.getByText("Usable area").nextElementSibling?.textContent).toBe("Unavailable");
   const image = screen.getByAltText("Comparison satellite RGB preview");
@@ -136,6 +140,7 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   expect(screen.getByText(/No usable pixels/)).toBeTruthy();
   expect(screen.getByText("99.8%")).toBeTruthy();
   expect(screen.queryByText(/did not match the image dimensions/)).toBeNull();
+  await user.click(screen.getByText("Image quality and RGB layers"));
   expect((screen.getByRole("checkbox", { name: /Heatmap/ }) as HTMLInputElement).disabled).toBe(true);
 });
 
@@ -169,4 +174,37 @@ it("recovers both an unavailable index and a broken image on the chosen date", a
   await user.click(screen.getByRole("button", { name: "Retry imagery" }));
   expect((await screen.findByAltText(alt)).getAttribute("src")).toBe("/evidence/BR051/B.png");
   expect(api).toHaveBeenCalledTimes(3);
+});
+
+it.each([true, false])("shows model output only for matching RGB hashes (%s)", async (matched) => {
+  const { frames, version } = sites.BR021;
+  const hash = "a".repeat(64);
+  const run = {
+    model: "forest-change-multiscale-v1", model_sha256: hash, threshold: 0.3,
+    sites: { BR021: { frames, version, images: [hash, hash, hash], masks: [hash, hash],
+      width: 10, height: 10, counts: { total: 100, usable_ab: 90, usable_ac: 80, flagged: 10,
+        visible: 8, persistent: 6, changed_ac: 17 } } },
+  } as unknown as Run;
+  vi.stubGlobal("fetch", async () => Response.json({
+    case_id: "BR021", sha256: { "A.png": hash, "B.png": hash, "C.png": matched ? hash : "stale" },
+    frames: frames.map(f => ({ ...f, layers: { image: `${f.role}.png` } })),
+  }));
+  render(<ImageInspection caseId="BR021" frames={frames} run={run} />);
+  const image = await screen.findByAltText("Baseline satellite RGB preview");
+  Object.defineProperties(image, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+  fireEvent.load(image);
+  if (!matched) {
+    expect(screen.queryByRole("region", { name: "Model prediction" })).toBeNull();
+    expect(screen.getByText(/No verified model result/)).toBeTruthy();
+    return;
+  }
+  const panel = screen.getByRole("region", { name: "Model prediction" });
+  expect(panel.textContent).toContain("10 of 90 pixels flagged");
+  expect(panel.textContent).toContain("6 of 8 visible");
+  await userEvent.click(screen.getByText("Model details"));
+  const link = screen.getByRole("link", { name: "Download model result" });
+  const data = JSON.parse(decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? ""));
+  expect(data.counts).toEqual(run.sites.BR021.counts);
+  expect(data.confidence_available).toBe(false);
+  expect(data.case_id).toBe("BR021");
 });
