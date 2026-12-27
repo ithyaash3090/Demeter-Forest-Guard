@@ -41,12 +41,14 @@ from .models import (
     FiveCaseStatusItem,
     FrozenApiContractResponse,
     HandoverManifestBundleResponse,
+    RankingStressReport,
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
 )
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
 from .qa_runner import run_clean_db_route_regression
 from .schema_freeze import API_CONTRACT_VERSION, get_frozen_contract_summary
+from .stress_test import run_ranking_stability_stress_test
 
 OPENAPI_TAGS = [
     {"name": "health", "description": "Service liveness and storage readiness probes."},
@@ -266,6 +268,18 @@ def create_app(
     )
     def get_clean_db_qa_report(seed_defaults: bool = Query(default=False)) -> CleanDbQaReport:
         return run_clean_db_route_regression(seed_defaults=seed_defaults)
+
+    @app.get(
+        "/api/pipeline/stress-report",
+        response_model=RankingStressReport,
+        tags=["pipeline"],
+        summary="Stress-test DBSCAN clustering and multi-site ranking stability after 5 cases pass",
+    )
+    def get_stress_report(
+        sites: int = Query(default=12, ge=4, le=40),
+        alerts: int = Query(default=120, ge=20, le=500),
+    ) -> RankingStressReport:
+        return run_ranking_stability_stress_test(site_count=sites, alert_count=alerts)
 
     @app.get(
         "/api/cases/{case_id}/ledger",
