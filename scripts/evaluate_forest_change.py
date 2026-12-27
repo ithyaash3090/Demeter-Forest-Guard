@@ -1,4 +1,4 @@
-"""CLI wrapper to run the Phase 3 Task 4 held-out Forest-Change benchmark."""
+"""Run the frozen v1 protocol or use the opt-in v2 lock and test commands."""
 
 from __future__ import annotations
 
@@ -13,4 +13,8 @@ if str(REPO_ROOT) not in sys.path:
 from ml.evaluation import main
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["v2"]:
+        from ml.benchmark_v2 import main as benchmark_v2
+
+        raise SystemExit(benchmark_v2(sys.argv[2:]))
     raise SystemExit(main())
