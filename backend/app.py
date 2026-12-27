@@ -16,13 +16,25 @@ from .db import (
     get_connection,
     get_decision_audit_history,
     init_db,
+    list_case_predictions,
     list_cases,
+    list_reviewer_feedback,
+    record_case_prediction,
     record_decision,
+    record_reviewer_feedback,
     seed_default_cases,
 )
 from .diagnostics import configure_cors, get_live_runtime_diagnostics
 from .error_handlers import register_error_handlers
 from .exports import build_case_export, render_case_handover_html, safe_export_stem
+from .external_alerts import (
+    FEED_PERMISSIONS,
+    fetch_with_retry_and_credentials,
+    list_case_external_alerts,
+    normalize_deter_record,
+    normalize_glad_radd_record,
+    reconcile_external_alerts,
+)
 from .hygiene import run_reproducible_startup_check
 from .ledger import build_five_case_handover_bundle, record_and_verify_case_ledger
 from .models import (
@@ -33,12 +45,16 @@ from .models import (
     CaseExportResponse,
     CaseIngestRequest,
     CaseLedgerIntegrityResponse,
+    CasePredictionCreateRequest,
+    CasePredictionRecord,
     CaseReceiptAuditResponse,
     CasesListResponse,
     CleanDbQaReport,
     DecisionAuditHistoryResponse,
     DecisionCreateRequest,
     DecisionRecord,
+    ExternalAlertImportRequest,
+    ExternalAlertImportResponse,
     FinalReleaseSignoffReport,
     FiveCasesReadinessResponse,
     FiveCaseStatusItem,
@@ -46,6 +62,8 @@ from .models import (
     HandoverManifestBundleResponse,
     RankingStressReport,
     RehearsalStabilityReport,
+    ReviewerFeedbackRecord,
+    ReviewerFeedbackRequest,
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
     StartupPreflightReport,
@@ -54,6 +72,7 @@ from .models import (
     SyncCheckpointRecord,
     SyncCheckpointRequest,
 )
+from .operations import evaluate_feed_freshness
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
 from .qa_runner import run_clean_db_route_regression
 from .receipts import (
@@ -473,10 +492,16 @@ def create_app(
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
             case = get_case_detail(conn, case_id)
-        if case is None:
-            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+            if case is None:
+                raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+            feedback = list_reviewer_feedback(conn, case_id)
+            predictions = list_case_predictions(conn, case_id)
 
-        payload = build_case_export(case)
+        payload = build_case_export(
+            case,
+            reviewer_feedback=feedback,
+            predictions=predictions,
+        )
         safe_stem = safe_export_stem(case.case_id)
         if format == "html":
             html_doc = render_case_handover_html(payload)
@@ -493,6 +518,126 @@ def create_app(
                 "Content-Disposition": f'inline; filename="{safe_stem}-handover.json"'
             },
         )
+
+    @app.post(
+        "/api/cases/{case_id}/predictions",
+        response_model=CasePredictionRecord,
+        status_code=201,
+        tags=["cases"],
+        summary="Attach a versioned model prediction without altering imagery evidence or decisions",
+        responses={404: {"description": "Case not found"}, 409: {"description": "Evidence version conflict"}},
+    )
+    def post_case_prediction(case_id: str, payload: CasePredictionCreateRequest) -> CasePredictionRecord:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            try:
+                saved = record_case_prediction(conn, case_id, payload)
+            except DecisionConflictError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if saved is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return saved
+
+    @app.get(
+        "/api/cases/{case_id}/predictions",
+        response_model=list[CasePredictionRecord],
+        tags=["cases"],
+        summary="List stored model predictions separately from imagery observations",
+    )
+    def get_case_predictions(case_id: str) -> list[CasePredictionRecord]:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return list_case_predictions(conn, case_id)
+
+    @app.post(
+        "/api/alerts/external/import",
+        response_model=ExternalAlertImportResponse,
+        tags=["clustering"],
+        summary="Reconcile INPE DETER, GLAD, or RADD alerts idempotently with revision history",
+    )
+    def import_external_alerts(payload: ExternalAlertImportRequest) -> ExternalAlertImportResponse:
+        fetch_outcome = fetch_with_retry_and_credentials(
+            feed_name=payload.feed_name,
+            api_key=payload.api_key,
+            fetcher=lambda: payload.records,
+        )
+        if fetch_outcome["status"] != "ok":
+            return ExternalAlertImportResponse(
+                feed_name=payload.feed_name,
+                status=fetch_outcome["status"],
+                inserted=0,
+                revised=0,
+                unchanged=0,
+                total_processed=0,
+                provider_permission=fetch_outcome["provider_permission"],
+                error=fetch_outcome["error"],
+            )
+        normalized = [
+            normalize_deter_record(rec, case_id=payload.case_id)
+            if payload.feed_name == "INPE_DETER"
+            else normalize_glad_radd_record(payload.feed_name, rec, case_id=payload.case_id)
+            for rec in fetch_outcome["records"]
+        ]
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            counts = reconcile_external_alerts(conn, normalized)
+        return ExternalAlertImportResponse(
+            feed_name=payload.feed_name,
+            status="ok",
+            inserted=counts["inserted"],
+            revised=counts["revised"],
+            unchanged=counts["unchanged"],
+            total_processed=counts["total_processed"],
+            provider_permission=FEED_PERMISSIONS[payload.feed_name],
+            error=None,
+        )
+
+    @app.get(
+        "/api/cases/{case_id}/external-alerts",
+        tags=["clustering"],
+        summary="Read reconciled INPE DETER, GLAD, and RADD external alerts for a case",
+    )
+    def get_case_external_alerts(case_id: str) -> list[dict]:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return list_case_external_alerts(conn, case_id)
+
+    @app.get(
+        "/api/pipeline/operations-status",
+        tags=["pipeline"],
+        summary="Check resumable feed refresh cursors, blocked feeds, and stale-feed alerts",
+    )
+    def get_operations_status(stale_after_hours: int = Query(default=24, ge=1)) -> dict:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return evaluate_feed_freshness(conn, stale_after_hours=stale_after_hours)
+
+    @app.post(
+        "/api/cases/{case_id}/feedback",
+        response_model=ReviewerFeedbackRecord,
+        status_code=201,
+        tags=["decisions"],
+        summary="Record reviewer impression separate from ML training labels",
+        responses={404: {"description": "Case not found"}},
+    )
+    def post_case_feedback(case_id: str, payload: ReviewerFeedbackRequest) -> ReviewerFeedbackRecord:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            saved = record_reviewer_feedback(conn, case_id, payload)
+        if saved is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return saved
+
+    @app.get(
+        "/api/cases/{case_id}/feedback",
+        response_model=list[ReviewerFeedbackRecord],
+        tags=["decisions"],
+        summary="List reviewer corrections kept strictly separate from training labels",
+    )
+    def get_case_feedback(case_id: str) -> list[ReviewerFeedbackRecord]:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return list_reviewer_feedback(conn, case_id)
 
     return app
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CaseRecord } from "./caseApi";
 import type { Decision } from "./decisions";
+import type { ReviewerFeedbackEntry } from "./reportFiles";
 import { loadReport } from "./reportFiles";
 import "./handover.css";
 
@@ -10,6 +11,7 @@ interface Props {
   record: CaseRecord;
   rows: readonly Decision[];
   disabled: boolean;
+  feedback?: readonly ReviewerFeedbackEntry[];
 }
 
 function triggerDownload(record: CaseRecord, format: "html" | "json", content: string) {
@@ -21,7 +23,7 @@ function triggerDownload(record: CaseRecord, format: "html" | "json", content: s
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export function Handover({ record, rows, disabled }: Props) {
+export function Handover({ record, rows, disabled, feedback = [] }: Props) {
   const [open, setOpen] = useState(false);
   const [downloading, setDownloading] = useState<"html" | "json" | null>(null);
   const [error, setError] = useState("");
@@ -38,7 +40,7 @@ export function Handover({ record, rows, disabled }: Props) {
     setDownloading(format);
     setError("");
     try {
-      const files = await loadReport(record, rows, AbortSignal.timeout(15000));
+      const files = await loadReport(record, rows, AbortSignal.timeout(15000), feedback);
       triggerDownload(record, format, files[format]);
     } catch {
       setError("Could not verify this report. Reload the case and check its history.");
@@ -63,13 +65,13 @@ export function Handover({ record, rows, disabled }: Props) {
       </div>
       {error && <p role="alert">{error}</p>}
       {open && createPortal(
-        <Preview record={record} rows={rows} onClose={closePreview} />, document.body,
+        <Preview record={record} rows={rows} feedback={feedback} onClose={closePreview} />, document.body,
       )}
     </>
   );
 }
 
-function Preview({ record, rows, onClose }: Omit<Props, "disabled"> & { onClose: () => void }) {
+function Preview({ record, rows, feedback = [], onClose }: Omit<Props, "disabled"> & { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [format, setFormat] = useState<"html" | "json">("html");
   const [files, setFiles] = useState<Awaited<ReturnType<typeof loadReport>> | null>(null);
@@ -79,11 +81,11 @@ function Preview({ record, rows, onClose }: Omit<Props, "disabled"> & { onClose:
     dialog.current?.showModal();
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
-    void loadReport(record, rows, signal).then(setFiles, () => {
+    void loadReport(record, rows, signal, feedback).then(setFiles, () => {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [record, rows]);
+  }, [record, rows, feedback]);
 
   function download() {
     if (!files) return;

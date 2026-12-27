@@ -47,6 +47,7 @@ export interface CaseRecord {
     hold_reasons: string[];
   } | null;
   calibrated_confidence?: number | null;
+  confidence_note?: string | null;
   model_score?: number | null;
   frames?: { role: string; acquired: string; stac_id: string | null }[];
   decisions?: unknown[];

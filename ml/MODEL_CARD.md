@@ -5,6 +5,7 @@ This model card documents the machine-learning and baseline change-detection mod
 See also:
 - [Local Calibration & Release-Gate Model Card](LOCAL_CALIBRATION_MODEL_CARD.md)
 - [Dataset Permissions & Scope Audit](DATASET_PERMISSIONS.md)
+- [Blinded Validation & Small-Clearing Audit](BLINDED_VALIDATION.md)
 - [Forest-Change CPU Benchmark](CPU_BENCHMARK.md)
 - [Project README](../README.md#evidence-and-limits)
 

@@ -1,0 +1,204 @@
+.forest {
+	color: #153c30;
+	line-height: 1.5;
+}
+.forest .masthead {
+	gap: 20px;
+	color: white;
+}
+.forest .masthead > span:last-child {
+	margin-left: auto;
+	font-size: 13px;
+}
+.forest main {
+	display: grid;
+	grid-template-columns: 276px minmax(0, 1fr);
+	max-width: 1500px;
+	margin: auto;
+}
+.forest aside,
+.forest article {
+	padding: 22px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.forest aside {
+	display: flex;
+	flex-direction: column;
+	height: calc(100dvh - 60px);
+	position: sticky;
+	top: 0;
+	background: white;
+}
+.forest article {
+	padding: clamp(18px, 3vw, 48px);
+}
+.forest h1 {
+	font-size: 28px;
+	letter-spacing: -1px;
+}
+.forest h2 {
+	font-size: 19px;
+	margin: 12px 0 4px;
+}
+.forest p,
+.forest footer {
+	margin: 10px 0;
+	font-size: 14px;
+}
+.forest footer,
+.forest small {
+	color: #496357;
+	font-size: 12px;
+}
+.forest button,
+.forest select,
+.forest input,
+.forest textarea {
+	display: block;
+	background: white;
+	border: 1px solid #cbdad0;
+	border-radius: 9px;
+	font: inherit;
+	font-size: 14px;
+	padding: 10px;
+	margin: 6px 0;
+	min-width: 0;
+	max-width: 100%;
+	color: inherit;
+}
+.fdates button {
+	flex: 1;
+	padding: 7px 3px;
+	font-size: 13px;
+}
+.forest nav button {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 4px;
+	text-align: left;
+}
+.forest button:hover,
+.forest button[aria-pressed="true"],
+.forest button[type="submit"] {
+	background: #124937;
+	color: white;
+}
+.forest button:disabled {
+	opacity: 0.45;
+}
+.forest nav {
+	overflow: auto;
+}
+.forest nav small {
+	grid-column: 1 / -1;
+	color: inherit;
+}
+.fm,
+.fdates,
+.forest form {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin: 14px 0;
+}
+.fm > div {
+	flex: 1;
+	padding: 14px;
+	background: #e1eee4;
+	border-radius: 12px;
+	font-size: 13px;
+}
+.fm b {
+	display: block;
+	font-size: 20px;
+}
+.fgrid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.4fr) minmax(210px, 1fr);
+	gap: 24px;
+}
+.fphoto {
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: 12px;
+}
+.fphoto img {
+	position: absolute;
+	width: 100%;
+	height: 100%;
+	inset: 0;
+}
+.forest form textarea {
+	flex: 1;
+}
+.forest a {
+	color: #14684d;
+}
+@media (max-width: 820px) {
+	.forest main,
+	.fgrid {
+		display: block;
+	}
+	.forest aside {
+		position: static;
+		height: auto;
+		padding: 12px;
+	}
+	.forest nav {
+		display: flex;
+		gap: 5px;
+	}
+	.forest nav button {
+		min-width: 200px;
+	}
+	.forest .masthead > span:last-child {
+		display: none;
+	}
+	.forest form > * {
+		width: 100%;
+		flex: auto;
+	}
+	.fm b {
+		font-size: 15px;
+	}
+}
+@media print {
+	.forest main {
+		display: block;
+	}
+	.forest aside,
+	.forest form,
+	.forest button,
+	.forest article > a {
+		display: none;
+	}
+	.fphoto {
+		max-width: 350px;
+	}
+}
+
+.forest .cross-note {
+	background: #e5f4f3;
+	padding: 14px 18px;
+	border-left: 4px solid #087d80;
+	border-radius: 8px;
+	margin-bottom: 16px;
+}
+.forest .cross-note p {
+	margin: 6px 0;
+}
+.forest .fexports {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	margin: 10px 0;
+}
+.forest .ffdbk {
+	margin: 12px 0;
+	padding-top: 8px;
+	border-top: 1px dashed #cbdad0;
+}

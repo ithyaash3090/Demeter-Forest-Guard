@@ -301,6 +301,10 @@ class CaseExportResponse(BaseModel):
     exported_at: str
     case: CaseDetailResponse
     decision_history: list[DecisionRecord]
+    model_version: str | None = None
+    uncertainty_summary: str | None = None
+    exclusions: list[str] = Field(default_factory=list)
+    reviewer_feedback: list[ReviewerFeedbackRecord] = Field(default_factory=list)
     benchmark: ExportBenchmark | None = None
     disclaimer: str = (
         "Satellite observations and model/RGB scores support human triage only; "
@@ -727,3 +731,74 @@ class FinalReleaseSignoffReport(BaseModel):
     failed_gates: int = Field(ge=0)
     all_signed_off: bool
     gates: list[ReleaseGateCheck] = Field(default_factory=list)
+
+
+class CasePredictionCreateRequest(BaseModel):
+    """Separate model prediction submission decoupled from imagery observations."""
+
+    evidence_version: int = Field(ge=1)
+    model_name: str = Field(min_length=1)
+    model_version: str = Field(min_length=1)
+    raw_score: float = Field(ge=0.0, le=1.0)
+    calibrated_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    confidence_available: bool = False
+    provenance_id: str = Field(min_length=1)
+
+
+class CasePredictionRecord(CasePredictionCreateRequest):
+    """Stored append-only prediction tied to a specific case evidence version."""
+
+    prediction_id: int
+    case_id: str
+    recorded_at: str
+
+
+class ExternalAlertImportRequest(BaseModel):
+    """Normalized import request for INPE DETER, GLAD, or RADD external feeds."""
+
+    feed_name: Literal["INPE_DETER", "GLAD", "RADD"]
+    case_id: str | None = None
+    api_key: str | None = None
+    records: list[dict] = Field(default_factory=list)
+
+
+class ExternalAlertImportResponse(BaseModel):
+    """Idempotent external alert reconciliation outcome."""
+
+    feed_name: str
+    status: str
+    inserted: int = Field(ge=0)
+    revised: int = Field(ge=0)
+    unchanged: int = Field(ge=0)
+    total_processed: int = Field(ge=0)
+    provider_permission: str
+    error: str | None = None
+
+
+class ReviewerFeedbackRequest(BaseModel):
+    """Human impression/correction kept strictly separate from ML training labels."""
+
+    reviewer: str = Field(min_length=1)
+    classification: Literal[
+        "confirmed_forest_loss",
+        "seasonal_crops",
+        "burn_or_fire",
+        "regrowth",
+        "cloud_or_shadow_artifact",
+        "uncertain",
+    ]
+    notes: str = ""
+    evidence_version: int | None = Field(default=None, ge=1)
+
+
+class ReviewerFeedbackRecord(BaseModel):
+    """Persisted reviewer correction entry marked not_training_label=True."""
+
+    feedback_id: int
+    case_id: str
+    evidence_version: int
+    reviewer: str
+    classification: str
+    notes: str
+    not_training_label: bool = True
+    created_at: str
