@@ -190,3 +190,15 @@
 .forest .cross-note p {
 	margin: 6px 0;
 }
+.forest .fexports {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	margin: 10px 0;
+}
+.forest .ffdbk {
+	margin: 12px 0;
+	padding-top: 8px;
+	border-top: 1px dashed #cbdad0;
+}

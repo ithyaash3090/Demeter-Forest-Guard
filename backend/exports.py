@@ -13,10 +13,12 @@ from .db import get_case_detail, get_connection
 from .models import (
     CaseDetailResponse,
     CaseExportResponse,
+    CasePredictionRecord,
     DecisionRecord,
     ExportBenchmark,
     FrameRecord,
     PriorityBreakdownItem,
+    ReviewerFeedbackRecord,
     SourceAlertRecord,
 )
 
@@ -60,18 +62,94 @@ def utc_export_timestamp() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def _derive_model_version(
+    case: CaseDetailResponse,
+    predictions: list[CasePredictionRecord] | None = None,
+) -> str:
+    if predictions:
+        latest = predictions[-1]
+        return f"{latest.model_name}@{latest.model_version}"
+    if case.model_score is not None:
+        return "uncalibrated_change_score_fallback"
+    return "imagery_only"
+
+
+def _build_export_exclusions(case: CaseDetailResponse) -> list[str]:
+    metrics = case.metrics
+    exclusions: list[str] = []
+    if metrics.coverage_ab is not None and metrics.coverage_ab < 1.0:
+        excluded_ab = (1.0 - metrics.coverage_ab) * 100.0
+        exclusions.append(
+            f"A∩B tile exclusions: {excluded_ab:.1f}% masked by clouds, shadows, or nodata."
+        )
+    if metrics.flagged is not None and metrics.visible is not None:
+        if metrics.flagged > metrics.visible:
+            unobserved = metrics.flagged - metrics.visible
+            exclusions.append(
+                f"Follow-up visibility exclusions: {unobserved} flagged pixel(s) obscured in C (never counted as stable forest)."
+            )
+        elif metrics.flagged == 0:
+            exclusions.append(
+                "Zero flagged pixels in A∩B comparison; retained for explicit review rather than auto-dismissal."
+            )
+    elif metrics.flagged is not None and metrics.visible is None:
+        exclusions.append(
+            f"Follow-up C observation unavailable; {metrics.flagged} flagged pixel(s) awaiting clearer follow-up (never auto-dismissed)."
+        )
+    if case.missing_inputs:
+        exclusions.append(
+            f"Missing ranking inputs excluded from normalization: {', '.join(case.missing_inputs)}."
+        )
+    if case.coverage_breakdown and case.coverage_breakdown.hold_reasons:
+        for reason in case.coverage_breakdown.hold_reasons:
+            if reason not in exclusions:
+                exclusions.append(reason)
+    if not exclusions:
+        exclusions.append("No pixel or input exclusions reported in saved case metrics.")
+    return exclusions
+
+
+def _build_uncertainty_summary(
+    case: CaseDetailResponse,
+    model_version: str,
+) -> str:
+    parts: list[str] = []
+    if case.confidence_available and case.calibrated_confidence is not None:
+        parts.append(
+            f"Calibrated probability ({case.calibrated_confidence * 100.0:.1f}%) from {model_version}; threshold uncertainty remains outside the benchmark split."
+        )
+    else:
+        note = case.confidence_note or "Calibrated local confidence is unavailable; raw scores do not express probability."
+        parts.append(f"Uncalibrated indicator ({model_version}): {note}")
+    if case.hectares is None:
+        parts.append("Hectare estimate withheld because ground pixel scale is unverified.")
+    if case.queue_state != "ranked":
+        parts.append(f"Case is held in '{QUEUE_LABELS.get(case.queue_state, case.queue_state)}' due to evidence quality limits.")
+    return " ".join(parts)
+
+
 def build_case_export(
     case: CaseDetailResponse,
     *,
+    reviewer_feedback: list[ReviewerFeedbackRecord] | None = None,
+    predictions: list[CasePredictionRecord] | None = None,
     exported_at: str | None = None,
     disclaimer: str = DEFAULT_EXPORT_DISCLAIMER,
 ) -> CaseExportResponse:
     """Assemble the canonical JSON handover export payload for a case."""
     ordered_decisions = sorted(case.decisions, key=lambda item: item.decision_id)
+    ordered_feedback = sorted(reviewer_feedback or [], key=lambda item: item.feedback_id)
+    model_version = _derive_model_version(case, predictions)
+    exclusions = _build_export_exclusions(case)
+    uncertainty_summary = _build_uncertainty_summary(case, model_version)
     return CaseExportResponse(
         exported_at=exported_at or utc_export_timestamp(),
         case=case,
         decision_history=ordered_decisions,
+        model_version=model_version,
+        uncertainty_summary=uncertainty_summary,
+        exclusions=exclusions,
+        reviewer_feedback=ordered_feedback,
         benchmark=_REFERENCE.model_copy(deep=True),
         disclaimer=disclaimer,
     )
@@ -213,6 +291,37 @@ def _render_decisions(decisions: list[DecisionRecord]) -> str:
     return "".join(entries)
 
 
+def _render_exclusions_and_uncertainty(export_payload: CaseExportResponse) -> str:
+    items = "".join(f"<li>{_esc(item)}</li>" for item in export_payload.exclusions)
+    exclusions_html = f"<ul>{items}</ul>" if items else "<p>No exclusions listed.</p>"
+    return (
+        f"<p><strong>Model Version:</strong> <code>{_esc(export_payload.model_version or 'Unavailable')}</code></p>"
+        f"<p><strong>Uncertainty &amp; Limitations:</strong> {_esc(export_payload.uncertainty_summary or 'Unavailable')}</p>"
+        f"<p><strong>Exclusions &amp; Unobserved Pixels:</strong></p>{exclusions_html}"
+    )
+
+
+def _render_feedback(feedback: list[ReviewerFeedbackRecord]) -> str:
+    notice = (
+        "<p class=\"meta\">Reviewer impressions and corrections below are stored strictly separate from ML training labels "
+        "(<code>not_training_label=true</code>).</p>"
+    )
+    if not feedback:
+        return notice + "<p>No reviewer feedback recorded.</p>"
+    entries: list[str] = []
+    for item in feedback:
+        notes_html = f"<p><strong>Notes:</strong> {_esc(item.notes)}</p>" if item.notes else ""
+        entries.append(
+            f'<article data-feedback-id="{_esc(item.feedback_id)}" data-not-training-label="{_esc(str(item.not_training_label).lower())}">'
+            f"<strong>#{_esc(item.feedback_id)} · {_esc(item.classification)} · {_esc(item.reviewer)}</strong>"
+            f"<p><time datetime=\"{_esc(item.created_at)}\">{_esc(item.created_at)}</time> · "
+            f"Evidence v{_esc(item.evidence_version)} · Not training label</p>"
+            f"{notes_html}"
+            "</article>"
+        )
+    return notice + "".join(entries)
+
+
 def _render_benchmark(reference: ExportBenchmark | None) -> str:
     if reference is None:
         return ""
@@ -308,8 +417,14 @@ def render_case_handover_html(export_payload: CaseExportResponse) -> str:
   {_render_frame_rows(case.frames)}
   {_render_asset_manifest(case)}
 
-  <h2>5. Decision History ({_esc(len(decisions))})</h2>
+  <h2>5. Exclusions &amp; Uncertainty</h2>
+  {_render_exclusions_and_uncertainty(export_payload)}
+
+  <h2>6. Decision History ({_esc(len(decisions))})</h2>
   {_render_decisions(decisions)}
+
+  <h2>7. Reviewer Feedback (Separate from Training Labels) ({_esc(len(export_payload.reviewer_feedback))})</h2>
+  {_render_feedback(export_payload.reviewer_feedback)}
   {_render_benchmark(export_payload.benchmark)}
 </body>
 </html>

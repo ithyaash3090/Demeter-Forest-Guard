@@ -105,3 +105,35 @@ it("rejects reordered decisions and stale sources even when the version is uncha
     await expect(loadReport(current, rows, new AbortController().signal)).rejects.toThrow();
   }
 });
+
+it("renders model version, uncertainty, exclusions, and non-training reviewer feedback", async () => {
+  const feedback = [{
+    feedback_id: 3, case_id: "BR051", evidence_version: 2,
+    reviewer: "Field QA", classification: "seasonal_crops",
+    notes: "Harvest strip <script>bad()</script>", not_training_label: true,
+    created_at: "2026-12-27T10:00:00Z",
+  }];
+  const rich = {
+    ...report,
+    model_version: "uncalibrated_change_score_fallback",
+    uncertainty_summary: "Uncalibrated raw change score only.",
+    exclusions: ["Follow-up visibility exclusions: 4 flagged pixel(s) obscured in C."],
+    reviewer_feedback: feedback,
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(rich)));
+  const files = await load();
+  expect(JSON.parse(files.json).reviewer_feedback).toEqual(feedback);
+  const doc = new DOMParser().parseFromString(files.html, "text/html");
+  expect(doc.querySelector("script")).toBeNull();
+  for (const text of [
+    "uncalibrated_change_score_fallback",
+    "Uncalibrated raw change score only.",
+    "4 flagged pixel(s) obscured in C",
+    "seasonal_crops",
+    "Field QA",
+    "Not a training label",
+    "Harvest strip <script>bad()</script>",
+  ]) {
+    expect(doc.body.textContent).toContain(text);
+  }
+});

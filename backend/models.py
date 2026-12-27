@@ -301,6 +301,10 @@ class CaseExportResponse(BaseModel):
     exported_at: str
     case: CaseDetailResponse
     decision_history: list[DecisionRecord]
+    model_version: str | None = None
+    uncertainty_summary: str | None = None
+    exclusions: list[str] = Field(default_factory=list)
+    reviewer_feedback: list[ReviewerFeedbackRecord] = Field(default_factory=list)
     benchmark: ExportBenchmark | None = None
     disclaimer: str = (
         "Satellite observations and model/RGB scores support human triage only; "

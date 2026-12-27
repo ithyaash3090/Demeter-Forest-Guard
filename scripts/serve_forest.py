@@ -15,13 +15,17 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
-from backend.models import DecisionCreateRequest
+from backend.models import DecisionCreateRequest, ReviewerFeedbackRequest
 from scripts.forest_bundle import crosscheck, digest, gate
 
 
 class Decision(DecisionCreateRequest):
     evidence: str
     expected_last_decision_id: int
+
+
+class ForestFeedback(ReviewerFeedbackRequest):
+    evidence: str
 
 
 def verify(bundle, images):
@@ -113,8 +117,13 @@ def service(bundle, images, dist, db):
         CREATE TABLE IF NOT EXISTS evidence(hash TEXT PRIMARY KEY, site TEXT, report TEXT);
         CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY, hash TEXT NOT NULL, action TEXT,
             reviewer TEXT, reason TEXT, notes TEXT, recorded TEXT);
+        CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, hash TEXT NOT NULL, reviewer TEXT NOT NULL,
+            classification TEXT NOT NULL, notes TEXT NOT NULL, not_training_label INTEGER NOT NULL DEFAULT 1 CHECK(not_training_label=1),
+            recorded TEXT NOT NULL);
         CREATE TRIGGER IF NOT EXISTS freeze_edits BEFORE UPDATE ON decisions BEGIN SELECT RAISE(ABORT,'append only'); END;
         CREATE TRIGGER IF NOT EXISTS freeze_deletes BEFORE DELETE ON decisions BEGIN SELECT RAISE(ABORT,'append only'); END;
+        CREATE TRIGGER IF NOT EXISTS freeze_feedback_edits BEFORE UPDATE ON feedback BEGIN SELECT RAISE(ABORT,'append only'); END;
+        CREATE TRIGGER IF NOT EXISTS freeze_feedback_deletes BEFORE DELETE ON feedback BEGIN SELECT RAISE(ABORT,'append only'); END;
         """)
         for key, report in reports.items():
             conn.execute(
@@ -144,10 +153,18 @@ def service(bundle, images, dist, db):
                 "SELECT d.* FROM decisions d JOIN evidence e ON d.hash=e.hash WHERE e.site=? ORDER BY d.id",
                 (key,),
             )
+            feedback_rows = conn.execute(
+                "SELECT f.* FROM feedback f JOIN evidence e ON f.hash=e.hash WHERE e.site=? ORDER BY f.id",
+                (key,),
+            )
             return {
                 "evidence": h,
                 "report": reports[key],
                 "history": [dict(r) for r in rows],
+                "feedback": [
+                    {**dict(r), "not_training_label": bool(r["not_training_label"])}
+                    for r in feedback_rows
+                ],
             }
 
     @app.get("/forest/{key}/evidence/{revision}")
@@ -179,6 +196,27 @@ def service(bundle, images, dist, db):
                     item.reviewer,
                     item.reason,
                     item.notes,
+                    datetime.now(UTC).isoformat(),
+                ),
+            )
+        return detail(key)
+
+    @app.post("/forest/{key}/feedback", status_code=201)
+    def save_feedback(key: str, item: ForestFeedback):
+        h = check(key)
+        reviewer = item.reviewer.strip()
+        if not reviewer:
+            raise HTTPException(422, "Reviewer is required")
+        with closing(connect(db)) as conn, conn:
+            if item.evidence != h:
+                raise HTTPException(409, "Reload evidence before recording feedback")
+            conn.execute(
+                "INSERT INTO feedback(hash,reviewer,classification,notes,not_training_label,recorded) VALUES(?,?,?,?,1,?)",
+                (
+                    h,
+                    reviewer,
+                    item.classification,
+                    item.notes.strip(),
                     datetime.now(UTC).isoformat(),
                 ),
             )
