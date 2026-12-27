@@ -386,7 +386,7 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     print("PASS keyboard only | site, evidence, save, download and focus restoration at 320px")
 
 
-def check_hosted(browser: Browser, url: str, storage_state: Path | None) -> None:
+def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) -> None:
     with browser.new_context(
         base_url=url,
         storage_state=storage_state,
