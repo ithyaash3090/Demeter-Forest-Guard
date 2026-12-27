@@ -164,8 +164,9 @@ it("recovers unavailable services independently without clearing the draft decis
   expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
+  await user.click(await screen.findByText("Add a decision"));
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
-  expect(screen.getByRole("region", { name: "Evidence quality" })).toBeTruthy();
+  expect(screen.queryByText("Practice score")).toBeNull();
   expect(screen.getByRole("button", { name: "Download HTML" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Download JSON" })).toBeTruthy();
   await user.type(reason, "Keep this draft");
@@ -222,6 +223,6 @@ it("keeps the original test metrics visible and separate from every site", async
   expect(pixel_accuracy).toBe((tp + tn) / (tp + tn + fp + fn));
   expect(report.case_id).toBeUndefined();
   await userEvent.click(await screen.findByRole("button", { name: /BR012 Forest boundary/ }));
-  expect(screen.getByRole("region", { name: "Case details" }).contains(benchmark)).toBe(false);
+  expect(screen.queryByRole("region", { name: "Model performance" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Model prediction" })).toBeNull();
 });

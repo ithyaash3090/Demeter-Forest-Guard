@@ -70,7 +70,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
       <header className="masthead">
         <span className="brand"><Trees aria-hidden="true" />Demeter</span>
         <h1 className="product">Forest alert review</h1>
-        {practice && <span className="sample">Demo reviews</span>}
+        {practice && <span className="sample">{run ? "Model queue" : "Demo queue"}</span>}
         {selected && <button className="back" type="button" onClick={() => select(null)}>
           <ArrowLeft size={16} aria-hidden="true" /> All sites
         </button>}
@@ -98,7 +98,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         )}
         <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
-          <Benchmark />
+          {!selected && <Benchmark />}
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
               <div className="detail-heading">
