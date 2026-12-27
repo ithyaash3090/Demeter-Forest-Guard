@@ -220,6 +220,7 @@ it("shows the 3-date gallery, enables heatmap on B, and reports affected area on
     frames: [
       { ...frames[0], usable_fraction: 1, usable_hectares: 655.36, cloud_fraction: 0, layers: { image: "A.png" } },
       { ...frames[1], usable_fraction: 1, usable_hectares: 655.36, cloud_fraction: 0, threshold: 0.5,
+        pixel_area_m2: 100, comparison: { total: 65536, usable: 65536, flagged: 25 },
         layers: { image: "B.png", heatmap: "B-heat.png", outline: "B-out.png" } },
       { ...frames[2], usable_fraction: 1, usable_hectares: null, cloud_fraction: 0, threshold: 0.5,
         layers: { image: "C.png", heatmap: "C-heat.png" },
@@ -238,5 +239,35 @@ it("shows the 3-date gallery, enables heatmap on B, and reports affected area on
   expect(heatToggle.checked).toBe(true);
   expect(screen.getByText("0.25 ha (25 px)")).toBeTruthy();
   await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
-  expect(screen.getByText("Unavailable (scale unverified)")).toBeTruthy();
+  expect(screen.queryByText("0.25 ha (25 px)")).toBeNull();
+  const imageC = screen.getByAltText("Follow-up satellite RGB preview");
+  Object.defineProperties(imageC, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
+  fireEvent.load(imageC);
+  expect(screen.getByText(/RGB change area unavailable/)).toBeTruthy();
+});
+
+it("counts C-only changes, separates persistence, and restores the heatmap after it is hidden", async () => {
+  const { frames } = sites.BR012;
+  vi.stubGlobal("fetch", async () => Response.json({ case_id: "BR012",
+    frames: frames.map(f => ({ ...f, threshold: 0.5, pixel_area_m2: 100, usable_hectares: 1,
+      usable_fraction: 1, layers: { image: `${f.role}.png`, heatmap: `${f.role}-heat.png` },
+      comparison: { total: 100, usable: 100, flagged: 24 },
+      followup: { total: 100, usable_ab: 100, flagged: 4, visible: 4, persistent: 2, state: "eligible" } })),
+  }));
+  render(<ImageInspection caseId="BR012" frames={frames} />);
+  const user = userEvent.setup();
+  const select = await screen.findByRole("button", { name: "View change heatmap (C)" });
+  const open = async () => {
+    await user.click(select);
+    const image = screen.getByAltText("Follow-up satellite RGB preview");
+    Object.defineProperties(image, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+    fireEvent.load(image);
+  };
+  await open();
+  expect(screen.getByText("0.24 ha (24 px)")).toBeTruthy();
+  expect(screen.getByText("0.02 ha (2 px)")).toBeTruthy();
+  await user.click(screen.getByRole("checkbox", { name: "Heatmap" }));
+  expect(screen.queryByAltText("Heatmap")).toBeNull();
+  await open();
+  expect(screen.getByAltText("Heatmap")).toBeTruthy();
 });

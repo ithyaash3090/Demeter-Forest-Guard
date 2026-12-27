@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChangeResult, ModelOverlay } from "./ChangeResult";
 import type { Run } from "./predictions";
 import { readSignal } from "./caseApi";
@@ -29,6 +29,8 @@ type Preview = Observation & {
   layers: Partial<Record<Layer, string>>;
   usable_fraction?: number;
   usable_hectares?: number | null;
+  pixel_area_m2?: number;
+  comparison?: { total: number; usable: number; flagged: number | null };
   cloud_fraction?: number;
   threshold?: number;
   fire_count?: number;
@@ -67,6 +69,11 @@ function checkedFollowup(series: Preview[], frames: readonly Observation[], pixe
 
 export function ImageInspection({ caseId, frames, run, practice = true }: { practice?: boolean; caseId: SiteId; frames: readonly Observation[]; run?: Run | null }) {
   const [role, setRole] = useState<Role>("A");
+  const [heatRequest, setHeatRequest] = useState(0);
+  const inspection = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (heatRequest) inspection.current?.querySelector(".preview-stack")?.scrollIntoView?.({ block: "center" });
+  }, [heatRequest]);
   const [showPrediction, setShowPrediction] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [manifest, setManifest] = useState<{ frames: Preview[]; sha256?: Record<string, string> } | null>(null);
@@ -109,10 +116,11 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
     return img && item ? { entry, item, img } : null;
   });
   const hasGallery = matchedFrames.filter(Boolean).length > 1;
-  const hasHeatmapB = Boolean(layerPath(previews?.find(item => item?.role === "B")?.layers?.heatmap));
+  const heatmaps = matchedFrames.flatMap(card => card && card.entry.role !== "A" &&
+    card.item.usable_fraction !== 0 && layerPath(card.item.layers.heatmap) ? [card.entry.role] : []);
 
   return (
-    <section className="image-inspection" aria-label="Image inspection">
+    <section ref={inspection} className="image-inspection" aria-label="Image inspection">
       <fieldset className="dates">
         <legend>Acquisition date</legend>
         {frames.map(entry => (
@@ -125,6 +133,17 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
           </label>
         ))}
       </fieldset>
+      {heatmaps.length > 0 && <div className="heatmap-actions">
+        <strong>RGB change from A</strong>
+        {heatmaps.map(target => (
+          <button type="button" key={target} className="heatmap-jump"
+            aria-label={`View change heatmap (${target})`}
+            onClick={() => { setShowPrediction(false); setRole(target); setHeatRequest(n => n + 1); }}>
+            A → {target} heatmap
+          </button>
+        ))}
+        {matchedFrames[2]?.item.usable_fraction === 0 && <span>C obscured · no usable pixels</span>}
+      </div>}
       {hasGallery && (
         <section className="date-gallery" aria-label="Before, after and follow-up satellite images">
           {matchedFrames.map((card, i) => card ? (
@@ -153,34 +172,48 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
           <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry imagery</button>
         </div>
       )}
-      {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} caseId={caseId} folder={folder} preview={preview}
+      {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}/${heatRequest}/${showPrediction}`} caseId={caseId} folder={folder} preview={preview}
         practice={practice} series={previews} frames={frames} run={matchesInputs ? run : null} startWithMask={showPrediction}
-        hasHeatmapB={hasHeatmapB}
-        jumpToHeatmap={() => { setShowPrediction(false); setRole("B"); }}
         compare={() => { setShowPrediction(true); setRole("B"); }}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function affectedArea(preview: Preview, series: Preview[], runEntry?: { counts: { flagged: number; persistent: number } } | null) {
-  const reliableScale = typeof preview.usable_hectares === "number" &&
-    Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0;
-  if (!reliableScale) return "Unavailable (scale unverified)";
-  if (preview.role === "A") return "Baseline reference";
-  const followup = series.find(item => item?.role === "C")?.followup;
-  const pixels = preview.role === "B"
-    ? (runEntry?.counts.flagged ?? followup?.flagged)
-    : (runEntry?.counts.persistent ?? followup?.persistent);
-  if (typeof pixels !== "number" || !Number.isSafeInteger(pixels) || pixels < 0) return "Unavailable";
-  return `${(pixels * 0.01).toFixed(2)} ha (${pixels.toLocaleString("en")} px)`;
+function area(frame: Preview, pixels: number | null, total: number) {
+  if (frame.pixel_area_m2 !== 100 || frame.usable_fraction == null ||
+      frame.usable_hectares == null || frame.usable_hectares !== frame.usable_fraction * total / 100) {
+    return "Unavailable (scale unverified)";
+  }
+  if (pixels === null || !Number.isSafeInteger(pixels) || pixels < 0 || pixels > total) return "Unavailable";
+  return `${(pixels * frame.pixel_area_m2 / 10000).toFixed(2)} ha (${pixels.toLocaleString("en")} px)`;
 }
 
-function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask, hasHeatmapB, jumpToHeatmap }: {
-  practice: boolean; startWithMask: boolean; run?: Run | null; compare: () => void; hasHeatmapB: boolean; jumpToHeatmap: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
+function PairArea({ frame, total }: { frame: Preview; total: number }) {
+  const pair = frame.comparison;
+  if (frame.role === "A") return null;
+  if (frame.usable_fraction === 0 || pair?.usable === 0) {
+    return <p className="coverage-warning">No joint coverage with A. Change area is unknown.</p>;
+  }
+  if (!pair || pair.total !== total || !Number.isSafeInteger(pair.usable) || pair.usable < 1 ||
+      pair.usable > total * (frame.usable_fraction ?? 0) || pair.flagged === null ||
+      !Number.isSafeInteger(pair.flagged) || pair.flagged < 0 || pair.flagged > pair.usable ||
+      (frame.threshold !== 0.5) || !layerPath(frame.layers.heatmap)) {
+    return <p>RGB change area unavailable for this pair.</p>;
+  }
+  return <section className="pair-area" aria-label="RGB area measurement">
+    <h3>RGB change · A → {frame.role}</h3>
+    <strong>{area(frame, pair.flagged, total)}</strong>
+    <p>At or above {frame.threshold} RGB difference. Compared {area(frame, pair.usable, total)}.</p>
+    <p>Colour changes can include crops and seasonal variation. Forest loss is unverified.</p>
+  </section>;
+}
+
+function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask }: {
+  practice: boolean; startWithMask: boolean; run?: Run | null; compare: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
 }) {
   const [enabled, setEnabled] = useState<Layer[]>(() =>
-    preview.role !== "A" && layerPath(preview.layers.heatmap) ? ["image", "heatmap"] : ["image"]
+    !startWithMask && preview.role !== "A" && preview.usable_fraction !== 0 && layerPath(preview.layers.heatmap) ? ["image", "heatmap"] : ["image"]
   );
   const [failed, setFailed] = useState<Layer[]>([]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -243,15 +276,20 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             ))}
           </div>
         )}
+        {heat && size && !noImage && <div className="heat-scale" role="img" aria-label="RGB difference scale">
+          <span>0</span><span className="heat-gradient" /><span>≥ {preview.threshold}</span>
+        </div>}
         <figcaption>Contains modified Copernicus Sentinel data · {preview.acquired.slice(0, 4)}</figcaption>
       </figure>
       <div>
         {!noImage && size && (matched && entry && run
-          ? <ChangeResult caseId={caseId} entry={entry} run={run} role={preview.role} show={show} compare={compare}
+          ? <ChangeResult caseId={caseId} entry={entry} run={run} role={preview.role}
+              pixelArea={series.every(item => item.pixel_area_m2 === 100) ? 100 : undefined} show={show} compare={compare}
               toggle={value => { setEnabled(["image"]); setMaskError(false); setShow(value); }} />
-          : <p role="status">{practice ? "No verified model result. RGB comparison only." : "Satellite imagery only. Siamese U-Net predictions unavailable."}</p>)}
+          : <p role="status">{practice ? "No verified model result. Showing Sentinel-2 RGB differences only." : "Satellite imagery only. Siamese U-Net predictions unavailable."}</p>)}
         {maskError && <p role="alert">Could not verify this model mask.</p>}
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
+        {size && !noImage && !show && <PairArea frame={preview} total={size.width * size.height} />}
         {practice && <section className="image-tools" aria-label="Image quality and RGB layers">
         <h3>Image quality and RGB layers</h3>
         <p>Sentinel-2 scene classification for this date</p>
@@ -261,11 +299,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
           <div><dt>Usable area</dt><dd>{typeof preview.usable_hectares === "number" &&
             Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
             ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
-          <div><dt>Estimated affected area</dt><dd>{affectedArea(preview, series, matched ? entry : null)}</dd></div>
         </dl>
-        {preview.role === "A" && hasHeatmapB && (
-          <button type="button" className="heatmap-jump" onClick={jumpToHeatmap}>View change heatmap (B)</button>
-        )}
         <fieldset className="layer-controls">
           <legend>Reference layers</legend>
           {(Object.keys(baseLayers) as Layer[])
@@ -274,7 +308,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             .map(layer => control(layer))}
         </fieldset>
         {enabled.includes("cloud") && <p>White marks cloud and cirrus.</p>}
-        {heat && <p>Yellow to red shows increasing raw RGB difference from A on usable pixels.</p>}
+        {heat && <p>Yellow to red shows increasing RGB difference from A. Enable Change outline to see which pixels meet the threshold. Weaker differences are excluded from the area.</p>}
         {outline && typeof preview.threshold === "number" &&
           <p>Cyan outlines mark RGB differences from A of {preview.threshold} or higher.</p>}
         {enabled.includes("fire") && typeof preview.fire_count === "number" &&
@@ -298,6 +332,8 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
           <div><dt>Visible at C</dt><dd>{result.flagged
             ? `${result.visible.toLocaleString("en")} of ${result.flagged.toLocaleString("en")} · ${fraction(result.visible / result.flagged)}`
             : "Unavailable"}</dd></div>
+          <div><dt>Persistent RGB area</dt><dd>{result.visible && size
+            ? area(preview, result.persistent, size.width * size.height) : "Unavailable"}</dd></div>
           <div><dt>Persistent among visible</dt><dd>{result.visible
             ? fraction(result.persistent / result.visible) : "Unavailable"}</dd></div>
         </dl>

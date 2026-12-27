@@ -12,7 +12,7 @@
 .inspection-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr); gap: 22px; margin-top: 16px; }
 .inspection-body figure { margin: 0; min-width: 0; }
 .inspection-body figcaption { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
-.preview-stack { position: relative; overflow: hidden; background: #102820; border-radius: 12px; }
+.preview-stack { aspect-ratio: 1; position: relative; overflow: hidden; background: #102820; border-radius: 12px; }
 .preview-stack img { display: block; width: 100%; }
 .preview-overlay { visibility: hidden; position: absolute; inset: 0; pointer-events: none; }
 .scene-quality { display: flex; gap: 24px; margin: 0 0 18px; }
@@ -54,7 +54,7 @@
 
 .change-result { padding-bottom: 14px; }
 .change-result h3 { margin: 0; font-size: 15px; }
-.change-result p strong { color: var(--pine); font-size: 24px; font-variant-numeric: tabular-nums; }
+.change-result :where(p) strong { color: var(--pine); font-size: 24px; font-variant-numeric: tabular-nums; }
 .change-result small { display: block; margin: 12px 0; color: var(--muted); line-height: 1.5; }
 .change-result button, .mask-control { margin-top: 14px; font-size: 14px; font-weight: 600; }
 .change-result a { display: inline-block; color: var(--pine); font-size: 14px; margin-top: 10px; }
@@ -72,3 +72,21 @@
 .gallery-card small { display: block; color: var(--muted); }
 .rgb-tools { grid-column: 1 / -1; }
 .rgb-subtitle { margin: 0 0 4px; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+
+.heatmap-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
+.heatmap-actions .heatmap-jump { margin: 0; min-height: 42px; }
+.heatmap-actions strong { margin-right: auto; }
+.heat-scale { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 12px; }
+.heat-gradient { flex: 1; height: 9px; border-radius: 6px; background: linear-gradient(90deg,#fff9d8,#ffab21,#ff0000); }
+.pair-area { padding: 12px 14px; background: #eff6ec; border-radius: 10px; margin-block: 12px; }
+.pair-area h3 { font-size: 14px; margin: 0 0 5px; }
+.pair-area strong { font-size: 19px; color: var(--pine); font-variant-numeric: tabular-nums; }
+.pair-area p { font-size: 13px; }
+.gallery-card { min-width: 0; overflow-wrap: anywhere; }
+@container (min-width: 581px) {
+  .gallery-card { grid-template-columns: minmax(50px, 30%) 1fr; align-items: center; }
+}
+@container (max-width: 480px) {
+  .heatmap-actions strong { width: 100%; }
+  .heatmap-actions .heatmap-jump { flex: 1; padding: 8px 5px; font-size: 13px; }
+}
