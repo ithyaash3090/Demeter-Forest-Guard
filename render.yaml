@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: demeter-forest-guard-api
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: python -m backend.runtime --no-frontend
+    healthCheckPath: /health
+    envVars:
+      - key: DEMETER_DB_PATH
+        value: /var/data/demeter.sqlite3
+      - key: DEMETER_IMAGERY_DIR
+        value: /var/data/imagery
+      - key: DEMETER_SQLITE_JOURNAL_MODE
+        value: WAL
+      - key: DEMETER_SQLITE_SYNCHRONOUS
+        value: NORMAL
+      - key: DEMETER_ALLOWED_ORIGINS
+        value: "*"
+    disk:
+      name: demeter-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -17,13 +17,16 @@ function Viewport({ focus }: { focus: SiteId | null }) {
   const map = useMap();
 
   useEffect(() => {
-    function frameSites() {
-      map.invalidateSize({ pan: false });
-      if (focus) map.setView(position(focus), 10, { animate: false });
-      else map.fitBounds(bounds, fitOptions);
-    }
-    frameSites();
-    const resize = new ResizeObserver(frameSites);
+    map.invalidateSize({ pan: false });
+    if (focus) map.setView(position(focus), 10, { animate: false });
+    else map.fitBounds(bounds, fitOptions);
+
+    // Preserve a reviewer's pan and zoom when the layout or phone orientation changes.
+    // Only the overview needs to refit every marker to the new dimensions.
+    const resize = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false, pan: true });
+      if (!focus) map.fitBounds(bounds, fitOptions);
+    });
     resize.observe(map.getContainer());
     return () => resize.disconnect();
   }, [focus, map]);
