@@ -1,5 +1,6 @@
 import { ArrowLeft, Trees } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Benchmark } from "./Benchmark";
 import { ImageInspection } from "./ImageInspection";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
@@ -27,9 +28,8 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
     return run ? reviewGroups(indexed, run) : indexed;
   }, [indexed, run]);
   const record = result?.status === "ready" ? result.record : undefined;
-  const placement = selected && (record?.queue_state ??
-    (run ? disposition(run.sites[selected]) : indexed && queueNames.find(state => indexed[state].includes(selected))) ??
-    null);
+  const placement = selected && (run ? disposition(run.sites[selected]) :
+    record?.queue_state ?? (indexed && queueNames.find(state => indexed[state].includes(selected))) ?? null);
   const workspace = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
@@ -98,6 +98,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         )}
         <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
+          <Benchmark />
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
               <div className="detail-heading">

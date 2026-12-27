@@ -28,6 +28,8 @@ export function EvidenceMetrics({ record }: { record: CaseRecord }) {
     <section className="evidence-metrics" aria-label="Evidence quality">
       <h3>Evidence quality</h3>
       <p>{record.source} · Evidence v{record.version}</p>
+      {record.source.startsWith("simulated") && <p>Practice alert. The review metrics and priority below
+        belong to the simulated record. Use the satellite comparison above for measured areas.</p>}
       <dl>
         <div>
           <dt>Baseline and comparison coverage</dt>
@@ -53,9 +55,9 @@ export function EvidenceMetrics({ record }: { record: CaseRecord }) {
         </div>
         {record.model_score != null && Number.isFinite(record.model_score) && (
           <div>
-            <dt>Raw change score</dt>
+            <dt>{record.source.startsWith("simulated") ? "Practice score" : "Raw change score"}</dt>
             <dd>{record.model_score.toLocaleString("en", { maximumFractionDigits: 4 })}</dd>
-            <dd className="metric-description">Uncalibrated model output.</dd>
+            <dd className="metric-description">Uncalibrated review input.</dd>
           </div>
         )}
       </dl>
