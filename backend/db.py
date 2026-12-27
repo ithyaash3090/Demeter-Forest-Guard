@@ -847,6 +847,18 @@ def record_decision(
     payload: DecisionCreateRequest,
 ) -> DecisionRecord | None:
     """Append a reviewer decision to SQLite without overwriting earlier history or alerts."""
+    reviewer = payload.reviewer.strip()
+    reason = payload.reason.strip()
+    notes = payload.notes.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not reviewer:
+        raise ValueError("Decision reviewer must not be blank.")
+    if not reason:
+        raise ValueError("Decision reason must not be blank.")
+    if payload.expected_version is not None and payload.expected_version < 1:
+        raise ValueError("expected_version must be >= 1.")
+    if payload.expected_last_decision_id is not None and payload.expected_last_decision_id < 0:
+        raise ValueError("expected_last_decision_id must be >= 0.")
+
     row = conn.execute(
         "SELECT evidence_version FROM cases WHERE case_id = ?",
         (case_id,),
@@ -884,9 +896,9 @@ def record_decision(
         (
             case_id,
             payload.action,
-            payload.reviewer,
-            payload.reason,
-            payload.notes.strip(),
+            reviewer,
+            reason,
+            notes,
             evidence_version,
             created_at,
         ),
@@ -899,9 +911,9 @@ def record_decision(
         decision_id=int(cursor.lastrowid),
         case_id=case_id,
         action=payload.action,
-        reviewer=payload.reviewer,
-        reason=payload.reason,
-        notes=payload.notes.strip(),
+        reviewer=reviewer,
+        reason=reason,
+        notes=notes,
         evidence_version=evidence_version,
         created_at=created_at,
     )

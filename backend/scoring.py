@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from ml.change_map_contract import DEFAULT_UNAVAILABLE_REASON
@@ -66,6 +67,22 @@ def _score_factor(
     )
 
 
+def _validate_scoring_inputs(
+    *,
+    change_strength: float | None,
+    persistence: float | None,
+    visible_pixels: int | None,
+    distinct_alert_dates: int | None,
+) -> None:
+    for label, value in (("change_strength", change_strength), ("persistence", persistence)):
+        if value is not None and not math.isfinite(value):
+            raise ValueError(f"{label} must be finite")
+    if visible_pixels is not None and visible_pixels < 0:
+        raise ValueError("visible_pixels cannot be negative")
+    if distinct_alert_dates is not None and distinct_alert_dates < 0:
+        raise ValueError("distinct_alert_dates cannot be negative")
+
+
 def compute_priority(
     *,
     queue_state: str,
@@ -83,6 +100,13 @@ def compute_priority(
     to a 100-point scale (e.g., 71/90 -> 78.9/100) while flagging every missing input.
     Cases outside the ``ranked`` queue remain unranked (``normalized_score=None``).
     """
+    _validate_scoring_inputs(
+        change_strength=change_strength,
+        persistence=persistence,
+        visible_pixels=visible_pixels,
+        distinct_alert_dates=distinct_alert_dates,
+    )
+
     missing_inputs: list[str] = []
     breakdown: list[PriorityBreakdownItem] = []
     raw_total = 0.0
@@ -108,7 +132,7 @@ def compute_priority(
         (
             "visible_area",
             MAX_VISIBLE_AREA,
-            (min(1.0, max(0, visible_pixels) / 500.0) * MAX_VISIBLE_AREA)
+            (min(1.0, visible_pixels / 500.0) * MAX_VISIBLE_AREA)
             if visible_pixels is not None
             else None,
             "visible_area",
@@ -118,8 +142,8 @@ def compute_priority(
         (
             "repeat_alert_dates",
             MAX_REPEAT_DATES,
-            (min(1.0, max(0, distinct_alert_dates) / 3.0) * MAX_REPEAT_DATES)
-            if distinct_alert_dates is not None and distinct_alert_dates > 0
+            (min(1.0, distinct_alert_dates / 3.0) * MAX_REPEAT_DATES)
+            if distinct_alert_dates is not None
             else None,
             "repeat_alert_dates",
             f"{distinct_alert_dates} distinct report date(s)"
@@ -153,9 +177,8 @@ def compute_priority(
         raw_total += gained
         available_max += avail
 
-    resolved_note = confidence_note if confidence_available else (confidence_note or DEFAULT_UNAVAILABLE_REASON)
-
     if queue_state != "ranked" or available_max <= 0:
+        resolved_note = confidence_note or DEFAULT_UNAVAILABLE_REASON
         return PriorityResult(
             raw_points=None,
             available_max_points=round(available_max, 1),
@@ -163,12 +186,13 @@ def compute_priority(
             normalized_max=100.0,
             missing_inputs=tuple(missing_inputs),
             breakdown=tuple(breakdown),
-            confidence_available=confidence_available,
+            confidence_available=False,
             confidence_note=resolved_note,
         )
 
-    raw_rounded = round(raw_total, 1)
-    normalized = round((raw_total / available_max) * 100.0, 1)
+    resolved_note = confidence_note if confidence_available else (confidence_note or DEFAULT_UNAVAILABLE_REASON)
+    raw_rounded = round(min(available_max, max(0.0, raw_total)), 1)
+    normalized = round(min(100.0, max(0.0, (raw_total / available_max) * 100.0)), 1)
     return PriorityResult(
         raw_points=raw_rounded,
         available_max_points=round(available_max, 1),

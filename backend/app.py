@@ -22,7 +22,7 @@ from .db import (
 )
 from .diagnostics import configure_cors, get_live_runtime_diagnostics
 from .error_handlers import register_error_handlers
-from .exports import build_case_export, render_case_handover_html
+from .exports import build_case_export, render_case_handover_html, safe_export_stem
 from .ledger import build_five_case_handover_bundle, record_and_verify_case_ledger
 from .models import (
     AlertClusterSummary,
@@ -248,19 +248,20 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
 
         payload = build_case_export(case)
+        safe_stem = safe_export_stem(case.case_id)
         if format == "html":
             html_doc = render_case_handover_html(payload)
             return HTMLResponse(
                 content=html_doc,
                 headers={
-                    "Content-Disposition": f'inline; filename="{case.case_id}-handover.html"'
+                    "Content-Disposition": f'inline; filename="{safe_stem}-handover.html"'
                 },
             )
         return Response(
             content=payload.model_dump_json(indent=2),
             media_type="application/json",
             headers={
-                "Content-Disposition": f'inline; filename="{case.case_id}-handover.json"'
+                "Content-Disposition": f'inline; filename="{safe_stem}-handover.json"'
             },
         )
 

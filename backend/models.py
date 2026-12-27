@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import math
+import re
 from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+SAFE_CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 QueueState = Literal["ranked", "needs_clearer_imagery", "open_review"]
 ImageryState = Literal["eligible", "needs_clearer_imagery", "open_review"]
@@ -26,6 +30,20 @@ class GridSpec(BaseModel):
     def validate_positive_dimensions(cls, value: list[int]) -> list[int]:
         if value[0] <= 0 or value[1] <= 0:
             raise ValueError("Grid dimensions must be positive")
+        return value
+
+    @field_validator("transform")
+    @classmethod
+    def validate_finite_transform(cls, value: list[float]) -> list[float]:
+        if not all(math.isfinite(item) for item in value):
+            raise ValueError("Grid transform values must be finite numbers")
+        return value
+
+    @field_validator("pixel_size_m")
+    @classmethod
+    def validate_finite_pixel_size(cls, value: float | None) -> float | None:
+        if value is not None and (not math.isfinite(value) or value <= 0):
+            raise ValueError("pixel_size_m must be a positive finite number")
         return value
 
 
@@ -120,6 +138,11 @@ class DecisionCreateRequest(BaseModel):
         if not cleaned:
             raise ValueError("Field must not be blank")
         return cleaned
+
+    @field_validator("notes")
+    @classmethod
+    def normalize_notes(cls, value: str) -> str:
+        return value.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
 class EvidenceSnapshotRecord(BaseModel):
@@ -369,6 +392,22 @@ class CaseIngestRequest(BaseModel):
         if not cleaned:
             raise ValueError("Case fields must not be blank")
         return cleaned
+
+    @field_validator("case_id")
+    @classmethod
+    def validate_safe_case_id(cls, value: str) -> str:
+        if ".." in value or not SAFE_CASE_ID_RE.fullmatch(value):
+            raise ValueError(
+                "case_id must be 1-128 characters of [A-Za-z0-9._-] without '..'"
+            )
+        return value
+
+    @field_validator("latitude", "longitude", "hectares", "model_score", "calibrated_confidence")
+    @classmethod
+    def validate_finite_optional_floats(cls, value: float | None) -> float | None:
+        if value is not None and not math.isfinite(value):
+            raise ValueError("Numeric case fields must be finite")
+        return value
 
 
 class FiveCaseStatusItem(BaseModel):
