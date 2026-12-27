@@ -5,6 +5,7 @@ import { readSignal } from "./caseApi";
 import { dateLabel, roles, type Observation, type Role, type SiteId } from "./sites";
 
 const labels = { A: "Baseline", B: "Comparison", C: "Follow-up" };
+const phaseTags = { A: "Before", B: "After", C: "Follow-up" };
 const baseLayers = {
   image: "Original imagery", cloud: "Cloud mask", outline: "Change outline",
   heatmap: "Heatmap", fire: "Fire detections",
@@ -101,6 +102,14 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
   const matches = previews?.filter(entry => entry?.role === role && frame &&
     entry.acquired === frame.acquired && entry.stac_id === frame.stac_id);
   const preview = matches?.length === 1 && layerPath(matches[0].layers?.image) ? matches[0] : null;
+  const matchedFrames = frames.map(entry => {
+    const item = previews?.find(candidate => candidate?.role === entry.role &&
+      candidate.acquired === entry.acquired && candidate.stac_id === entry.stac_id);
+    const img = layerPath(item?.layers?.image);
+    return img && item ? { entry, item, img } : null;
+  });
+  const hasGallery = matchedFrames.filter(Boolean).length > 1;
+  const hasHeatmapB = Boolean(layerPath(previews?.find(item => item?.role === "B")?.layers?.heatmap));
 
   return (
     <section className="image-inspection" aria-label="Image inspection">
@@ -116,6 +125,26 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
           </label>
         ))}
       </fieldset>
+      {hasGallery && (
+        <section className="date-gallery" aria-label="Before, after and follow-up satellite images">
+          {matchedFrames.map((card, i) => card ? (
+            <button key={card.entry.role} type="button"
+              className={card.entry.role === role ? "gallery-card active" : "gallery-card"}
+              aria-pressed={card.entry.role === role}
+              onClick={() => { setShowPrediction(false); setRole(card.entry.role); }}>
+              <img src={`${folder}/${card.img}`} alt={`${phaseTags[card.entry.role]} preview (${dateLabel(card.entry.acquired)})`} />
+              <span>
+                <strong>{phaseTags[card.entry.role]} ({card.entry.role})</strong>
+                <small>{dateLabel(card.entry.acquired)} · Cloud {fraction(card.item.cloud_fraction)}</small>
+              </span>
+            </button>
+          ) : (
+            <div key={frames[i].role} className="gallery-card empty">
+              <span><strong>{phaseTags[frames[i].role]} ({frames[i].role})</strong><small>Unavailable</small></span>
+            </div>
+          ))}
+        </section>
+      )}
       {previews === null && <p role="status">Loading imagery…</p>}
       {previews !== null && !preview && (
         <div className="service-note">
@@ -125,16 +154,33 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
       )}
       {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} caseId={caseId} folder={folder} preview={preview}
         practice={practice} series={previews} frames={frames} run={matchesInputs ? run : null} startWithMask={showPrediction}
+        hasHeatmapB={hasHeatmapB}
+        jumpToHeatmap={() => { setShowPrediction(false); setRole("B"); }}
         compare={() => { setShowPrediction(true); setRole("B"); }}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask }: {
-  practice: boolean; startWithMask: boolean; run?: Run | null; compare: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
+function affectedArea(preview: Preview, series: Preview[], runEntry?: { counts: { flagged: number; persistent: number } } | null) {
+  const reliableScale = typeof preview.usable_hectares === "number" &&
+    Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0;
+  if (!reliableScale) return "Unavailable (scale unverified)";
+  if (preview.role === "A") return "Baseline reference";
+  const followup = series.find(item => item?.role === "C")?.followup;
+  const pixels = preview.role === "B"
+    ? (runEntry?.counts.flagged ?? followup?.flagged)
+    : (runEntry?.counts.persistent ?? followup?.persistent);
+  if (typeof pixels !== "number" || !Number.isSafeInteger(pixels) || pixels < 0) return "Unavailable";
+  return `${(pixels * 0.01).toFixed(2)} ha (${pixels.toLocaleString("en")} px)`;
+}
+
+function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask, hasHeatmapB, jumpToHeatmap }: {
+  practice: boolean; startWithMask: boolean; run?: Run | null; compare: () => void; hasHeatmapB: boolean; jumpToHeatmap: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
 }) {
-  const [enabled, setEnabled] = useState<Layer[]>(["image"]);
+  const [enabled, setEnabled] = useState<Layer[]>(() =>
+    preview.role !== "A" && layerPath(preview.layers.heatmap) ? ["image", "heatmap"] : ["image"]
+  );
   const [failed, setFailed] = useState<Layer[]>([]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [show, setShow] = useState(startWithMask);
@@ -205,8 +251,8 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
           : <p role="status">{practice ? "No verified model result. RGB comparison only." : "Satellite imagery only. Siamese U-Net predictions unavailable."}</p>)}
         {maskError && <p role="alert">Could not verify this model mask.</p>}
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
-        {practice && <details className="image-tools">
-        <summary>Image quality and RGB layers</summary>
+        {practice && <section className="image-tools" aria-label="Image quality and RGB layers">
+        <h3>Image quality and RGB layers</h3>
         <p>Sentinel-2 scene classification for this date</p>
         <dl className="scene-quality">
           <div><dt>Usable tile</dt><dd>{fraction(preview.usable_fraction)}</dd></div>
@@ -214,7 +260,11 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
           <div><dt>Usable area</dt><dd>{typeof preview.usable_hectares === "number" &&
             Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
             ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
+          <div><dt>Estimated affected area</dt><dd>{affectedArea(preview, series, matched ? entry : null)}</dd></div>
         </dl>
+        {preview.role === "A" && hasHeatmapB && (
+          <button type="button" className="heatmap-jump" onClick={jumpToHeatmap}>View change heatmap (B)</button>
+        )}
         <fieldset className="layer-controls">
           <legend>Reference layers</legend>
           {(Object.keys(baseLayers) as Layer[])
@@ -235,11 +285,11 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             <button type="button" onClick={onRetry}>Reload imagery</button>
           </div>
         )}
-        </details>}
+        </section>}
       </div>
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
-      {result && <details className="rgb-tools"><summary>RGB baseline comparison</summary>
-      <section className="rgb-followup" aria-label="Three-date RGB comparison">
+      {result && <section className="rgb-tools rgb-followup" aria-label="Three-date RGB comparison">
+        <p className="rgb-subtitle">RGB baseline comparison</p>
         <h3>Three-date RGB comparison</h3>
         <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. These are colour differences, separate from the trained model.</p>
         <dl>
@@ -261,7 +311,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
           {result.visible > 0 && control("below", result.visible - result.persistent)}
           {control("obscured", result.flagged - result.visible)}
         </fieldset>}
-      </section></details>}
+      </section>}
     </div>
   );
 }

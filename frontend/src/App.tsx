@@ -3,11 +3,11 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImageInspection } from "./ImageInspection";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
-import { siteLabel } from "./cases";
+import { siteLabel, queues } from "./cases";
 import { SiteMap } from "./SiteMap";
 import { useCase } from "./useCase";
-import { disposition, reviewGroups, usePredictions } from "./predictions";
-import { useQueues } from "./useQueues";
+import { disposition, reviewGroups, reviewLabels, usePredictions } from "./predictions";
+import { queueNames, useQueues } from "./useQueues";
 import { type SiteId, siteIds, sites } from "./sites";
 
 function initialCase() {
@@ -22,8 +22,14 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
   const result = useCase(practice ? selected : null, caseAttempt);
   const { groups: indexed, offline } = useQueues(queueAttempt);
   const run = usePredictions(queueAttempt, predictions);
-  const groups = useMemo(() => indexed && run !== undefined ? reviewGroups(indexed, run) : undefined,
-    [indexed, run]);
+  const groups = useMemo(() => {
+    if (!indexed) return undefined;
+    return run ? reviewGroups(indexed, run) : indexed;
+  }, [indexed, run]);
+  const record = result?.status === "ready" ? result.record : undefined;
+  const placement = selected && (record?.queue_state ??
+    (run ? disposition(run.sites[selected]) : indexed && queueNames.find(state => indexed[state].includes(selected))) ??
+    null);
   const workspace = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
@@ -70,7 +76,8 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         </button>}
       </header>
       <main ref={workspace} className={selected ? "workspace reviewing" : "workspace"}>
-        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} imageryOnly={!practice && !run} /> : (
+        {groups ? <CaseList selected={selected} onSelect={select} groups={groups}
+          labels={run ? reviewLabels : queues} imageryOnly={!practice && !run} /> : (
           <aside className="case-list">
             <h2>Review queue</h2>
             {offline ? <>
@@ -90,7 +97,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
           </aside>
         )}
         <div className="canvas" ref={canvas}>
-          <SiteMap selected={selected} onSelect={select} />
+          <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
               <div className="detail-heading">
@@ -101,7 +108,8 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
             </section>
           )}
           {selected && result && <CaseDetail selected={selected} run={run}
-            placement={groups ? disposition(run?.sites[selected]) : null}
+            placement={placement}
+            labels={run ? reviewLabels : queues}
             result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}
         </div>
       </main>

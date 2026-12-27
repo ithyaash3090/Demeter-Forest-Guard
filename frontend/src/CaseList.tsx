@@ -1,17 +1,18 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Cloud, ScanEye, ScanLine, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Cloud, ScanEye, Search, SlidersHorizontal } from "lucide-react";
 import { type QueueState, samples } from "./cases";
-import { reviewLabels as queues } from "./predictions";
+import { reviewLabels } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
   imageryOnly?: boolean;
   groups: Record<QueueState, SiteId[]>;
+  labels?: Record<QueueState, string>;
   selected: SiteId | null;
   onSelect: (id: SiteId) => void;
 }
 
-export function CaseList({ imageryOnly = false, selected, onSelect, groups }: Props) {
+export function CaseList({ imageryOnly = false, selected, onSelect, groups, labels = reviewLabels }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<QueueState | "all">("all");
   const search = useRef<HTMLInputElement>(null);
@@ -31,6 +32,7 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups }: Pr
       pane.scrollTop += top - (pane.clientHeight - active.offsetHeight) / 2;
     }
   }, [selected, groups]);
+  const queues = labels;
   const term = query.trim().toLowerCase();
   const states = Object.keys(queues) as QueueState[];
   const total = states.reduce((sum, state) => sum + groups[state].length, 0);
@@ -96,14 +98,14 @@ export function CaseList({ imageryOnly = false, selected, onSelect, groups }: Pr
           return (
             <section key={state} aria-label={queues[state]}>
               {!imageryOnly && <h3>{queues[state]} <span className="count">{rows.length}</span></h3>}
-              {rows.map(({ id, title, label }) => {
+              {rows.map(({ id, title, label }, index) => {
                 const last = dateLabel(sites[id].frames[2].acquired);
                 return (
                   <button className="case-row" type="button" key={id}
                     aria-label={`${id} ${title}, last image ${last}, ${queues[state]}`}
                     aria-pressed={selected === id} onClick={() => onSelect(id)}>
                     <span className={`symbol ${state}`} aria-hidden="true">
-                      {state === "ranked" ? <ScanLine size={18} /> :
+                      {state === "ranked" ? index + 1 :
                         state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
                     </span>
                     <span>

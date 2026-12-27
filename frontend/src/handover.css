@@ -1,4 +1,6 @@
-.report-trigger, .handover button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.report-trigger, .report-download, .handover button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.report-download { background: white !important; color: var(--pine) !important; border: 1px solid #8ca197 !important; }
 .handover {
   width: min(760px, 96vw);
   max-height: 94dvh;
