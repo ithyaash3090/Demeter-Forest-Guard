@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ImageInspection } from "./ImageInspection";
-import type { Observation } from "./sites";
+import type { Run } from "./predictions";
+import { type Observation, sites } from "./sites";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -35,6 +36,7 @@ it("uses separate visibility and persistence denominators and isolates layers to
   const user = await inspectFollowup();
   expect(screen.getByText("8 of 10 · 80%")).toBeTruthy();
   expect(screen.getByText("75%")).toBeTruthy();
+  await user.click(screen.getByText("RGB baseline comparison"));
   const toggle = screen.getByRole("checkbox", { name: /Still above threshold 6/ });
   toggle.focus();
   await user.keyboard(" ");
@@ -87,6 +89,7 @@ it("switches aligned acquisition previews and rejects a mismatched source scene"
   await user.click(screen.getByRole("radio", { name: /B · Comparison/ }));
   expect(screen.queryByAltText("Baseline satellite RGB preview")).toBeNull();
   expect(screen.getByAltText("Comparison satellite RGB preview").getAttribute("src")).toBe("/evidence/BR051/B.png");
+  await user.click(screen.getByText(/Sentinel-2 image quality/));
   expect((screen.getByRole("checkbox", { name: /Cloud mask/ }) as HTMLInputElement).disabled).toBe(true);
   await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
   expect(screen.queryByAltText("Follow-up satellite RGB preview")).toBeNull();
@@ -116,8 +119,9 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   expect(screen.getByText("2621.44 ha")).toBeTruthy();
   screen.getByRole("radio", { name: /A · Baseline/ }).focus();
   await user.keyboard("{ArrowRight}");
+  await user.click(screen.getByText(/Sentinel-2 image quality/));
   expect(screen.getByRole("checkbox", { name: /Change outline/ })).toBeTruthy();
-  expect(screen.getByText("Usable area").nextElementSibling?.textContent).toBe("Unavailable");
+  expect(screen.getByText("Usable image footprint").nextElementSibling?.textContent).toBe("Unavailable");
   const image = screen.getByAltText("Comparison satellite RGB preview");
   Object.defineProperties(image, { naturalWidth: { value: 512 }, naturalHeight: { value: 512 } });
   fireEvent.load(image);
@@ -136,7 +140,8 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   expect(screen.getByText(/No usable pixels/)).toBeTruthy();
   expect(screen.getByText("99.8%")).toBeTruthy();
   expect(screen.queryByText(/did not match the image dimensions/)).toBeNull();
-  expect((screen.getByRole("checkbox", { name: /Heatmap/ }) as HTMLInputElement).disabled).toBe(true);
+  await user.click(screen.getByText(/Sentinel-2 image quality/));
+  expect((screen.getByRole("button", { name: "View change heatmap (C)" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("keeps a missing preview open for review without trying a different scene", async () => {
@@ -169,4 +174,138 @@ it("recovers both an unavailable index and a broken image on the chosen date", a
   await user.click(screen.getByRole("button", { name: "Retry imagery" }));
   expect((await screen.findByAltText(alt)).getAttribute("src")).toBe("/evidence/BR051/B.png");
   expect(api).toHaveBeenCalledTimes(3);
+});
+
+it.each([true, false])("shows model output only for matching RGB hashes (%s)", async (matched) => {
+  const { frames, version } = sites.BR021;
+  const hash = "a".repeat(64);
+  const run = {
+    model: "siamese-unet-resnet34-1.0.0", model_sha256: hash, threshold: 0.17,
+    sites: { BR021: { frames, version, images: [hash, hash, hash], masks: [hash, hash], heatmaps: [hash, hash],
+      width: 10, height: 10, counts: { total: 100, usable_ab: 90, usable_ac: 80, flagged: 10,
+        visible: 8, persistent: 6, changed_ac: 17 } } },
+  } as unknown as Run;
+  vi.stubGlobal("fetch", async () => Response.json({
+    case_id: "BR021", sha256: { "A.png": hash, "B.png": hash, "C.png": matched ? hash : "stale" },
+    frames: frames.map(f => ({ ...f, pixel_area_m2: 100, usable_fraction: 1, usable_hectares: 1,
+      comparison: { total: 100, usable: 100, flagged: 64 },
+      layers: { image: `${f.role}.png`, heatmap: `${f.role}-heat.png` }, threshold: 0.5 })),
+  }));
+  render(<ImageInspection caseId="BR021" frames={frames} run={run} />);
+  const image = await screen.findByAltText("Baseline satellite RGB preview");
+  Object.defineProperties(image, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+  fireEvent.load(image);
+  if (!matched) {
+    expect(screen.queryByRole("region", { name: "Model prediction" })).toBeNull();
+    expect(screen.getByText(/No verified model result/)).toBeTruthy();
+    return;
+  }
+  const panel = screen.getByRole("region", { name: "Model prediction" });
+  expect(screen.getByText("0.10 ha")).toBeTruthy();
+  expect(screen.getByText("0.17 ha")).toBeTruthy();
+  expect(screen.queryByText("0.64 ha")).toBeNull();
+  expect(screen.getByText("11.11%")).toBeTruthy();
+  expect(screen.getByText("21.25%")).toBeTruthy();
+  expect(panel.textContent).toContain("10 of 90 pixels flagged");
+  expect(panel.textContent).toContain("6 of 8 visible");
+  await userEvent.click(screen.getByText("Model details"));
+  const link = screen.getByRole("link", { name: "Download model result" });
+  const data = JSON.parse(decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? ""));
+  expect(data.counts).toEqual(run.sites.BR021.counts);
+  expect(data.predicted_hectares).toEqual({ ab: 0.1, ac: 0.17, persistent: 0.06 });
+  expect(data.priority_flagged_share).toEqual({ ab: 10 / 90, ac: 17 / 80 });
+  expect(data.confidence_available).toBe(false);
+  expect(data.case_id).toBe("BR021");
+  const requests = vi.fn(async () => new Response("incorrect image bytes"));
+  vi.stubGlobal("fetch", requests);
+  await userEvent.click(screen.getByRole("button", { name: "View change heatmap (C)" }));
+  const next = screen.getByAltText("Follow-up satellite RGB preview");
+  Object.defineProperties(next, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+  fireEvent.load(next);
+  expect(await screen.findByText("Could not verify this model mask.")).toBeTruthy();
+  expect(requests.mock.calls[0]).toContain("/evidence/BR021/model-heat-C.png");
+  expect(screen.queryByAltText("Heatmap")).toBeNull();
+});
+
+it("shows the 3-date gallery, enables heatmap on B, and reports affected area only on reliable scale", async () => {
+  const frames: Observation[] = [
+    { role: "A", acquired: "2023-07-12", stac_id: "scene-a" },
+    { role: "B", acquired: "2024-07-21", stac_id: "scene-b" },
+    { role: "C", acquired: "2025-07-21", stac_id: "scene-c" },
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    case_id: "BR051",
+    frames: [
+      { ...frames[0], usable_fraction: 1, usable_hectares: 655.36, cloud_fraction: 0, layers: { image: "A.png" } },
+      { ...frames[1], usable_fraction: 1, usable_hectares: 655.36, cloud_fraction: 0, threshold: 0.5,
+        pixel_area_m2: 100, comparison: { total: 65536, usable: 65536, flagged: 25 },
+        layers: { image: "B.png", heatmap: "B-heat.png", outline: "B-out.png" } },
+      { ...frames[2], usable_fraction: 1, usable_hectares: null, cloud_fraction: 0, threshold: 0.5,
+        layers: { image: "C.png", heatmap: "C-heat.png" },
+        followup: { total: 100, usable_ab: 95, flagged: 25, visible: 20, persistent: 12, state: "eligible" } },
+    ],
+  })));
+  render(<ImageInspection caseId="BR051" frames={frames} />);
+  const gallery = await screen.findByRole("region", { name: "Before, after and follow-up satellite images" });
+  expect(gallery.querySelectorAll("img")).toHaveLength(3);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "View change heatmap (B)" }));
+  const imageB = screen.getByAltText("Comparison satellite RGB preview");
+  Object.defineProperties(imageB, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
+  fireEvent.load(imageB);
+  expect(screen.getByAltText("Heatmap").getAttribute("src")).toBe("/evidence/BR051/B-heat.png");
+  expect(screen.getByText("0.25 ha (25 px)")).toBeTruthy();
+  await user.click(screen.getByRole("radio", { name: /C · Follow-up/ }));
+  expect(screen.queryByText("0.25 ha (25 px)")).toBeNull();
+  const imageC = screen.getByAltText("Follow-up satellite RGB preview");
+  Object.defineProperties(imageC, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
+  fireEvent.load(imageC);
+  expect(screen.queryByAltText("Heatmap")).toBeNull();
+  expect(screen.getByText(/RGB change area unavailable/)).toBeTruthy();
+});
+
+it("counts C-only changes, separates persistence, and restores the heatmap after it is hidden", async () => {
+  const { frames } = sites.BR012;
+  vi.stubGlobal("fetch", async () => Response.json({ case_id: "BR012",
+    frames: frames.map(f => ({ ...f, threshold: 0.5, pixel_area_m2: 100, usable_hectares: 1,
+      usable_fraction: 1, layers: { image: `${f.role}.png`, heatmap: `${f.role}-heat.png` },
+      comparison: { total: 100, usable: 100, flagged: 24 },
+      followup: { total: 100, usable_ab: 100, flagged: 4, visible: 4, persistent: 2, state: "eligible" } })),
+  }));
+  render(<ImageInspection caseId="BR012" frames={frames} />);
+  const user = userEvent.setup();
+  const select = await screen.findByRole("button", { name: "View change heatmap (C)" });
+  const open = async () => {
+    await user.click(select);
+    const image = screen.getByAltText("Follow-up satellite RGB preview");
+    Object.defineProperties(image, { naturalWidth: { value: 10 }, naturalHeight: { value: 10 } });
+    fireEvent.load(image);
+  };
+  await open();
+  expect(screen.getByText("0.24 ha (24 px)")).toBeTruthy();
+  expect(screen.getByText("0.02 ha (2 px)")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Hide change heatmap (C)" }));
+  expect(screen.queryByAltText("Heatmap")).toBeNull();
+  await open();
+  expect(screen.getByAltText("Heatmap")).toBeTruthy();
+});
+
+it("keeps the BR021 image footprint separate from both date comparisons and model results", async () => {
+  const { frames } = sites.BR021;
+  vi.stubGlobal("fetch", async () => Response.json({ case_id: "BR021", frames: frames.map(f => ({
+    ...f, pixel_area_m2: 100, usable_fraction: 1, cloud_fraction: 0, usable_hectares: 655.36, threshold: 0.5,
+    comparison: { total: 65536, usable: 65536, flagged: f.role === "B" ? 8 : 9 },
+    layers: { image: `${f.role}.png`, heatmap: `${f.role}-heat.png` },
+  })) }));
+  render(<ImageInspection caseId="BR021" frames={frames} run={null} />);
+  const image = await screen.findByAltText("Baseline satellite RGB preview");
+  Object.defineProperties(image, { naturalWidth: { value: 256 }, naturalHeight: { value: 256 } });
+  fireEvent.load(image);
+  expect(screen.getByText("655.36 ha").closest("details")?.open).toBe(false);
+  expect(screen.getByText("0.08 ha").closest(".rgb-overview")).toBeTruthy();
+  expect(screen.getByText("0.09 ha").closest(".rgb-overview")).toBeTruthy();
+  expect(screen.queryByRole("meter")).toBeNull();
+  expect(screen.getByText("Siamese U-Net unavailable")).toBeTruthy();
+  await userEvent.click(screen.getByText(/Sentinel-2 image quality/));
+  expect(screen.getByText("655.36 ha").closest("details")?.open).toBe(true);
 });

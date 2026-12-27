@@ -9,7 +9,9 @@ See also:
 
 ## 1. Model Overview
 
-Demeter - Forest Guard compares two change-detection approaches for paired imagery:
+The hosted reviewer accepts only the original P3-T4 Siamese U-Net checkpoint and the validation fit pinned in [forest_change_v1.json](forest_change_v1.json). The viewer shows imagery alone when the verified run is unavailable. The [multiscale CPU experiment](CPU_MULTISCALE.md) is excluded from deployment. [Reproduction and scope](../README.md#reproduce-the-trained-predictions).
+
+The separate frozen benchmark compares two change-detection approaches for paired imagery:
 
 | Model | Implementation | Role | Threshold (Val-only) |
 | --- | --- | --- | ---: |
@@ -49,7 +51,7 @@ replay differed on 23 pixels. Keep v1 for the benchmark in handovers.
 
 - **No field-verified ground truth in Brazil:** The 100-site Brazil sample (300 observations) and the 845 NDVI candidate points have no field-verified loss labels or verified field outcomes.
 - **No cross-domain accuracy claim:** Held-out `Forest-Change` benchmark metrics cannot establish accuracy at Brazilian Sentinel-2 sites.
-- **Simulated triage queue:** Queue order, states, and prompts in the frontend are simulated for UI testing and do not establish field outcomes.
+- **Simulated triage queue:** The API retains simulated alert records and reviews. The reviewer groups sites from predicted masks and image coverage. Neither establishes field outcomes.
 
 ## 5. AI Assistance Disclosure
 

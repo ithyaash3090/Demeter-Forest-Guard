@@ -1,0 +1,43 @@
+.benchmark {
+  container-type: inline-size;
+  background: #f5f9f4;
+  color: var(--pine);
+  border-block: 1px solid var(--line);
+}
+.benchmark details { max-width: 1120px; margin: auto; }
+.benchmark summary { display: block; list-style: none; cursor: pointer; padding: 13px 24px; }
+.benchmark summary::-webkit-details-marker { display: none; }
+.benchmark summary:hover { background: #ebf4e9; }
+.benchmark summary:focus-visible { outline-offset: -3px; }
+.bench-heading { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.bench-heading span { font-size: 13px; color: var(--muted); }
+.bench-heading svg:last-child { margin-left: auto; }
+.benchmark [open] .bench-heading svg:last-child { transform: rotate(180deg); }
+.bench-stats { display: grid; grid-template-columns: 1fr 1fr 1fr 1.35fr; margin-block: 10px 6px; }
+.bench-stats span { font-size: 13px; color: var(--muted); }
+.bench-stats span + span { border-left: 1px solid #cfdfd1; padding-left: clamp(8px, 3cqi, 30px); }
+.bench-stats strong { display: block; color: var(--pine); font-size: 21px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.bench-context { display: block; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.bench-more { padding: 0 24px 16px; font-size: 14px; }
+.bench-more h3 { margin: 0; border-top: 1px solid var(--line); padding-top: 14px; font-size: 15px; }
+.bench-more a { display: inline-flex; align-items: center; gap: 6px; color: var(--pine); padding: 12px 0 4px; font-weight: 600; }
+.workspace:not(.reviewing) .canvas:has(.benchmark) { display: flex; flex-direction: column; }
+.canvas:has(.benchmark) .benchmark { flex: none; }
+.workspace:not(.reviewing) .canvas:has(.benchmark) .map { flex: 1 0 210px; height: auto; }
+@container (max-width: 520px) {
+  .benchmark summary { padding: 12px; }
+  .bench-more { padding-inline: 12px; }
+  .bench-heading { gap: 5px; font-size: 13px; flex-wrap: wrap; }
+  .bench-heading span { font-size: 11px; }
+  .bench-stats span { font-size: 11px; }
+  .bench-stats strong { font-size: clamp(14px, 4.5cqi, 18px); }
+  .bench-stats span + span { padding-left: 7px; }
+  .bench-context { font-size: 11px; }
+}
+@container (max-width: 355px) {
+  .bench-heading svg:first-child { display: none; }
+}
+@media (max-width: 780px) {
+  .workspace:not(.reviewing):has(.benchmark) { grid-template-rows: auto minmax(340px, 1fr); }
+  .workspace:not(.reviewing) .canvas:has(.benchmark) .map { flex: none; height: clamp(180px, 32dvh, 340px); }
+}

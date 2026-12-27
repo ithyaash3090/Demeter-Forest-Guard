@@ -397,6 +397,14 @@ def _deterministic_stride_subsample(
     return sampled_s, sampled_t
 
 
+def apply_platt_array(clamped: Any, params: PlattParameters) -> Any:
+    """Apply the same validation fit for benchmark replay and site inference."""
+    p = np.clip(clamped, 1e-6, 1.0 - 1e-6)
+    logits = np.log(p / (1.0 - p))
+    z = np.clip((params.slope * logits) + params.intercept, -60.0, 60.0)
+    return np.clip(1.0 / (1.0 + np.exp(-z)), 0.0, 1.0)
+
+
 def _apply_calibration_fast(scores: Any, calibration: CalibrationResult) -> Any:
     """Apply fitted calibration parameters to a 1D score array or list."""
     if not calibration.confidence_available or calibration.parameters is None:
@@ -408,10 +416,7 @@ def _apply_calibration_fast(scores: Any, calibration: CalibrationResult) -> Any:
     if NUMPY_AVAILABLE and isinstance(scores, np.ndarray):
         clamped = np.clip(scores, 0.0, 1.0)
         if isinstance(params, PlattParameters):
-            p = np.clip(clamped, 1e-6, 1.0 - 1e-6)
-            logits = np.log(p / (1.0 - p))
-            z = np.clip((params.slope * logits) + params.intercept, -60.0, 60.0)
-            return np.clip(1.0 / (1.0 + np.exp(-z)), 0.0, 1.0)
+            return apply_platt_array(clamped, params)
         if isinstance(params, TemperatureParameters):
             p = np.clip(clamped, 1e-6, 1.0 - 1e-6)
             logits = np.log(p / (1.0 - p))

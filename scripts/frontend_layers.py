@@ -57,9 +57,19 @@ def render_difference(result, valid):
     outline.putalpha(Image.fromarray(stroke))
     heat = np.zeros((*valid.shape, 4), dtype="uint8")
     heat[:, :, 0] = 255
-    heat[:, :, 1] = 200 * (1 - scores)
-    heat[:, :, 3] = np.where(valid, np.minimum(scores * 400, 220), 0)
+    # Fixed scale across sites. Highlight weak differences without moving the cutoff.
+    heat[:, :, 1] = 225 * np.maximum(0, 1 - scores / result.decision_threshold) if result.decision_threshold else 0
+    heat[:, :, 3] = np.where(valid, np.minimum(295 * np.sqrt(scores), 220), 0)
     return outline, Image.fromarray(heat), result.decision_threshold
+
+
+def pair_counts(usable, changed):
+    """Count the full A/B or A/C mask independently of follow-up persistence."""
+    if (usable.ndim != 2 or usable.dtype != bool or changed.dtype != bool
+            or changed.shape != usable.shape or (changed & ~usable).any()):
+        raise ValueError("Invalid aligned RGB comparison")
+    count = int(usable.sum())
+    return dict(total=int(usable.size), usable=count, flagged=int(changed.sum()) if count else None)
 
 
 def followup_layers(valid_a, valid_b, valid_c, changed_ab, changed_ac):
@@ -148,6 +158,8 @@ def add_layers(index, paths, folder, fire_csv, *, use_staged_rgb=False):
         role = frame["role"]
         frame["usable_fraction"] = float(valid.mean())
         frame["usable_hectares"] = usable_hectares(grid, valid)
+        if frame["usable_hectares"] is not None:
+            frame["pixel_area_m2"] = abs(grid[1].determinant)
         frame["cloud_fraction"] = float(cloud.mean())
         mask = Image.new("RGBA", (cloud.shape[1], cloud.shape[0]), "white")
         mask.putalpha(Image.fromarray(cloud.astype("uint8") * 185))
@@ -161,6 +173,7 @@ def add_layers(index, paths, folder, fire_csv, *, use_staged_rgb=False):
                 outline, heat, threshold = render_difference(result, usable)
                 layers.update(outline=outline, heatmap=heat)
                 frame["threshold"] = threshold
+            frame["comparison"] = pair_counts(usable, changes[role])
         if role == "C":
             summary, overlays = followup_layers(
                 baseline_valid, observations[1][1], valid, changes["B"], changes["C"]

@@ -1,26 +1,35 @@
 import { ArrowLeft, Trees } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Benchmark } from "./Benchmark";
+import { ImageInspection } from "./ImageInspection";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
-import { siteLabel } from "./cases";
+import { siteLabel, queues } from "./cases";
 import { SiteMap } from "./SiteMap";
 import { useCase } from "./useCase";
+import { disposition, reviewGroups, reviewLabels, usePredictions } from "./predictions";
 import { queueNames, useQueues } from "./useQueues";
-import { type SiteId, siteIds } from "./sites";
+import { type SiteId, siteIds, sites } from "./sites";
 
 function initialCase() {
   const id = new URLSearchParams(window.location.search).get("case");
   return siteIds.find(site => site === id) ?? null;
 }
 
-export function App() {
+export function App({ practice = true, predictions = true }: { practice?: boolean; predictions?: boolean }) {
   const [selected, setSelected] = useState(initialCase);
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
-  const result = useCase(selected, caseAttempt);
-  const { groups, offline } = useQueues(queueAttempt);
-  const placement = selected && groups && queueNames.find(state => groups[state].includes(selected));
+  const result = useCase(practice ? selected : null, caseAttempt);
+  const { groups: indexed, offline } = useQueues(queueAttempt);
+  const run = usePredictions(queueAttempt, predictions);
+  const groups = useMemo(() => {
+    if (!indexed) return undefined;
+    return run ? reviewGroups(indexed, run) : indexed;
+  }, [indexed, run]);
   const record = result?.status === "ready" ? result.record : undefined;
+  const placement = selected && (run ? disposition(run.sites[selected]) :
+    record?.queue_state ?? (indexed && queueNames.find(state => indexed[state].includes(selected))) ?? null);
   const workspace = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
@@ -61,13 +70,14 @@ export function App() {
       <header className="masthead">
         <span className="brand"><Trees aria-hidden="true" />Demeter</span>
         <h1 className="product">Forest alert review</h1>
-        <span className="sample">Sample data</span>
+        {practice && <span className="sample">{run ? "Model queue" : "Demo queue"}</span>}
         {selected && <button className="back" type="button" onClick={() => select(null)}>
           <ArrowLeft size={16} aria-hidden="true" /> All sites
         </button>}
       </header>
       <main ref={workspace} className={selected ? "workspace reviewing" : "workspace"}>
-        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} /> : (
+        {groups ? <CaseList selected={selected} onSelect={select} groups={groups}
+          labels={run ? reviewLabels : queues} imageryOnly={!practice && !run} /> : (
           <aside className="case-list">
             <h2>Review queue</h2>
             {offline ? <>
@@ -88,7 +98,19 @@ export function App() {
         )}
         <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
-          {selected && result && <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null}
+          {!selected && <Benchmark />}
+          {selected && !practice && (
+            <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
+              <div className="detail-heading">
+                <h2>{siteLabel(selected)}</h2>
+                <span className="case-id">{sites[selected].source}</span>
+              </div>
+              <ImageInspection key={selected} caseId={selected} frames={sites[selected].frames} run={run} practice={false} />
+            </section>
+          )}
+          {selected && result && <CaseDetail selected={selected} run={run}
+            placement={placement}
+            labels={run ? reviewLabels : queues}
             result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}
         </div>
       </main>

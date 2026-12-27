@@ -4,7 +4,7 @@ import { dateLabel } from "./sites";
 export function SourceReports({ result, onRetry }: { result: CaseResult; onRetry?: () => void }) {
   return (
     <section className="source-reports" aria-label="Source reports">
-      <h3>Source reports</h3>
+      <h3>Simulated alert reports</h3>
       {result.status === "loading" && <p role="status">Loading source reports…</p>}
       {result.status === "unavailable" && (
         <div className="service-note">

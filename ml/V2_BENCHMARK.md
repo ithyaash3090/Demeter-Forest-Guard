@@ -128,4 +128,3 @@ For an individual pair, `compute_siamese_change_map` accepts `tta_views=1`,
 `2`, `4` or `8`. Its provenance records the ensemble size when averaging.
 Supply the checkpoint, the raw threshold and the threshold source explicitly
 when replaying a benchmark. Keep the existing RGB fallback for review.
-

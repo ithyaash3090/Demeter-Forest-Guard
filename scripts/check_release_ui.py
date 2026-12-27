@@ -29,13 +29,13 @@ def check_outage(browser: Browser) -> None:
         page.route("**/api/**", lambda route: route.fulfill(status=503))
         page.goto("/?case=BR051", wait_until="domcontentloaded")
         expect(page.get_by_role("button", name="Retry queues")).to_be_visible()
-        expect(page.get_by_role("button", name="Retry case")).to_be_visible()
+        expect(page.get_by_role("region", name="Image inspection")).to_be_visible()
         expect(page.locator(".case-row")).to_have_count(0)
-        expect(page.get_by_text("Queue status unavailable")).to_be_visible()
+        expect(page.locator(".demo-review")).to_have_count(0)
         expect(page.get_by_role("button", name="Save decision")).to_have_count(0)
         expect(page.get_by_role("button", name="Preview report")).to_have_count(0)
         page.get_by_role("combobox", name="Site").select_option("BR021")
-        expect(page.get_by_role("heading", name="Grove perimeter")).to_be_visible()
+        expect(page.get_by_role("heading", name=re.compile("Grove perimeter"))).to_be_visible()
         print("PASS simulated API outage | site navigation available without invented ranks or saves")
 
 
@@ -57,6 +57,8 @@ def check_deployment(browser: Browser, origin: str, revision: str) -> None:
             stamp = page.locator('meta[name="demeter-deployment"]')
             expect(stamp).to_have_attribute("data-revision", revision)
             expect(stamp).to_have_attribute("data-environment", "Production")
+            has_model = (DIST / "evidence/model-results.json").exists()
+            expect(stamp).to_have_attribute("data-model", "siamese-v1" if has_model else "none")
             timestamp = stamp.get_attribute("content")
             assert timestamp
             timestamps.add(timestamp)
@@ -82,6 +84,16 @@ def main() -> None:
                 response = api.get(path, max_redirects=0)
                 assert response.ok and response.body() == (DIST / path[1:]).read_bytes(), path
                 print(f"PASS deployed bytes {path}")
+            results = DIST / "evidence/model-results.json"
+            if results.exists():
+                live = api.get("/evidence/model-results.json", max_redirects=0)
+                assert live.ok and live.body() == results.read_bytes(), "Deployed model results differ"
+                print("PASS model index matches the verified local run")
+            else:
+                for path in ("model-results.json", "BR021/model-B.png", "BR021/model-C.png"):
+                    response = api.get(f"/evidence/{path}", max_redirects=0)
+                    assert response.status == 404, f"Unexpected prediction asset at {path}"
+                print("PASS original checkpoint absent, no published prediction assets")
             login = api.post("/api/login", headers={"Origin": TEAM}, max_redirects=0,
                              form={"key": args.team_key_file.read_text(encoding="utf-8").strip()})
             if login.status != 303:

@@ -48,8 +48,8 @@ class SceneQualityTests(unittest.TestCase):
                     if size == 2:
                         dst.write(np.array([[4, 7], [3, 9]], dtype="uint8"), 1)
             path = folder / "visual_preview.png"
-            self.assertEqual(expected_scene(path), {"Usable tile": "50%", "Cloud cover": "25%",
-                                                    "Usable area": "0.08 ha"})
+            self.assertEqual(expected_scene(path), {"Usable pixels": "50%", "Cloud cover": "25%",
+                                                    "Usable image footprint": "0.08 ha"})
             with rasterio.open(folder / "SCL.tif", "r+") as dst:
                 dst.transform = Affine(20, 0, 500020, 0, -20, 9000000)
             with self.assertRaisesRegex(ValueError, "footprints"):

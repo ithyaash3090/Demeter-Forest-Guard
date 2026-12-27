@@ -1,5 +1,6 @@
 """Build a separate 300-row queue and test it without changing the site index."""
 
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -39,7 +40,7 @@ def check(browser: Browser, dist: Path, width: int, height: int) -> None:
     expect(page.get_by_role("status")).to_contain_text("Selection outside results")
     page.get_by_role("combobox", name="Queue", exact=True).select_option("ranked")
     expect(rows).to_have_count(1)
-    expect(rows.locator(".symbol")).to_have_text("98")
+    expect(rows).to_have_accessible_name(re.compile("^SIM-ranked-98 "))
     search.fill("SIM-open_review-100")
     expect(page.get_by_text("No matching cases", exact=False)).to_be_visible()
     page.get_by_role("button", name="Clear filters").click()
@@ -48,7 +49,7 @@ def check(browser: Browser, dist: Path, width: int, height: int) -> None:
     expect(rows.last).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.close()
-    print(f"PASS {width}x{height} | 300 rows, scrolling, rank, selection and combined filters")
+    print(f"PASS {width}x{height} | 300 rows, scrolling, identity, selection and combined filters")
 
 
 def main() -> None:
