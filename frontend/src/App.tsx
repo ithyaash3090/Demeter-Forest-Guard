@@ -3,9 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
-import { EvidenceMetrics } from "./EvidenceMetrics";
 import { SiteMap } from "./SiteMap";
-import { SourceReports } from "./SourceReports";
 import { useCase } from "./useCase";
 import { queueNames, useQueues } from "./useQueues";
 import { type SiteId, siteIds } from "./sites";
@@ -90,10 +88,8 @@ export function App() {
         )}
         <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
-          {selected && <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null} record={record}>
-            {result && <SourceReports result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}
-            {record && <EvidenceMetrics record={record} />}
-          </CaseDetail>}
+          {selected && result && <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null}
+            result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}
         </div>
       </main>
     </>

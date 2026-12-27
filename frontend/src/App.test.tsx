@@ -22,6 +22,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -96,6 +97,7 @@ it("uses the API queue placement and keeps reported dates separate from imagery"
   expect(await queue.findByRole("button", { name: /BR051.*Needs clearer imagery/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /BR051.*position/ })).toBeNull();
   const detail = within(screen.getByRole("region", { name: "Case details" }));
+  await userEvent.click(detail.getByText(/Source details/));
   expect(await detail.findByText("5 Aug 2024")).toBeTruthy();
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
   expect(detail.getByText("Case BR051 · Evidence v3")).toBeTruthy();
