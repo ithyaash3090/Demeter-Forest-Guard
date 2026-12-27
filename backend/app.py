@@ -48,6 +48,7 @@ from .models import (
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
     StartupPreflightReport,
+    SubmissionAuditReport,
     SyncCheckpointListResponse,
     SyncCheckpointRecord,
     SyncCheckpointRequest,
@@ -62,6 +63,7 @@ from .receipts import (
 from .rehearsal import run_rehearsal_stability_probe
 from .schema_freeze import API_CONTRACT_VERSION, get_frozen_contract_summary
 from .stress_test import run_ranking_stability_stress_test
+from .submission_audit import run_submission_audit
 
 OPENAPI_TAGS = [
     {"name": "health", "description": "Service liveness and storage readiness probes."},
@@ -342,6 +344,17 @@ def create_app(
     )
     def get_rehearsal_readiness(rounds: int = Query(default=2, ge=1, le=5)) -> RehearsalStabilityReport:
         return run_rehearsal_stability_probe(rounds=rounds)
+
+    @app.get(
+        "/api/pipeline/submission-audit",
+        response_model=SubmissionAuditReport,
+        tags=["pipeline"],
+        summary="Verify README, ROADMAP, deployment configs, URLs, and Team Texperts metadata",
+    )
+    def get_submission_audit() -> SubmissionAuditReport:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return run_submission_audit(record_conn=conn)
 
     @app.get(
         "/api/cases/{case_id}/receipts",

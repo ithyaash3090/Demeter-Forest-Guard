@@ -1,9 +1,9 @@
 # Demeter - Forest Guard API — OpenAPI Reference
 
 - **Contract Version:** `1.0.0`
-- **OpenAPI SHA-256:** `430484b7bc3e302ffbd2d4e26d68cb51494384681879a14d7aa1095869756cb2`
-- **Frozen Endpoints:** `19`
-- **Component Schemas:** `46`
+- **OpenAPI SHA-256:** `b1b9e639bf0fea845eef32baff49628bbe22f452f8de94831ce21a172839c45f`
+- **Frozen Endpoints:** `20`
+- **Component Schemas:** `48`
 
 FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dates (A < B < C), and evidence versions distinct. Never auto-dismisses alerts or overwrites prior reviewer decisions.
 
@@ -42,6 +42,7 @@ FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dat
 | `GET` | `/api/pipeline/rehearsal-readiness` | `pipeline` | Verify deterministic demo DB reset and 5-case live walkthrough stability | 200, 422 |
 | `GET` | `/api/pipeline/startup-audit` | `pipeline` | Verify dependency lock bounds, AST hygiene, and reproducible cold startup | 200 |
 | `GET` | `/api/pipeline/stress-report` | `pipeline` | Stress-test DBSCAN clustering and multi-site ranking stability after 5 cases pass | 200, 422 |
+| `GET` | `/api/pipeline/submission-audit` | `pipeline` | Verify README, ROADMAP, deployment configs, URLs, and Team Texperts metadata | 200 |
 | `GET` | `/health` | `health` | Check backend liveness | 200 |
 
 ## Standard Error Envelope (`400`, `404`, `409`, `422`, `500`)
