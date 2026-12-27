@@ -1,4 +1,4 @@
-import type { SiteId } from "./sites";
+import { type SiteId, siteIds } from "./sites";
 
 export const queues = {
   ranked: "Ranked",
@@ -17,7 +17,7 @@ interface Sample {
 }
 
 // The order and review prompts are illustrative. Only the backend assigns priority.
-export const samples: Record<SiteId, Sample> = {
+const demo: Partial<Record<SiteId, Sample>> = {
   BR051: {
     title: "Seasonal fields",
     label: "BR051",
@@ -53,7 +53,17 @@ export const samples: Record<SiteId, Sample> = {
   },
 };
 
+export const samples = siteIds.reduce((all, id) => {
+  all[id] = demo[id] ?? {
+    title: `Sentinel-2 · ${id}`,
+    label: id,
+    queue_state: "open_review",
+    prompt: "Compare the three July images. The review alert is simulated. The RGB measurements describe visible change and cannot establish forest loss.",
+  };
+  return all;
+}, {} as Record<SiteId, Sample>);
+
 export function siteLabel(id: SiteId) {
   const { label, title } = samples[id];
-  return label === title ? title : `${label} · ${title}`;
+  return title.endsWith(id) || label === title ? title : `${label} · ${title}`;
 }

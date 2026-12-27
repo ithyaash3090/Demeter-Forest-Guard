@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dateLabel, roles, siteIds, sites } from "./sites";
+import { isArchiveSite, dateLabel, roles, siteIds, sites } from "./sites";
 
 describe("Sentinel-2 site handoff", () => {
   it("keeps the five demo sites and fifteen distinct source scenes", () => {
-    expect([...siteIds].sort()).toEqual(["BR012", "BR021", "BR051", "para_hotspot_xingu", "tumucumaque_pa"]);
-    const scenes = siteIds.flatMap(id => sites[id].frames.map(frame => frame.stac_id));
+    const primary = siteIds.filter(id => !isArchiveSite(id));
+    expect(primary.sort()).toEqual(["BR012", "BR021", "BR051", "para_hotspot_xingu", "tumucumaque_pa"]);
+    expect(siteIds.flatMap(id => sites[id].frames)).toHaveLength(306);
+    const scenes = primary.flatMap(id => sites[id].frames.map(frame => frame.stac_id));
     expect(new Set(scenes).size).toBe(15);
   });
 
