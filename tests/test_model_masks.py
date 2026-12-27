@@ -1,10 +1,11 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scripts.predict_sites import load_original, predict
+from scripts.predict_sites import load_original, predict, run_site
 from scripts.model_masks import RUN, check_run, classify, digest, overlay, recount, verify_site
 
 
@@ -80,6 +81,41 @@ class MaskTests(unittest.TestCase):
                       dict(threshold=0.3), dict(threshold_on_calibrated=False), dict(calibration={})):
             with self.assertRaises(ValueError):
                 check_run(index | patch, index["sites"])
+
+    def test_staged_pair_inference_excludes_obscured_dates_and_rejects_stale_images(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("Requires optional PyTorch")
+
+        class Probe:
+            def predict_raw_score_map(self, a, b):
+                assert a.max() == 0 and b.min() == 1
+                return torch.tensor([[[[0.5, 0.75, 0.75]]]])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "fixture"
+            folder.mkdir()
+            meta = dict(version=1, frames=[])
+            index = dict(case_id="fixture", frames=[], sha256={})
+            for i, role in enumerate("ABC"):
+                frame = dict(role=role, acquired=f"202{i}-01-01", stac_id=role)
+                meta["frames"].append(frame)
+                path = folder / f"{role}-{frame['acquired']}.png"
+                Image.new("RGB", (3, 1), "white" if i else "black").save(path)
+                valid = np.array([[i < 2, i < 2, i == 0]])
+                Image.fromarray(valid).save(path.with_stem(path.stem + "-valid"))
+                index["sha256"][path.name] = digest(path)
+                index["frames"].append(dict(**frame, layers=dict(image=path.name),
+                                            usable_fraction=float(valid.mean())))
+            (folder / "previews.json").write_text(json.dumps(index), encoding="utf8")
+            entry = run_site("fixture", meta, {}, Probe(), root)
+            self.assertEqual(entry["counts"], dict(total=3, usable_ab=2, usable_ac=0,
+                             flagged=1, changed_ac=0, visible=0, persistent=0))
+            Image.new("RGB", (3, 1), "red").save(path)
+            with self.assertRaisesRegex(ValueError, "Unverified RGB"):
+                run_site("fixture", meta, {}, Probe(), root)
 
     def test_site_calibration_matches_frozen_platt_fit(self):
         try:

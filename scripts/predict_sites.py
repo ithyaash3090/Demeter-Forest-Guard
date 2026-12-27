@@ -11,10 +11,10 @@ from scripts.model_masks import INDEX, RUN, check_run, classify, digest, overlay
 from scripts.stage_frontend_previews import OUTPUT, SITES, hotspot_previews, sentinel_previews
 
 
-def inputs_for(site, meta, sources):
+def inputs_for(site, meta, sources, output=OUTPUT):
     from scripts.frontend_layers import read_frame, usable_hectares
 
-    folder = OUTPUT / site
+    folder = output / site
     manifest = json.loads((folder / "previews.json").read_text(encoding="utf8"))
     if manifest["case_id"] != site:
         raise ValueError("Incorrect preview ID")
@@ -26,6 +26,8 @@ def inputs_for(site, meta, sources):
             raise ValueError(f"Different input for {path}")
         with Image.open(path) as image:
             rgb = np.asarray(image.convert("RGB"))
+        if manifest.get("sha256", {}).get(path.name) != digest(path):
+            raise ValueError(f"Unverified RGB image for {path}")
         if site in sources:
             date, source, _ = sources[site][frame["stac_id"]]
             original, valid, cloud, current = read_frame(source)
@@ -79,9 +81,9 @@ def predict(model, before, after):
     return apply_platt_array(raw, PlattParameters(**RUN["calibration"]))
 
 
-def run_site(site, meta, sources, model):
-    folder = OUTPUT / site
-    manifest, images, valid, hashes = inputs_for(site, meta, sources)
+def run_site(site, meta, sources, model, output=OUTPUT):
+    folder = output / site
+    _, images, valid, hashes = inputs_for(site, meta, sources, output)
     masks, checksums = [], []
     for i, role in enumerate("BC", 1):
         support = valid[0] & valid[i]
@@ -89,21 +91,17 @@ def run_site(site, meta, sources, model):
         if support.any():
             changed = classify(predict(model, images[0], images[i]), support, RUN["threshold"])
         mask = overlay(support, changed)
-        output = folder / f"model-{role}.png"
-        mask.save(output)
+        path = folder / f"model-{role}.png"
+        mask.save(path)
         masks.append(mask)
-        checksums.append(digest(output))
+        checksums.append(digest(path))
     entry = dict(version=meta["version"], frames=meta["frames"], images=hashes,
                  width=masks[0].width, height=masks[0].height, counts=recount(masks), masks=checksums)
     verify_site(folder, meta, entry)
-    # Use the existing optional preview digest map for browser-side alignment checks.
-    manifest["sha256"] = {name: digest(folder / name) for frame in manifest["frames"]
-                          for name in frame["layers"].values()}
-    (folder / "previews.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")
     return entry
 
 
-def generate(checkpoint, datasets):
+def generate(checkpoint, datasets, output=OUTPUT):
     model = load_original(checkpoint)
     sites = json.loads(SITES.read_text(encoding="utf8"))
     paths = sentinel_previews(datasets / "Sentinel-2") | hotspot_previews(datasets / "brazil_hackathon")
@@ -112,13 +110,13 @@ def generate(checkpoint, datasets):
     sites.update(json.loads(SITES.with_name("additional.json").read_text(encoding="utf8")))
     index = dict(RUN, sites={})
     for site, meta in sites.items():
-        entry = run_site(site, meta, sources, model)
+        entry = run_site(site, meta, sources, model, output)
         index["sites"][site] = entry
         print(site, entry["counts"], flush=True)
     check_run(index, sites)
-    pending = OUTPUT / (INDEX + ".tmp")
+    pending = output / (INDEX + ".tmp")
     pending.write_text(json.dumps(index, separators=(",", ":"), allow_nan=False), encoding="utf8")
-    pending.replace(OUTPUT / INDEX)
+    pending.replace(output / INDEX)
 
 
 if __name__ == "__main__":
@@ -126,4 +124,5 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint", type=Path, default=Path("build/ml_benchmark/siamese_p3t4.pt"))
     parser.add_argument("--datasets", type=Path, default=Path("datasets"))
     args = parser.parse_args()
-    generate(args.checkpoint, args.datasets)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    generate(args.checkpoint, args.datasets, args.output)

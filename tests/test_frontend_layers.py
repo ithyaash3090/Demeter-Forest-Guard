@@ -10,10 +10,22 @@ import numpy as np
 from PIL import Image
 from rasterio.transform import from_origin
 
-from scripts.frontend_layers import add_layers, difference_layers, fire_layer, followup_layers
+from scripts.frontend_layers import add_layers, difference_layers, fire_layer, followup_layers, pair_counts
 
 
 class PreviewLayerTests(unittest.TestCase):
+    def test_comparison_counts_include_new_followup_flags(self):
+        valid = np.ones((1, 4), bool)
+        missing = np.zeros_like(valid)
+        b, c = np.array([[True, False, False, False]]), np.array([[True, True, True, False]])
+        self.assertEqual(pair_counts(valid, c), dict(total=4, usable=4, flagged=3))
+        self.assertEqual(followup_layers(valid, valid, valid, b, c)[0]["persistent"], 1)
+        self.assertIsNone(pair_counts(missing, missing)["flagged"])
+        self.assertEqual(pair_counts(valid, missing)["flagged"], 0)
+        for rejected in (valid.T, missing, valid.astype(int)):
+            with self.assertRaises(ValueError):
+                pair_counts(rejected, c)
+
     def test_followup_partitions_initial_flags_on_the_original_grid(self):
         # Columns 0-2: persistent, below threshold, obscured. 3-5: invalid A/B or C-only.
         valid_a = np.array([[1, 1, 1, 0, 1, 1]], bool)
@@ -57,6 +69,10 @@ class PreviewLayerTests(unittest.TestCase):
             add_layers(index, list("ABC"), Path(tmp), None)
             a, b, c = index["frames"]
             self.assertNotIn("followup", a)
+            self.assertNotIn("comparison", a)
+            self.assertEqual(b["comparison"], dict(total=4, usable=4, flagged=1))
+            self.assertEqual(c["comparison"], dict(total=4, usable=0, flagged=None))
+            self.assertNotIn("pixel_area_m2", b)
             self.assertNotIn("followup", b)
             self.assertEqual(c["followup"]["flagged"], 1)
             self.assertEqual(c["followup"]["visible"], 0)
