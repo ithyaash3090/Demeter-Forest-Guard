@@ -1,8 +1,10 @@
+import tempfile
 import unittest
+from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scripts.model_masks import classify, overlay, recount
+from scripts.model_masks import classify, digest, overlay, recount, verify_site
 
 
 class MaskTests(unittest.TestCase):
@@ -34,3 +36,29 @@ class MaskTests(unittest.TestCase):
         self.assertEqual(recount([overlay(valid, empty), b])["flagged"], 0)
         with self.assertRaises(ValueError):
             overlay(empty, valid)
+
+    def test_release_rejects_changed_inputs_counts_and_scene_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            valid = np.ones((2, 2), bool)
+            frames, hashes, masks = [], [], []
+            for i, role in enumerate("ABC"):
+                date = f"202{i}-03-04"
+                frames.append(dict(role=role, acquired=date, stac_id=role))
+                image = folder / f"{role}-{date}.png"
+                Image.new("RGB", (2, 2)).save(image)
+                hashes.append(digest(image))
+                if i:
+                    masks.append(overlay(valid, valid))
+                    masks[-1].save(folder / f"model-{role}.png")
+            meta = dict(version=1, frames=frames)
+            entry = dict(**meta, width=2, height=2, images=hashes, counts=recount(masks),
+                         masks=[digest(folder / f"model-{role}.png") for role in "BC"])
+            verify_site(folder, meta, entry)
+            for patch in (dict(counts={}), dict(images=hashes[::-1] + ["bad"]),
+                          dict(frames=frames[::-1]), dict(version=2), dict(masks=["bad", "bad"])):
+                with self.assertRaises(ValueError):
+                    verify_site(folder, meta, entry | patch)
+            Image.new("RGB", (2, 2), "white").save(image)
+            with self.assertRaises(ValueError):
+                verify_site(folder, meta, entry)

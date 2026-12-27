@@ -68,7 +68,7 @@ def verify_site(folder, meta, entry):
 
 
 def check_run(index, sites):
-    lock = json.loads(Path("ml/forest_change_v1.json").read_text(encoding="utf8"))
+    lock = json.loads((Path(__file__).resolve().parents[1] / "ml/forest_change_v1.json").read_text(encoding="utf8"))
     if (index["model"] != NAME or index["confidence_available"] is not False
             or index["archive_sha256"] != lock["archive_sha256"]
             or index["dataset_revision"] != lock["dataset_revision"]

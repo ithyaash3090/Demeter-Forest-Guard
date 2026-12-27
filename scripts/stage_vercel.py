@@ -65,6 +65,19 @@ def stage(target: Path) -> None:
                     if manifest["sha256"].get(filename) != actual:
                         raise ValueError(f"Stale preview for {site}/{filename}")
         (dest / "previews.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    # Predictions are a separate, optional artifact. Reject incomplete or stale runs.
+    if (dist / "evidence/model-results.json").exists():
+        from scripts.model_masks import INDEX, check_run, verify_site
+
+        index = json.loads((dist / "evidence" / INDEX).read_text(encoding="utf8"))
+        check_run(index, sites)
+        for site, meta in sites.items():
+            dest = public / "evidence" / site
+            for role in "BC":
+                name = f"model-{role}.png"
+                shutil.copyfile(dist / "evidence" / site / name, dest / name)
+            verify_site(dest, meta, index["sites"][site])
+        shutil.copyfile(dist / "evidence" / INDEX, public / "evidence" / INDEX)
     for pattern in (
         "backend/*.py", "backend/schema.sql", "backend/forest_change_benchmark.json", "backend/rgb_counts.json",
         "ml/*.py", "ml/default_config.json", "imagery/__init__.py", "imagery/demo.py",
