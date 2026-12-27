@@ -320,6 +320,39 @@ def run_clean_db_route_regression(*, seed_defaults: bool = False) -> CleanDbQaRe
                     )
                 )
 
+            if "/api/cases/{case_id}/receipts" in openapi_paths:
+                receipts_resp = client.get("/api/cases/IND-ACRE-01/receipts")
+                rjson = receipts_resp.json()
+                checks.append(
+                    _record(
+                        "/api/cases/{case_id}/receipts",
+                        "GET",
+                        receipts_resp.status_code,
+                        receipts_resp.status_code == 200
+                        and rjson.get("all_verified") is True
+                        and rjson.get("receipt_count") == 2,
+                        "Immutable chained cryptographic receipts verified across both decisions",
+                    )
+                )
+
+            if "/api/pipeline/checkpoints" in openapi_paths:
+                cp_post = client.post(
+                    "/api/pipeline/checkpoints",
+                    json={"target_store": "qa-clean-db", "verified_by": "qa_runner"},
+                )
+                cp_get = client.get("/api/pipeline/checkpoints")
+                checks.append(
+                    _record(
+                        "/api/pipeline/checkpoints",
+                        "POST",
+                        cp_post.status_code,
+                        cp_post.status_code == 201
+                        and cp_get.status_code == 200
+                        and cp_get.json().get("total_checkpoints") >= 1,
+                        "Sync checkpoint watermark persisted and listed",
+                    )
+                )
+
     covered_routes = {c.route for c in checks}
     expected_routes = set(FROZEN_API_ROUTES.keys())
     coverage_pct = (

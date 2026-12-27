@@ -33,6 +33,7 @@ from .models import (
     QueueState,
     SourceAlertRecord,
 )
+from .receipts import issue_decision_receipt
 from .scoring import compute_priority
 from .triage import route_case_queue
 from .validation import validate_frame_sequence_and_grid
@@ -907,7 +908,7 @@ def record_decision(
         "UPDATE cases SET updated_at = ? WHERE case_id = ?",
         (created_at, case_id),
     )
-    return DecisionRecord(
+    record = DecisionRecord(
         decision_id=int(cursor.lastrowid),
         case_id=case_id,
         action=payload.action,
@@ -917,6 +918,8 @@ def record_decision(
         evidence_version=evidence_version,
         created_at=created_at,
     )
+    issue_decision_receipt(conn, record)
+    return record
 
 
 def get_decision_audit_history(

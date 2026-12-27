@@ -556,3 +556,68 @@ class RankingStressReport(BaseModel):
     clustering: ClusteringStressMetrics
     duration_ms: float = Field(ge=0.0)
     all_passed: bool
+
+
+class SignedDecisionReceipt(BaseModel):
+    """Immutable per-decision cryptographic receipt written on decision commit."""
+
+    receipt_id: int = Field(ge=1)
+    decision_id: int = Field(ge=1)
+    case_id: str
+    evidence_version: int = Field(ge=1)
+    payload_sha256: str
+    previous_chain_sha256: str
+    chain_sha256: str
+    signature_scheme: Literal["sha256-chain", "hmac-sha256"]
+    receipt_hmac_sha256: str | None = None
+    issued_at: str
+
+
+class CaseReceiptAuditResponse(BaseModel):
+    """Verification report across every decision receipt and immutability trigger for a case."""
+
+    case_id: str
+    decision_count: int = Field(ge=0)
+    receipt_count: int = Field(ge=0)
+    missing_receipt_ids: list[int] = Field(default_factory=list)
+    tampered_receipt_ids: list[int] = Field(default_factory=list)
+    receipt_triggers_verified: bool
+    chain_head_sha256: str
+    hmac_verified: bool | None = None
+    all_verified: bool
+    receipts: list[SignedDecisionReceipt] = Field(default_factory=list)
+
+
+class SyncCheckpointRequest(BaseModel):
+    """Request payload for POST /api/pipeline/checkpoints."""
+
+    target_store: str = Field(min_length=1)
+    verified_by: str = Field(min_length=1)
+
+    @field_validator("target_store", "verified_by")
+    @classmethod
+    def reject_blank_checkpoint_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Checkpoint fields must not be blank")
+        return cleaned
+
+
+class SyncCheckpointRecord(BaseModel):
+    """Immutable replication checkpoint watermark recorded in SQLite."""
+
+    checkpoint_id: int = Field(ge=1)
+    target_store: str
+    db_sha256: str
+    case_count: int = Field(ge=0)
+    decision_count: int = Field(ge=0)
+    head_chain_sha256: str
+    verified_by: str
+    created_at: str
+
+
+class SyncCheckpointListResponse(BaseModel):
+    """Recorded sync checkpoints returned by GET /api/pipeline/checkpoints."""
+
+    total_checkpoints: int = Field(ge=0)
+    checkpoints: list[SyncCheckpointRecord] = Field(default_factory=list)

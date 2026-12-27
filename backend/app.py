@@ -32,6 +32,7 @@ from .models import (
     CaseExportResponse,
     CaseIngestRequest,
     CaseLedgerIntegrityResponse,
+    CaseReceiptAuditResponse,
     CasesListResponse,
     CleanDbQaReport,
     DecisionAuditHistoryResponse,
@@ -44,9 +45,17 @@ from .models import (
     RankingStressReport,
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
+    SyncCheckpointListResponse,
+    SyncCheckpointRecord,
+    SyncCheckpointRequest,
 )
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
 from .qa_runner import run_clean_db_route_regression
+from .receipts import (
+    list_sync_checkpoints,
+    record_sync_checkpoint,
+    verify_case_receipt_chain,
+)
 from .schema_freeze import API_CONTRACT_VERSION, get_frozen_contract_summary
 from .stress_test import run_ranking_stability_stress_test
 
@@ -280,6 +289,50 @@ def create_app(
         alerts: int = Query(default=120, ge=20, le=500),
     ) -> RankingStressReport:
         return run_ranking_stability_stress_test(site_count=sites, alert_count=alerts)
+
+    @app.get(
+        "/api/pipeline/checkpoints",
+        response_model=SyncCheckpointListResponse,
+        tags=["pipeline"],
+        summary="List immutable database replication and blob sync checkpoints",
+    )
+    def get_sync_checkpoints() -> SyncCheckpointListResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return list_sync_checkpoints(conn)
+
+    @app.post(
+        "/api/pipeline/checkpoints",
+        response_model=SyncCheckpointRecord,
+        status_code=201,
+        tags=["pipeline"],
+        summary="Record an immutable database sync checkpoint watermark",
+        responses={422: {"description": "Blank store or verifier metadata"}},
+    )
+    def create_sync_checkpoint(payload: SyncCheckpointRequest) -> SyncCheckpointRecord:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return record_sync_checkpoint(
+                conn,
+                target_store=payload.target_store,
+                verified_by=payload.verified_by,
+                db_path=db,
+            )
+
+    @app.get(
+        "/api/cases/{case_id}/receipts",
+        response_model=CaseReceiptAuditResponse,
+        tags=["decisions"],
+        summary="Verify immutable chained cryptographic receipts for case decisions",
+        responses={404: {"description": "Case not found"}},
+    )
+    def get_case_receipts(case_id: str) -> CaseReceiptAuditResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            report = verify_case_receipt_chain(conn, case_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return report
 
     @app.get(
         "/api/cases/{case_id}/ledger",
