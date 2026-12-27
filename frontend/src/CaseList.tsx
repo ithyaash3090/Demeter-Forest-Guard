@@ -5,12 +5,13 @@ import { reviewLabels as queues } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
+  imageryOnly?: boolean;
   groups: Record<QueueState, SiteId[]>;
   selected: SiteId | null;
   onSelect: (id: SiteId) => void;
 }
 
-export function CaseList({ selected, onSelect, groups }: Props) {
+export function CaseList({ imageryOnly = false, selected, onSelect, groups }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<QueueState | "all">("all");
   const search = useRef<HTMLInputElement>(null);
@@ -54,7 +55,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
           {filtered ? `${count} of ${total}` : total} cases{hidden && filtered ? " · Selection outside results" : ""}
         </span>
       </div>
-      <div className="queue-controls">
+      <div className="queue-controls" style={imageryOnly ? { gridTemplateColumns: "1fr" } : undefined}>
         <label className="search">
           <Search size={17} aria-hidden="true" />
           <input ref={search} type="search" aria-label="Find a case" placeholder="Site ID or name" value={query}
@@ -66,7 +67,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
               }
             }} />
         </label>
-        <label className={filter === "all" ? "filter" : "filter active"}>
+        {!imageryOnly && <label className={filter === "all" ? "filter" : "filter active"}>
           <SlidersHorizontal size={17} aria-hidden="true" />
           <select value={filter} aria-label="Queue" title={filter === "all" ? "All queues" : queues[filter]}
             onChange={event => {
@@ -77,9 +78,9 @@ export function CaseList({ selected, onSelect, groups }: Props) {
             <option value="all">All queues</option>
             {states.map(state => <option key={state} value={state}>{queues[state]}</option>)}
           </select>
-        </label>
+        </label>}
         {filtered && <div className="applied">
-          <span>{filter === "all" ? "All queues" : queues[filter]}</span>
+          {!imageryOnly && <span>{filter === "all" ? "All queues" : queues[filter]}</span>}
           <button className="queue-clear" type="button" onClick={() => {
             resetScroll();
             setQuery("");
@@ -94,7 +95,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
           if (!rows.length) return null;
           return (
             <section key={state} aria-label={queues[state]}>
-              <h3>{queues[state]} <span className="count">{rows.length}</span></h3>
+              {!imageryOnly && <h3>{queues[state]} <span className="count">{rows.length}</span></h3>}
               {rows.map(({ id, title, label }) => {
                 const last = dateLabel(sites[id].frames[2].acquired);
                 return (

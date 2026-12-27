@@ -1,5 +1,5 @@
 // Run inside the Vercel build, never on a page view or a function cold start.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const path = "public/index.html";
 const revision = process.argv[2];
@@ -9,5 +9,6 @@ const html = readFileSync(path, "utf8");
 if (!html.includes("</head>") || html.includes('name="demeter-deployment"')) {
   throw new Error("Expected a fresh production index");
 }
-const meta = `<meta name="demeter-deployment" content="${new Date().toISOString()}" data-revision="${revision}" data-environment="${environment}">`;
+const model = existsSync("public/evidence/model-results.json") ? "siamese-v1" : "none";
+const meta = `<meta name="demeter-deployment" content="${new Date().toISOString()}" data-revision="${revision}" data-environment="${environment}" data-model="${model}">`;
 writeFileSync(path, html.replace("</head>", `  ${meta}\n  </head>`));

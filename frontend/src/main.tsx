@@ -8,8 +8,9 @@ import { App } from "./App";
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 
+const deployment = document.querySelector<HTMLMetaElement>('meta[name="demeter-deployment"]');
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App practice={!deployment} predictions={!deployment || deployment.dataset.model === "siamese-v1"} />
   </StrictMode>,
 );

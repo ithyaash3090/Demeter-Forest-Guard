@@ -64,7 +64,7 @@ function checkedFollowup(series: Preview[], frames: readonly Observation[], pixe
   return { ...c.followup, threshold: b.threshold };
 }
 
-export function ImageInspection({ caseId, frames, run }: { caseId: SiteId; frames: readonly Observation[]; run?: Run | null }) {
+export function ImageInspection({ caseId, frames, run, practice = true }: { practice?: boolean; caseId: SiteId; frames: readonly Observation[]; run?: Run | null }) {
   const [role, setRole] = useState<Role>("A");
   const [showPrediction, setShowPrediction] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -124,15 +124,15 @@ export function ImageInspection({ caseId, frames, run }: { caseId: SiteId; frame
         </div>
       )}
       {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} caseId={caseId} folder={folder} preview={preview}
-        series={previews} frames={frames} run={matchesInputs ? run : null} startWithMask={showPrediction}
+        practice={practice} series={previews} frames={frames} run={matchesInputs ? run : null} startWithMask={showPrediction}
         compare={() => { setShowPrediction(true); setRole("B"); }}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function PreviewLayers({ caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask }: {
-  startWithMask: boolean; run?: Run | null; compare: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
+function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRetry, run, compare, startWithMask }: {
+  practice: boolean; startWithMask: boolean; run?: Run | null; compare: () => void; caseId: SiteId; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
 }) {
   const [enabled, setEnabled] = useState<Layer[]>(["image"]);
   const [failed, setFailed] = useState<Layer[]>([]);
@@ -146,7 +146,7 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry, run, 
   const noImage = failed.includes("image");
   const outline = enabled.includes("outline") && !failed.includes("outline");
   const heat = enabled.includes("heatmap") && !failed.includes("heatmap");
-  const inspect = preview.role === "C" && preview.followup && size && !noImage;
+  const inspect = practice && preview.role === "C" && preview.followup && size && !noImage;
   const result = inspect ? checkedFollowup(series, frames, size.width * size.height) : null;
 
   function control(layer: Layer, count?: number) {
@@ -202,10 +202,10 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry, run, 
         {!noImage && size && (matched && entry && run
           ? <ChangeResult caseId={caseId} entry={entry} run={run} role={preview.role} show={show} compare={compare}
               toggle={value => { setEnabled(["image"]); setMaskError(false); setShow(value); }} />
-          : <p role="status">No verified model result. RGB comparison only.</p>)}
+          : <p role="status">{practice ? "No verified model result. RGB comparison only." : "Satellite imagery only. Siamese U-Net predictions unavailable."}</p>)}
         {maskError && <p role="alert">Could not verify this model mask.</p>}
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
-        <details className="image-tools">
+        {practice && <details className="image-tools">
         <summary>Image quality and RGB layers</summary>
         <p>Sentinel-2 scene classification for this date</p>
         <dl className="scene-quality">
@@ -235,7 +235,7 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry, run, 
             <button type="button" onClick={onRetry}>Reload imagery</button>
           </div>
         )}
-        </details>
+        </details>}
       </div>
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
       {result && <details className="rgb-tools"><summary>RGB baseline comparison</summary>

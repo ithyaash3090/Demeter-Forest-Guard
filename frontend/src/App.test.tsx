@@ -190,3 +190,14 @@ it("returns to the filtered queue after keyboard review", async () => {
   expect((search as HTMLInputElement).value).toBe("BR021");
   expect(screen.queryByText("Selected")).toBeNull();
 });
+
+it("shows imagery without requesting a detector or simulated case in an imagery-only release", async () => {
+  const requests = vi.spyOn(globalThis, "fetch");
+  render(<App practice={false} predictions={false} />);
+  await userEvent.click(await screen.findByRole("button", { name: /BR021 Grove perimeter/ }));
+  expect(await screen.findByText(/No matching preview/)).toBeTruthy();
+  expect(screen.getAllByRole("radio")).toHaveLength(3);
+  expect(screen.queryByText(/Demo reviews|Simulated review|Change flagged/)).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Queue" })).toBeNull();
+  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases", "/evidence/BR021/previews.json"]);
+});

@@ -1,5 +1,6 @@
 import { ArrowLeft, Trees } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ImageInspection } from "./ImageInspection";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
@@ -7,20 +8,20 @@ import { SiteMap } from "./SiteMap";
 import { useCase } from "./useCase";
 import { disposition, reviewGroups, usePredictions } from "./predictions";
 import { useQueues } from "./useQueues";
-import { type SiteId, siteIds } from "./sites";
+import { type SiteId, siteIds, sites } from "./sites";
 
 function initialCase() {
   const id = new URLSearchParams(window.location.search).get("case");
   return siteIds.find(site => site === id) ?? null;
 }
 
-export function App() {
+export function App({ practice = true, predictions = true }: { practice?: boolean; predictions?: boolean }) {
   const [selected, setSelected] = useState(initialCase);
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
-  const result = useCase(selected, caseAttempt);
+  const result = useCase(practice ? selected : null, caseAttempt);
   const { groups: indexed, offline } = useQueues(queueAttempt);
-  const run = usePredictions(queueAttempt);
+  const run = usePredictions(queueAttempt, predictions);
   const groups = useMemo(() => indexed && run !== undefined ? reviewGroups(indexed, run) : undefined,
     [indexed, run]);
   const workspace = useRef<HTMLElement>(null);
@@ -63,13 +64,13 @@ export function App() {
       <header className="masthead">
         <span className="brand"><Trees aria-hidden="true" />Demeter</span>
         <h1 className="product">Forest alert review</h1>
-        <span className="sample">Demo reviews</span>
+        {practice && <span className="sample">Demo reviews</span>}
         {selected && <button className="back" type="button" onClick={() => select(null)}>
           <ArrowLeft size={16} aria-hidden="true" /> All sites
         </button>}
       </header>
       <main ref={workspace} className={selected ? "workspace reviewing" : "workspace"}>
-        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} /> : (
+        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} imageryOnly={!practice && !run} /> : (
           <aside className="case-list">
             <h2>Review queue</h2>
             {offline ? <>
@@ -90,6 +91,15 @@ export function App() {
         )}
         <div className="canvas" ref={canvas}>
           <SiteMap selected={selected} onSelect={select} />
+          {selected && !practice && (
+            <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">
+              <div className="detail-heading">
+                <h2>{siteLabel(selected)}</h2>
+                <span className="case-id">{sites[selected].source}</span>
+              </div>
+              <ImageInspection key={selected} caseId={selected} frames={sites[selected].frames} run={run} practice={false} />
+            </section>
+          )}
           {selected && result && <CaseDetail selected={selected} run={run}
             placement={groups ? disposition(run?.sites[selected]) : null}
             result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}

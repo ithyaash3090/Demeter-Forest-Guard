@@ -77,9 +77,10 @@ export function parseRun(data: Run): Run {
   return data;
 }
 
-export function usePredictions(attempt: number) {
+export function usePredictions(attempt: number, enabled = true) {
   const [run, setRun] = useState<Run | null>();
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -94,8 +95,8 @@ export function usePredictions(attempt: number) {
       }
     })();
     return () => controller.abort();
-  }, [attempt]);
-  return run;
+  }, [attempt, enabled]);
+  return enabled ? run : null;
 }
 
 export function disposition(entry?: Prediction): QueueState {
