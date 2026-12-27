@@ -18,6 +18,7 @@ import uvicorn
 from playwright.sync_api import Locator, Page, expect, sync_playwright
 
 from scripts.serve_review import DIST, ROOT, review_app
+from scripts.verify_handover import checked_reference, inspect_file
 
 CASES = {
     "BR051": "ranked",
@@ -233,6 +234,11 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
     modal.get_by_role("button", name="JSON", exact=True).click()
     raw = download(page, case, "json")
     assert raw == modal.locator("pre").text_content()
+    browser_file = directory / "browser-handover.json"
+    browser_file.write_text(raw, encoding="utf-8")
+    reference = checked_reference()
+    verified = inspect_file(browser_file, reference, directory / "review.sqlite3")
+    assert verified["passed"], verified["errors"]
     payload = json.loads(raw)
     assert payload == response.value.json()
     assert payload["decision_history"] == rows == payload["case"]["decisions"]
@@ -263,6 +269,9 @@ def check_exports(page: Page, case: dict, directory: Path) -> None:
             cwd=ROOT, check=True, timeout=60,
         )
         base = directory / f"{case['case_id']}-handover"
+        verified = inspect_file(base.with_suffix(".json"), reference, directory / "review.sqlite3")
+        assert verified["passed"], verified["errors"]
+        print("PASS benchmark, coverage and SQLite snapshot | browser and CLI JSON")
         cli = json.loads(base.with_suffix(".json").read_text(encoding="utf-8"))
         assert cli["decision_history"] == cli["case"]["decisions"] == rows
         assert cli["case"]["case_id"] == case["case_id"]
