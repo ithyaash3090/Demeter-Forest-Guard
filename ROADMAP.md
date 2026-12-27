@@ -148,7 +148,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P6-T3: Docs & Permissions** | `[P6-T3]` Finalize backend setup instructions, OpenAPI docs and architecture overview. | `[P6-T3]` Update user guide, demo script annotations and walkthrough documentation. | `[P6-T3]` Publish model card, data permissions summary and benchmark scope limitations. | `[P6-T3]` Document Sentinel-2 preprocessing steps, Copernicus attribution and geospatial limits. |
 | **P6-T4: Extended Sites** | `[P6-T4]` Stress-test clustering and ranking stability with additional sites after 5 cases pass. | `[P6-T4]` Verify queue scrolling/filtering and responsiveness with expanded site counts. | `[P6-T4]` Check model vs. RGB-diff consistency on expanded sites without extrapolating labels. | `[P6-T4]` Add optional extra site overlays only after all five primary demo cases pass cleanly. |
 
-- [ ] Phase 6 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 6 PRs completed: Ithyaash (0/4) · Pranav (four PRs proposed, physical device verification pending) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
@@ -194,6 +194,8 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 - [ ] **Pranav** completes a review without a mouse and checks that labels distinguish every queue state without relying on colour.
 
 ## Five-minute demo
+
+Use the [presenter notes](REVIEW_GUIDE.md#five-minute-presenter-notes) for the screen actions and the limits to explain at each transition.
 
 | Time | Case | What to show |
 | --- | --- | --- |
