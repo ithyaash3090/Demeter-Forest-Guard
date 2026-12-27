@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, Cloud, ScanEye } from "lucide-react";
 import { type QueueState, queues, samples } from "./cases";
 import { dateLabel, type SiteId, sites } from "./sites";
@@ -13,6 +13,20 @@ export function CaseList({ selected, onSelect, groups }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<QueueState | "all">("all");
   const search = useRef<HTMLInputElement>(null);
+  const resultsPane = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pane = resultsPane.current;
+    if (!pane) return;
+    const active = pane.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!active || filter !== "all" || query.trim()) {
+      pane.scrollTop = 0;
+      return;
+    }
+    const top = active.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    if (top < 0 || top + active.offsetHeight > pane.clientHeight) {
+      pane.scrollTop += top - (pane.clientHeight - active.offsetHeight) / 2;
+    }
+  }, [selected, groups, filter, query]);
   const term = query.trim().toLowerCase();
   const states = Object.keys(queues) as QueueState[];
   const total = states.reduce((sum, state) => sum + groups[state].length, 0);
@@ -57,7 +71,7 @@ export function CaseList({ selected, onSelect, groups }: Props) {
           }}>Clear filters</button>
         </div>
       </div>
-      <div className="queue-results">
+      <div className="queue-results" ref={resultsPane}>
         {count === 0 && <p>{filtered ? "No matching cases. Try another name or queue." : "No indexed cases."}</p>}
         {results.map(({ state, rows }) => {
           if (filtered && !rows.length) return null;

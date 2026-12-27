@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
-import { dateLabel, roles, type Observation, type Role } from "./sites";
+import { dateLabel, isArchiveSite, roles, type Observation, type Role } from "./sites";
 
 const labels = { A: "Baseline", B: "Comparison", C: "Follow-up" };
 const baseLayers = {
@@ -120,15 +120,15 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
           <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry imagery</button>
         </div>
       )}
-      {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} folder={folder} preview={preview}
+      {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} caseId={caseId} folder={folder} preview={preview}
         series={previews} frames={frames}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function PreviewLayers({ folder, preview, series, frames, onRetry }: {
-  folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
+function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
+  caseId: string; folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
 }) {
   const [enabled, setEnabled] = useState<Layer[]>(["image"]);
   const [failed, setFailed] = useState<Layer[]>([]);
@@ -211,8 +211,9 @@ function PreviewLayers({ folder, preview, series, frames, onRetry }: {
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
       {result && <section className="rgb-followup" aria-label="Three-date RGB comparison">
         <h3>What happened to the flagged pixels?</h3>
-        <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. These counts are separate
-          from the simulated case and do not change its priority.</p>
+        <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. {isArchiveSite(caseId)
+            ? "The review queue uses these counts. They measure colour change, not calibrated confidence."
+            : "These counts are separate from the simulated case and do not change its priority."}</p>
         <dl>
           <div><dt>Usable on A and B</dt><dd>{fraction(result.usable_ab / result.total)}</dd></div>
           <div><dt>Visible at C</dt><dd>{result.flagged

@@ -1,4 +1,10 @@
-import index from "./sites.json";
+import primary from "./sites.json";
+import additional from "./additional.json";
+
+const index = { ...primary, ...additional };
+export function isArchiveSite(id: string) {
+  return Object.hasOwn(additional, id);
+}
 
 export type SiteId = keyof typeof index;
 export const roles = ["A", "B", "C"] as const;
