@@ -149,6 +149,7 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
       {previews !== null && !preview && (
         <div className="service-note">
           <span role="status">No matching preview is available for this acquisition.</span>
+          <small>Stage Sentinel-2 previews into <code>evidence/{caseId}</code> on this machine to inspect imagery and heatmaps.</small>
           <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry imagery</button>
         </div>
       )}

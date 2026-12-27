@@ -47,6 +47,9 @@ export function EvidenceMetrics({ record }: { record: CaseRecord }) {
         <div>
           <dt>Calibrated confidence</dt>
           <dd>{percentage(record.confidence_available === false ? null : record.calibrated_confidence)}</dd>
+          {(record.confidence_available === false || record.calibrated_confidence == null) && (
+            <dd className="metric-description">Uncalibrated — no field-verified loss labels exist for these scenes.</dd>
+          )}
         </div>
         {record.model_score != null && Number.isFinite(record.model_score) && (
           <div>
