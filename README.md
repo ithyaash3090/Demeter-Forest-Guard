@@ -142,6 +142,8 @@ Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.
 python -m scripts.check_review --url https://demeter-forest-guard.vercel.app --storage-state /path/to/session.json
 ```
 
+Use the [five-site device check](imagery/DEVICE_CHECK.md) for per-layer screenshots, file comparisons and an independent physical-device review.
+
 For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.
 
 ## Field and review tools
