@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -135,6 +136,21 @@ def _render_frame_rows(frames: list[FrameRecord]) -> str:
         "<thead><tr><th>Role</th><th>Acquired</th><th>Scene ID</th><th>Grid</th></tr></thead>"
         f"<tbody>{''.join(rows)}</tbody>"
         "</table>"
+    )
+
+
+def _render_asset_manifest(case: CaseDetailResponse) -> str:
+    """Keep georeferencing and relative paths available in the offline report."""
+    if not case.frames:
+        return ""
+    evidence = case.model_dump(mode="json", include={"case_id", "version", "frames", "overlays"})
+    data = json.dumps(evidence, indent=2, ensure_ascii=False, allow_nan=False)
+    return (
+        "<details><summary>Image paths, overlays and grid transforms</summary>"
+        "<p>Paths are relative to the case directory. Each grid lists width and height "
+        "in pixels and the six affine coefficients in raster order.</p>"
+        f'<pre id="imagery-manifest" style="white-space:pre-wrap;overflow-wrap:anywhere">{_esc(data)}</pre>'
+        "</details>"
     )
 
 
@@ -290,6 +306,7 @@ def render_case_handover_html(export_payload: CaseExportResponse) -> str:
 
   <h2>4. Imagery Acquisitions (A / B / C)</h2>
   {_render_frame_rows(case.frames)}
+  {_render_asset_manifest(case)}
 
   <h2>5. Decision History ({_esc(len(decisions))})</h2>
   {_render_decisions(decisions)}
