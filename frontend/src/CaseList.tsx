@@ -88,7 +88,7 @@ export function CaseList({ filters, imageryOnly = false, selected, onSelect, gro
     const active = pane.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!active) return;
     const top = active.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-    if (top < 0 || top + active.offsetHeight > pane.clientHeight) {
+    if (top < 44 || top + active.offsetHeight > pane.clientHeight) {
       pane.scrollTop += top - (pane.clientHeight - active.offsetHeight) / 2;
     }
   }, [selected, groups]);
