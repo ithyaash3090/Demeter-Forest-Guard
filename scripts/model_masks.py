@@ -7,7 +7,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-NAME = "forest-change-multiscale-v1"
+LOCK = json.loads((Path(__file__).resolve().parents[1] / "ml/forest_change_v1.json").read_text(encoding="utf8"))
+UNET = LOCK["models"]["siamese_unet_resnet34"]
+RUN = dict(model=UNET["model_version"], model_sha256=UNET["checkpoint_sha256"],
+           archive_sha256=LOCK["archive_sha256"], dataset_revision=LOCK["dataset_revision"],
+           threshold=UNET["decision_threshold"], threshold_source=LOCK["threshold_selected_on"],
+           calibration=UNET["parameters"], threshold_on_calibrated=True, confidence_available=False)
 INDEX = "model-results.json"
 # Alpha encodes the three states so a release can recount the displayed masks.
 CLEAR, EXCLUDED, FLAG = 0, 95, 195
@@ -68,11 +73,8 @@ def verify_site(folder, meta, entry):
 
 
 def check_run(index, sites):
-    lock = json.loads((Path(__file__).resolve().parents[1] / "ml/forest_change_v1.json").read_text(encoding="utf8"))
-    if (index["model"] != NAME or index["confidence_available"] is not False
-            or index["archive_sha256"] != lock["archive_sha256"]
-            or index["dataset_revision"] != lock["dataset_revision"]
-            or index["threshold_source"] != "validation_only"
-            or not 0 < index["threshold"] <= 1 or index["sites"].keys() != sites.keys()
-            or len(bytes.fromhex(index["model_sha256"])) != 32):
-        raise ValueError("Incomplete or unsupported prediction run")
+    if (any(index.get(key) != value for key, value in RUN.items())
+            or index.get("confidence_available") is not False
+            or index.get("threshold_on_calibrated") is not True
+            or index["sites"].keys() != sites.keys()):
+        raise ValueError("Expected the original Forest-Change v1 Siamese U-Net run")

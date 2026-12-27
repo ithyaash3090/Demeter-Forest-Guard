@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scripts.model_masks import classify, digest, overlay, recount, verify_site
+from scripts.predict_sites import load_original, predict
+from scripts.model_masks import RUN, check_run, classify, digest, overlay, recount, verify_site
 
 
 class MaskTests(unittest.TestCase):
@@ -62,3 +63,38 @@ class MaskTests(unittest.TestCase):
             Image.new("RGB", (2, 2), "white").save(image)
             with self.assertRaises(ValueError):
                 verify_site(folder, meta, entry)
+
+    def test_original_checkpoint_required_before_deserialization(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "siamese_p3t4.pt"
+            with self.assertRaises(FileNotFoundError):
+                load_original(path)
+            path.write_bytes(b"invalid checkpoint")
+            with self.assertRaisesRegex(ValueError, "original"):
+                load_original(path)
+
+    def test_release_requires_original_weights_and_fit(self):
+        index = dict(RUN, sites={"BR021": {}})
+        check_run(index, index["sites"])
+        for patch in (dict(model_sha256="a"*64), dict(model="forest-change-multiscale-v1"),
+                      dict(threshold=0.3), dict(threshold_on_calibrated=False), dict(calibration={})):
+            with self.assertRaises(ValueError):
+                check_run(index | patch, index["sites"])
+
+    def test_site_calibration_matches_frozen_platt_fit(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("Requires optional PyTorch")
+
+        class Probe:
+            def predict_raw_score_map(self, a, b):
+                assert a.shape == (1, 3, 1, 2) and a.dtype == torch.float32
+                assert a.max() == 0 and b.min() == 1 and torch.is_inference_mode_enabled()
+                return torch.tensor([[[[0.5, 0.75]]]])
+
+        image = np.zeros((1, 2, 3), dtype=np.uint8)
+        scores = predict(Probe(), image, image + 255)
+        expected = 1 / (1 + np.exp(2.03008842 - 1.41083708 * np.log([1, 3])))
+        np.testing.assert_allclose(scores[0], expected)
+        self.assertEqual(classify(scores, np.ones_like(scores, bool), 0.17).tolist(), [[False, True]])

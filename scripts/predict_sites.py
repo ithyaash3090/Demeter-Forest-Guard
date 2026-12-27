@@ -1,23 +1,19 @@
-"""Run the locally trained multiscale model once per aligned Sentinel-2 pair."""
+"""Run the original Forest-Change v1 Siamese U-Net once per aligned Sentinel-2 pair."""
 
 import argparse
 import json
 from pathlib import Path
 
-import joblib
 import numpy as np
-import sklearn
 from PIL import Image
-from scipy.ndimage import minimum_filter
-from threadpoolctl import threadpool_limits
 
-from ml.cpu_multiscale import FEATURES, PARAMS, WINDOWS, predict
-from scripts.frontend_layers import read_frame, usable_hectares
-from scripts.model_masks import INDEX, NAME, check_run, classify, digest, overlay, recount, verify_site
+from scripts.model_masks import INDEX, RUN, check_run, classify, digest, overlay, recount, verify_site
 from scripts.stage_frontend_previews import OUTPUT, SITES, hotspot_previews, sentinel_previews
 
 
 def inputs_for(site, meta, sources):
+    from scripts.frontend_layers import read_frame, usable_hectares
+
     folder = OUTPUT / site
     manifest = json.loads((folder / "previews.json").read_text(encoding="utf8"))
     if manifest["case_id"] != site:
@@ -53,16 +49,45 @@ def inputs_for(site, meta, sources):
     return manifest, images, usable, hashes
 
 
-def run_site(site, meta, sources, model, threshold):
+def load_original(checkpoint):
+    if not checkpoint.is_file():
+        raise FileNotFoundError(f"Original P3-T4 Siamese U-Net checkpoint required at {checkpoint}")
+    if digest(checkpoint) != RUN["model_sha256"]:
+        raise ValueError("Checkpoint differs from the original Forest-Change v1 weights")
+    from ml.compare_change_maps import load_siamese_checkpoint
+
+    return load_siamese_checkpoint(checkpoint, device="cpu")
+
+
+def predict(model, before, after):
+    import torch
+    from ml.calibration import PlattParameters
+    from ml.evaluation import apply_platt_array
+
+    # Match ml.cpu_benchmark's batch size, RGB scaling, layout and score precision.
+    if before.shape != after.shape or before.ndim != 3 or before.shape[2] != 3:
+        raise ValueError("Expected aligned RGB inputs")
+    with torch.inference_mode():
+        inputs = [torch.from_numpy(image.transpose(2, 0, 1) / 255.0)
+                  .to(dtype=torch.float32).unsqueeze(0).contiguous() for image in (before, after)]
+        scores = model.predict_raw_score_map(*inputs)
+        if tuple(scores.shape) != (1, 1, *before.shape[:2]):
+            raise ValueError("Misaligned Siamese U-Net output")
+        raw = scores[0, 0].cpu().numpy().astype("float64")
+    if not np.isfinite(raw).all() or raw.min() < 0 or raw.max() > 1:
+        raise ValueError("Invalid Siamese U-Net scores")
+    return apply_platt_array(raw, PlattParameters(**RUN["calibration"]))
+
+
+def run_site(site, meta, sources, model):
     folder = OUTPUT / site
     manifest, images, valid, hashes = inputs_for(site, meta, sources)
     masks, checksums = [], []
     for i, role in enumerate("BC", 1):
-        # A cloud anywhere in the largest feature window invalidates its centre.
-        support = minimum_filter(valid[0] & valid[i], size=max(WINDOWS), mode="reflect")
+        support = valid[0] & valid[i]
         changed = np.zeros_like(support)
         if support.any():
-            changed = classify(predict(model, images[0], images[i]), support, threshold)
+            changed = classify(predict(model, images[0], images[i]), support, RUN["threshold"])
         mask = overlay(support, changed)
         output = folder / f"model-{role}.png"
         mask.save(output)
@@ -78,31 +103,19 @@ def run_site(site, meta, sources, model, threshold):
     return entry
 
 
-def generate(directory, datasets):
-    report = json.loads((directory / "report.json").read_text(encoding="utf8"))
-    checkpoint = directory / "model.joblib"
-    if (report["features"] != FEATURES or report["parameters"] != PARAMS
-            or report["sklearn"] != sklearn.__version__ or digest(checkpoint) != report["model_sha256"]
-            or report["confidence_available"] is not False):
-        raise ValueError("Incompatible trained model")
+def generate(checkpoint, datasets):
+    model = load_original(checkpoint)
     sites = json.loads(SITES.read_text(encoding="utf8"))
     paths = sentinel_previews(datasets / "Sentinel-2") | hotspot_previews(datasets / "brazil_hackathon")
     sources = {site: {f["stac_id"]: paths[site, f["stac_id"]] for f in meta["frames"]}
                for site, meta in sites.items()}
     sites.update(json.loads(SITES.with_name("additional.json").read_text(encoding="utf8")))
-    index = {key: report[key] for key in ("model_sha256", "archive_sha256", "dataset_revision",
-                                         "confidence_available")}
-    threshold = report["validation"]["multiscale"]["threshold"]
-    index.update(model=NAME, threshold=threshold, threshold_source="validation_only",
-                 sites=dict.fromkeys(sites))
+    index = dict(RUN, sites={})
+    for site, meta in sites.items():
+        entry = run_site(site, meta, sources, model)
+        index["sites"][site] = entry
+        print(site, entry["counts"], flush=True)
     check_run(index, sites)
-    # Only load this project's trusted local training output.
-    model = joblib.load(checkpoint)
-    with threadpool_limits(limits=1):
-        for site, meta in sites.items():
-            entry = run_site(site, meta, sources, model, threshold)
-            index["sites"][site] = entry
-            print(site, entry["counts"], flush=True)
     pending = OUTPUT / (INDEX + ".tmp")
     pending.write_text(json.dumps(index, separators=(",", ":"), allow_nan=False), encoding="utf8")
     pending.replace(OUTPUT / INDEX)
@@ -110,7 +123,7 @@ def generate(directory, datasets):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", type=Path, default=Path("build/cpu118"))
+    parser.add_argument("--checkpoint", type=Path, default=Path("build/ml_benchmark/siamese_p3t4.pt"))
     parser.add_argument("--datasets", type=Path, default=Path("datasets"))
     args = parser.parse_args()
-    generate(args.model, args.datasets)
+    generate(args.checkpoint, args.datasets)
