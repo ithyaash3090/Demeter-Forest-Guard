@@ -437,9 +437,28 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
         response = page.goto("/", wait_until="domcontentloaded")
         assert response and response.ok, "The hosted frontend did not return a successful response"
         expect(page.get_by_role("heading", name="Review queue")).to_be_visible()
-        check_sites(page, require_images=True, require_empty_history=False)
+        run_path = DIST / "evidence/model-results.json"
+        run = json.loads(run_path.read_text(encoding="utf8")) if run_path.exists() else None
+        sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf8"))
+        for case_id in CASES:
+            page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
+            panel = page.get_by_role("region", name="Image inspection")
+            if run:
+                check_prediction(page, case_id, run["sites"][case_id])
+            for index, frame in enumerate(sites[case_id]["frames"]):
+                panel.get_by_role("radio").nth(index).check()
+                rgb = panel.locator("img:not(.preview-overlay)")
+                path = f"/evidence/{case_id}/{frame['role']}-{frame['acquired']}.png"
+                expect(rgb).to_have_attribute("src", path)
+                expect(rgb).to_be_visible()
+                rgb.evaluate("image => image.decode()")
+                expect(page.locator(".demo-review, .image-tools, .rgb-tools, .sources")).to_have_count(0)
+                if not run:
+                    expect(panel.get_by_text("Satellite imagery only", exact=False)).to_be_visible()
+                    expect(panel.locator(".change-result, .preview-overlay")).to_have_count(0)
+            print(f"PASS {case_id} | three dated images and no simulated results")
         assert not errors, errors
-        print("PASS hosted UI | five cases, report previews and aligned imagery layers at phone width")
+        print("PASS hosted UI | five cases with original satellite imagery at phone width")
 
 
 def main() -> None:
