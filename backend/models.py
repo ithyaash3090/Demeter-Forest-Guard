@@ -403,3 +403,16 @@ class FrozenApiContractResponse(BaseModel):
     imagery_states: list[str]
     decision_actions: list[str]
     frame_roles: list[str]
+
+
+class RuntimeDiagnosticsResponse(BaseModel):
+    """CPU runtime and CORS diagnostics returned by GET /api/meta/diagnostics."""
+
+    status: str
+    python_version: str
+    platform_system: str
+    cpu_count: int
+    allowed_origins: list[str]
+    db_size_bytes: int
+    total_cases: int
+    queue_counts: dict[str, int]
