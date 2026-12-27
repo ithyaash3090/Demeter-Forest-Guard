@@ -23,6 +23,7 @@ from .db import (
 from .diagnostics import configure_cors, get_live_runtime_diagnostics
 from .error_handlers import register_error_handlers
 from .exports import build_case_export, render_case_handover_html, safe_export_stem
+from .hygiene import run_reproducible_startup_check
 from .ledger import build_five_case_handover_bundle, record_and_verify_case_ledger
 from .models import (
     AlertClusterSummary,
@@ -45,6 +46,7 @@ from .models import (
     RankingStressReport,
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
+    StartupPreflightReport,
     SyncCheckpointListResponse,
     SyncCheckpointRecord,
     SyncCheckpointRequest,
@@ -318,6 +320,17 @@ def create_app(
                 verified_by=payload.verified_by,
                 db_path=db,
             )
+
+    @app.get(
+        "/api/pipeline/startup-audit",
+        response_model=StartupPreflightReport,
+        tags=["pipeline"],
+        summary="Verify dependency lock bounds, AST hygiene, and reproducible cold startup",
+    )
+    def get_startup_audit() -> StartupPreflightReport:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return run_reproducible_startup_check(record_conn=conn)
 
     @app.get(
         "/api/cases/{case_id}/receipts",

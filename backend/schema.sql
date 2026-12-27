@@ -189,6 +189,29 @@ BEGIN
     SELECT RAISE(ABORT, 'sync_checkpoints table is append-only; deletes are not permitted');
 END;
 
+CREATE TABLE IF NOT EXISTS runtime_boot_audits (
+    boot_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_version TEXT NOT NULL,
+    lock_sha256 TEXT NOT NULL,
+    schema_trigger_count INTEGER NOT NULL,
+    seeded_case_count INTEGER NOT NULL,
+    boot_latency_ms REAL NOT NULL,
+    verified_clean INTEGER NOT NULL CHECK (verified_clean IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_boot_audit_update
+BEFORE UPDATE ON runtime_boot_audits
+BEGIN
+    SELECT RAISE(ABORT, 'runtime_boot_audits table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_boot_audit_delete
+BEFORE DELETE ON runtime_boot_audits
+BEGIN
+    SELECT RAISE(ABORT, 'runtime_boot_audits table is immutable; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
@@ -197,3 +220,4 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_case_id ON evidence_snapshots (case_id,
 CREATE INDEX IF NOT EXISTS idx_handover_manifests_case_id ON handover_manifests (case_id, manifest_id ASC);
 CREATE INDEX IF NOT EXISTS idx_decision_receipts_case_id ON decision_receipts (case_id, receipt_id ASC);
 CREATE INDEX IF NOT EXISTS idx_sync_checkpoints_store ON sync_checkpoints (target_store, checkpoint_id DESC);
+CREATE INDEX IF NOT EXISTS idx_runtime_boot_audits_ts ON runtime_boot_audits (recorded_at DESC);
