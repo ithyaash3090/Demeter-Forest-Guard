@@ -18,7 +18,7 @@ function Viewport({ focus }: { focus: SiteId | null }) {
 
   useEffect(() => {
     map.invalidateSize({ pan: false });
-    if (focus) map.setView(position(focus), 12, { animate: false });
+    if (focus) map.setView(position(focus), 14, { animate: false });
     else map.fitBounds(bounds, fitOptions);
 
     // Preserve a reviewer's pan and zoom when the layout or phone orientation changes.
