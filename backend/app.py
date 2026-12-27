@@ -46,7 +46,17 @@ from .models import (
 )
 from .pipeline import evaluate_five_case_readiness, ingest_case_payload
 from .qa_runner import run_clean_db_route_regression
-from .schema_freeze import get_frozen_contract_summary
+from .schema_freeze import API_CONTRACT_VERSION, get_frozen_contract_summary
+
+OPENAPI_TAGS = [
+    {"name": "health", "description": "Service liveness and storage readiness probes."},
+    {"name": "meta", "description": "Frozen API contract metadata and CPU/CORS runtime diagnostics."},
+    {"name": "clustering", "description": "Spatial-temporal DBSCAN grouping (500 m, 14 days)."},
+    {"name": "cases", "description": "Case listing, ingestion, detail inspection, and queue routing."},
+    {"name": "decisions", "description": "Append-only human triage decisions and tamper-evident audit ledger."},
+    {"name": "exports", "description": "Reproducible JSON and CSP-hardened HTML handover reports."},
+    {"name": "pipeline", "description": "Five-case wiring readiness, handover bundles, and clean-DB QA diagnostics."},
+]
 
 
 def _ensure_initialized(app: FastAPI) -> Path:
@@ -73,8 +83,14 @@ def create_app(
     """Create and configure the Demeter - Forest Guard FastAPI application."""
     app = FastAPI(
         title="Demeter - Forest Guard API",
-        version="0.1.0",
-        description="Forest-cover alert triage, temporal persistence verification, and decision audit API.",
+        version=API_CONTRACT_VERSION,
+        summary="Forest-cover alert triage, temporal persistence verification, and audit ledger API.",
+        description=(
+            "FastAPI + SQLite triage backend keeping source IDs, alert dates, acquisition dates (A < B < C), "
+            "and evidence versions distinct. Never auto-dismisses alerts or overwrites prior reviewer decisions."
+        ),
+        openapi_tags=OPENAPI_TAGS,
+        contact={"name": "Team Texperts (HLT-EI-13)"},
     )
     app.state.db_path = Path(db_path) if db_path is not None else Path("build/demeter.sqlite3")
     app.state.imagery_dir = Path(imagery_dir) if imagery_dir is not None else None
@@ -85,20 +101,36 @@ def create_app(
     configure_cors(app, allowed_origins=allowed_origins)
     register_error_handlers(app)
 
-    @app.get("/health")
+    @app.get("/health", tags=["health"], summary="Check backend liveness")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "demeter-forest-guard"}
 
-    @app.get("/api/meta/contract", response_model=FrozenApiContractResponse)
+    @app.get(
+        "/api/meta/contract",
+        response_model=FrozenApiContractResponse,
+        tags=["meta"],
+        summary="Inspect frozen API contract and OpenAPI SHA-256 digest",
+    )
     def get_api_contract() -> FrozenApiContractResponse:
         return FrozenApiContractResponse(**get_frozen_contract_summary(app))
 
-    @app.get("/api/meta/diagnostics", response_model=RuntimeDiagnosticsResponse)
+    @app.get(
+        "/api/meta/diagnostics",
+        response_model=RuntimeDiagnosticsResponse,
+        tags=["meta"],
+        summary="Inspect CPU runtime, CORS origins, and SQLite footprint",
+    )
     def get_runtime_diagnostics() -> RuntimeDiagnosticsResponse:
         db = _ensure_initialized(app)
         return RuntimeDiagnosticsResponse(**get_live_runtime_diagnostics(app, db))
 
-    @app.post("/api/alerts/group", response_model=AlertGroupResponse)
+    @app.post(
+        "/api/alerts/group",
+        response_model=AlertGroupResponse,
+        tags=["clustering"],
+        summary="Cluster alerts via spatial-temporal DBSCAN (500 m, 14 days)",
+        responses={422: {"description": "Malformed coordinates or invalid DBSCAN window"}},
+    )
     def group_alerts(payload: AlertGroupRequest) -> AlertGroupResponse:
         points = [
             AlertPoint(
@@ -150,7 +182,13 @@ def create_app(
             singleton_count=sum(1 for c in summaries if c.is_singleton),
         )
 
-    @app.get("/api/cases", response_model=CasesListResponse)
+    @app.get(
+        "/api/cases",
+        response_model=CasesListResponse,
+        tags=["cases"],
+        summary="List cases partitioned into ranked, needs_clearer_imagery, and open_review queues",
+        responses={400: {"description": "Invalid queue filter value"}},
+    )
     def get_cases(queue: str | None = Query(default=None)) -> CasesListResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -159,7 +197,14 @@ def create_app(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.post("/api/cases/ingest", response_model=CaseDetailResponse, status_code=201)
+    @app.post(
+        "/api/cases/ingest",
+        response_model=CaseDetailResponse,
+        status_code=201,
+        tags=["cases"],
+        summary="Ingest and validate a three-date case payload with grid alignment checks",
+        responses={422: {"description": "Invalid frame order, misaligned raster grid, or schema error"}},
+    )
     def ingest_case(payload: CaseIngestRequest) -> CaseDetailResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -168,7 +213,12 @@ def create_app(
             except (TypeError, ValueError) as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    @app.get("/api/pipeline/five-cases", response_model=FiveCasesReadinessResponse)
+    @app.get(
+        "/api/pipeline/five-cases",
+        response_model=FiveCasesReadinessResponse,
+        tags=["pipeline"],
+        summary="Verify readiness of all five evaluation demo cases",
+    )
     def get_five_cases_readiness() -> FiveCasesReadinessResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -193,7 +243,13 @@ def create_app(
             cases=items,
         )
 
-    @app.get("/api/pipeline/handover-bundle", response_model=HandoverManifestBundleResponse)
+    @app.get(
+        "/api/pipeline/handover-bundle",
+        response_model=HandoverManifestBundleResponse,
+        tags=["pipeline"],
+        summary="Generate verified SHA-256 manifest bundle across the five demo cases",
+        responses={404: {"description": "Required demo case missing from database"}},
+    )
     def get_handover_bundle() -> HandoverManifestBundleResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -202,11 +258,22 @@ def create_app(
             except ValueError as exc:
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    @app.get("/api/pipeline/qa-report", response_model=CleanDbQaReport)
+    @app.get(
+        "/api/pipeline/qa-report",
+        response_model=CleanDbQaReport,
+        tags=["pipeline"],
+        summary="Run clean-DB multi-route regression checks using independent fixtures",
+    )
     def get_clean_db_qa_report(seed_defaults: bool = Query(default=False)) -> CleanDbQaReport:
         return run_clean_db_route_regression(seed_defaults=seed_defaults)
 
-    @app.get("/api/cases/{case_id}/ledger", response_model=CaseLedgerIntegrityResponse)
+    @app.get(
+        "/api/cases/{case_id}/ledger",
+        response_model=CaseLedgerIntegrityResponse,
+        tags=["decisions"],
+        summary="Inspect tamper-evident SHA-256 decision chain and SQLite triggers",
+        responses={404: {"description": "Case not found"}},
+    )
     def get_case_ledger(case_id: str) -> CaseLedgerIntegrityResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -215,7 +282,13 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
         return ledger
 
-    @app.get("/api/cases/{case_id}", response_model=CaseDetailResponse)
+    @app.get(
+        "/api/cases/{case_id}",
+        response_model=CaseDetailResponse,
+        tags=["cases"],
+        summary="Inspect full case evidence, priority breakdown, timeline, and decisions",
+        responses={404: {"description": "Case not found"}},
+    )
     def get_case(case_id: str) -> CaseDetailResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -224,7 +297,13 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
         return case
 
-    @app.get("/api/cases/{case_id}/decisions", response_model=DecisionAuditHistoryResponse)
+    @app.get(
+        "/api/cases/{case_id}/decisions",
+        response_model=DecisionAuditHistoryResponse,
+        tags=["decisions"],
+        summary="Fetch chronological append-only decision history and evidence snapshots",
+        responses={404: {"description": "Case not found"}},
+    )
     def get_case_decisions(case_id: str) -> DecisionAuditHistoryResponse:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -233,7 +312,18 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
         return history
 
-    @app.post("/api/cases/{case_id}/decision", response_model=DecisionRecord, status_code=201)
+    @app.post(
+        "/api/cases/{case_id}/decision",
+        response_model=DecisionRecord,
+        status_code=201,
+        tags=["decisions"],
+        summary="Append a reviewer decision without overwriting prior history or evidence",
+        responses={
+            404: {"description": "Case not found"},
+            409: {"description": "Optimistic lock version or latest decision conflict"},
+            422: {"description": "Missing reason/reviewer or invalid action"},
+        },
+    )
     def post_decision(case_id: str, payload: DecisionCreateRequest) -> DecisionRecord:
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
@@ -245,7 +335,13 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
         return decision
 
-    @app.get("/api/cases/{case_id}/export", response_model=CaseExportResponse)
+    @app.get(
+        "/api/cases/{case_id}/export",
+        response_model=CaseExportResponse,
+        tags=["exports"],
+        summary="Export reproducible JSON or standalone HTML handover report",
+        responses={404: {"description": "Case not found"}, 422: {"description": "Unsupported format"}},
+    )
     def export_case(
         case_id: str,
         format: Literal["json", "html"] = Query(default="json"),
