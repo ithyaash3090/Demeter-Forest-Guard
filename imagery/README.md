@@ -29,3 +29,5 @@ Missing C or unknown coverage blocks ranking. An empty initial mask on otherwise
 ## Moving to real scenes
 
 Validate the actual raster headers before computing metrics. The helper checks supplied metadata and mask dimensions, and does not reproject rasters or detect clouds. Align imagery first, resample categorical masks with nearest-neighbor interpolation and exclude invalid pixels before calculating changes. Store original scene IDs, band choices, cloud-mask method, threshold, source license and processing version with the real handoff. Confirm the final field names with the API and UI owners.
+
+For the five real walkthrough sites, see the [Sentinel-2 preprocessing and attribution guide](SENTINEL.md).
