@@ -168,7 +168,11 @@ def capture(page, origin, site, index, source, output):
         expect(rgb).to_be_visible()
         for kind in ("cloud", "outline", "heatmap", "fire"):
             if kind not in frame["layers"]:
-                expect(panel.get_by_role("checkbox", name=re.compile("^" + LABELS[kind]))).to_be_disabled()
+                control = panel.get_by_role("checkbox", name=re.compile("^" + LABELS[kind]))
+                if kind == "fire" or frame["role"] == "A" and kind in ("outline", "heatmap"):
+                    expect(control).to_have_count(0)
+                else:
+                    expect(control).to_be_disabled()
         for kind, filename in frame["layers"].items():
             layer = rgb
             if kind != "image":
