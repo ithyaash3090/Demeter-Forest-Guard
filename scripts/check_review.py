@@ -255,10 +255,12 @@ def check_exports(page: Page, case: dict, directory: Path | None) -> None:
     modal.get_by_role("button", name="JSON", exact=True).click()
     raw = download(page, case, "json")
     assert raw == modal.locator("pre").text_content()
-    browser_file = directory / "browser-handover.json"
-    browser_file.write_text(raw, encoding="utf-8")
     reference = checked_reference()
-    verified = inspect_file(browser_file, reference, directory / "review.sqlite3")
+    with tempfile.TemporaryDirectory() as temp:
+        browser_file = Path(temp) / "browser-handover.json"
+        browser_file.write_text(raw, encoding="utf-8")
+        database = directory / "review.sqlite3" if directory is not None else None
+        verified = inspect_file(browser_file, reference, database)
     assert verified["passed"], verified["errors"]
     payload = json.loads(raw)
     assert payload == response.value.json()

@@ -30,14 +30,17 @@ def stage(target: Path) -> None:
         for frame, expected in zip(manifest["frames"], meta["frames"], strict=True):
             if any(frame[key] != expected[key] for key in ("role", "acquired", "stac_id")):
                 raise ValueError(f"Unexpected imagery for {site}")
+            # The hosted demo publishes only Sentinel-2 derivatives.
+            frame["layers"].pop("fire", None)
+            frame.pop("fire_count", None)
             for layer, filename in frame["layers"].items():
-                if layer not in {"image", "cloud", "heatmap", "outline"}:
+                if layer not in {"image", "cloud", "heatmap", "outline", "persistent", "below", "obscured"}:
                     raise ValueError(f"Review publication rights for {layer} before deploying")
                 suffix = "" if layer == "image" else f"-{layer}"
                 if filename != f"{frame['role']}-{frame['acquired']}{suffix}.png":
                     raise ValueError(f"Unexpected preview filename for {site}")
                 shutil.copy(source / filename, dest)
-        shutil.copy(source / "previews.json", dest)
+        (dest / "previews.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     for pattern in (
         "backend/*.py", "backend/schema.sql", "backend/forest_change_benchmark.json",
         "ml/*.py", "ml/default_config.json", "imagery/__init__.py", "imagery/demo.py",
