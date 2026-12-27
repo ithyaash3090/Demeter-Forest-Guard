@@ -70,13 +70,17 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
         show(detail)
 
     def layer(name: str) -> None:
-        if name == "Change outline":
-            inspection.get_by_role("checkbox", name="Heatmap", exact=True).uncheck()
-        inspection.get_by_role("checkbox", name=name, exact=True).check()
+        if name == "Heatmap":
+            inspection.get_by_role("button", name="View change heatmap (B)").click()
+        else:
+            inspection.locator(".layer-options summary").click()
+            inspection.get_by_role("checkbox", name=name, exact=True).check()
         expect(inspection.get_by_alt_text(name, exact=True)).to_be_visible()
         show(detail)
 
     def decision(action: str, reason: str, reviewer: str = "Demo reviewer") -> None:
+        if not review.locator(".add-decision[open]").count():
+            review.locator(".add-decision summary").click()
         show(review)
         review.get_by_label("Reviewer", exact=True).fill(reviewer)
         review.get_by_role("combobox", name="Action", exact=True).select_option(action)

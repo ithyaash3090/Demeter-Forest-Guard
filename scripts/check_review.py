@@ -68,6 +68,7 @@ def get_case(page: Page, case_id: str) -> dict:
 
 def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
     panel = page.get_by_role("region", name="Image inspection")
+    model = (DIST / "evidence/model-results.json").exists()
     for index, frame in enumerate(frames):
         choice = panel.get_by_role("radio").nth(index)
         choice.check()
@@ -77,14 +78,25 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
         expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
         rgb.evaluate("image => image.decode()")
         expect(panel).to_be_visible()
+        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
+        panel.locator(".layer-options summary").click()
         layers = ["Cloud mask"]
         if case_id == "para_hotspot_xingu" and frame["role"] == "C":
             expect(panel.get_by_text("No usable pixels on this date.", exact=True)).to_be_visible()
-            for label in ("Change outline", "Heatmap"):
-                expect(panel.get_by_role("checkbox", name=label)).to_be_disabled()
+            expect(panel.get_by_role("button", name="View change heatmap (C)")).to_be_disabled()
+            if not model:
+                expect(panel.get_by_role("checkbox", name="Change outline")).to_be_disabled()
         elif frame["role"] != "A":
-            layers.extend(["Change outline", "Heatmap"])
-        if frame["role"] == "C":
+            if not model:
+                layers.append("Change outline")
+            panel.get_by_role("button", name=f"View change heatmap ({frame['role']})").click()
+            heat = panel.get_by_alt_text("Heatmap", exact=True)
+            expect(heat).to_be_visible()
+            assert heat.bounding_box() == rgb.bounding_box()
+            panel.get_by_role("button", name=f"Hide change heatmap ({frame['role']})").click()
+            expect(heat).to_have_count(0)
+        if not model and frame["role"] == "C":
+            panel.locator(".rgb-followup summary").click()
             followup = panel.get_by_role("region", name="Three-date RGB comparison")
             expect(followup).to_be_visible()
             if case_id == "para_hotspot_xingu":
@@ -143,9 +155,11 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             assert response.json()["decision_history"] == case["decisions"], case_id
         page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{re.escape(case_id)} ")).click()
         page.locator(".sources summary").click()
-        expect(page.get_by_role("region", name="Evidence quality")).to_be_visible()
-        expect(page.get_by_role("region", name="Investigation priority")).to_be_visible()
-        expect(page.get_by_role("button", name="Save decision")).to_be_visible()
+        expect(page.get_by_role("region", name="Decision history")).to_be_visible()
+        expect(page.get_by_role("region", name="Model performance")).to_have_count(0)
+        expect(page.get_by_role("button", name="Save decision")).to_have_count(0)
+        if require_images:
+            expect(page.get_by_role("region", name="Investigation priority")).to_be_visible()
         queue = page.locator(".case-list")
         expect(queue.locator('[aria-pressed="true"]')).to_have_accessible_name(
             re.compile(rf"^{re.escape(case_id)} ")
@@ -194,6 +208,7 @@ def check_reload(page: Page) -> dict:
         ("Ana", "monitor", "Compare the grove boundary", "Simulated review · Pará"),
         ("Bo", "request_imagery", "Check <edge> & canopy\nCompare C to B", ""),
     ]
+    review.locator(".add-decision summary").click()
     for reviewer, action, reason, notes in decisions:
         review.get_by_label("Reviewer", exact=True).fill(reviewer)
         review.get_by_role("combobox", name="Action", exact=True).select_option(action)
@@ -365,12 +380,16 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     key("ArrowRight")
     expect(page.get_by_role("radio", name=re.compile("Comparison"))).to_be_checked()
     if require_images:
+        tab_to(page, page.locator(".layer-options summary"))
+        key("Enter")
         cloud = page.get_by_role("checkbox", name="Cloud mask", exact=True)
         expect(cloud).to_be_enabled()
         tab_to(page, cloud)
         key("Space")
         expect(page.get_by_alt_text("Cloud mask", exact=True)).to_be_visible()
     expect(review).to_contain_text("BR012")
+    tab_to(page, review.locator(".add-decision summary"))
+    key("Enter")
     tab_to(page, review.get_by_label("Reviewer", exact=True))
     page.keyboard.type("Keyboard reviewer")
     key("Tab")
@@ -445,12 +464,19 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
                 expect(rgb).to_have_attribute("src", path)
                 expect(rgb).to_be_visible()
                 rgb.evaluate("image => image.decode()")
-                expect(panel.get_by_role("region", name="Image quality and RGB layers")).to_be_visible()
+                expect(panel.get_by_role("region", name="Evidence quality")).to_be_visible()
                 if index:
                     info = json.loads((DIST / "evidence" / case_id / "previews.json").read_text(encoding="utf8"))
                     pair = info["frames"][index]["comparison"]
+                    expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
                     if pair["usable"]:
+                        panel.get_by_role("button", name=f"View change heatmap ({frame['role']})").click()
                         expect(panel.get_by_alt_text("Heatmap", exact=True)).to_be_visible()
+                        panel.get_by_role("button", name=f"Hide change heatmap ({frame['role']})").click()
+                        expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
+                    if run:
+                        continue
+                    if pair["usable"]:
                         expect(panel.locator(".pair-area strong")).to_have_text(
                             f"{pair['flagged']/100:.2f} ha ({pair['flagged']:,} px)")
                     else:

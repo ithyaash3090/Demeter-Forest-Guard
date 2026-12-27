@@ -63,13 +63,18 @@ def main():
                    and r.request.method == "GET" else r.abort())
         page.goto("/", wait_until="domcontentloaded")
         panel = page.locator(".image-inspection")
+        model = (root / "model-results.json").is_file()
         checked = 0
         for site, pairs in counts.items():
             page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{site} ")).click()
             expect(panel.locator(".gallery-card img")).to_have_count(3)
             for role, count in zip("BC", pairs, strict=True):
+                panel.get_by_role("radio").nth(1 if role == "B" else 2).check()
+                expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
                 if count is None:
-                    panel.get_by_role("radio").nth(2).check()
+                    expect(panel.get_by_role("button", name=f"View change heatmap ({role})")).to_be_disabled()
+                    if model:
+                        continue
                     expect(panel.get_by_text("No joint coverage", exact=False)).to_be_visible()
                     expect(panel.get_by_alt_text("Heatmap", exact=True)).to_have_count(0)
                     continue
@@ -78,7 +83,11 @@ def main():
                 expect(overlay).to_be_visible()
                 overlay.evaluate("image => image.decode()")
                 assert overlay.bounding_box() == panel.locator(".preview-stack img").first.bounding_box()
-                expect(panel.locator(".pair-area strong")).to_have_text(f"{count/100:.2f} ha ({count:,} px)")
+                panel.get_by_role("button", name=f"Hide change heatmap ({role})").click()
+                expect(overlay).to_have_count(0)
+                if not model:
+                    expect(panel.locator(".priority-pairs strong")).to_have_text(["Unavailable", "Unavailable"])
+                    expect(panel.locator(".pair-area strong")).to_have_text(f"{count/100:.2f} ha ({count:,} px)")
                 checked += 1
             if checked % 20 < 2:
                 print(site, checked, flush=True)
