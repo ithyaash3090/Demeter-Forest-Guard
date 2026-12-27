@@ -1,94 +1,95 @@
-import { FlaskConical, Trees } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, Trees } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
-import { EvidenceMetrics } from "./EvidenceMetrics";
 import { SiteMap } from "./SiteMap";
-import { SourceReports } from "./SourceReports";
 import { useCase } from "./useCase";
 import { queueNames, useQueues } from "./useQueues";
 import { type SiteId, siteIds } from "./sites";
 
 function initialCase() {
   const id = new URLSearchParams(window.location.search).get("case");
-  if (id === "all") return null;
-  return siteIds.find(site => site === id);
+  return siteIds.find(site => site === id) ?? null;
 }
 
 export function App() {
-  const [initial] = useState(initialCase);
-  const [selected, setSelected] = useState<SiteId | null>(initial === undefined ? "BR051" : initial);
-  const [overview, setOverview] = useState(initial == null);
+  const [selected, setSelected] = useState(initialCase);
   const [queueAttempt, setQueueAttempt] = useState(0);
   const [caseAttempt, setCaseAttempt] = useState(0);
-  const caseResult = useCase(selected, caseAttempt);
-  const { groups, sample, offline } = useQueues(queueAttempt);
-  const placement = selected && queueNames.find(state => groups[state].includes(selected));
-  const record = caseResult?.status === "ready" ? caseResult.record : undefined;
+  const result = useCase(selected, caseAttempt);
+  const { groups, offline } = useQueues(queueAttempt);
+  const placement = selected && groups && queueNames.find(state => groups[state].includes(selected));
+  const record = result?.status === "ready" ? result.record : undefined;
+  const workspace = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
 
-  const fromQueue = useRef(false);
+  const focusCase = useCallback(() => {
+    document.getElementById("case-evidence")?.focus({ preventScroll: true });
+    if (workspace.current) workspace.current.scrollTop = 0;
+    if (canvas.current) canvas.current.scrollTop = 0;
+  }, []);
+
   useLayoutEffect(() => {
-    if (selected && fromQueue.current) {
-      document.getElementById("case-evidence")?.focus();
-      fromQueue.current = false;
+    if (selected) focusCase();
+    else if (previous.current) {
+      const origin = previous.current;
+      previous.current = null;
+      // A pin may have been replaced by a cluster while zooming out.
+      const target = origin.isConnected && origin.closest(".case-list")
+        ? origin : document.querySelector<HTMLElement>(".case-list input, .case-list select, .fit");
+      target?.focus();
     }
-  }, [selected]);
-
-  function openFromQueue(id: SiteId) {
-    // On narrow screens the list comes after the case. Move to the updated
-    // evidence even when the selected row is activated a second time.
-    if (id === selected) document.getElementById("case-evidence")?.focus();
-    else fromQueue.current = true;
-    select(id);
-  }
+  }, [selected, focusCase]);
 
   function select(id: SiteId | null) {
+    if (id === selected) {
+      if (id) focusCase();
+      return;
+    }
+    if (id && document.activeElement instanceof HTMLElement) previous.current = document.activeElement;
     const url = new URL(window.location.href);
-    url.searchParams.set("case", id ?? "all");
+    if (id) url.searchParams.set("case", id);
+    else url.searchParams.delete("case");
     window.history.replaceState(window.history.state, "", url);
     setSelected(id);
-    setOverview(id === null);
   }
+
   return (
     <>
       <header className="masthead">
         <span className="brand"><Trees aria-hidden="true" />Demeter</span>
-        <span className="product">Forest Guard</span>
-        <span className="sample"><FlaskConical size={15} aria-hidden="true" />Sample data</span>
+        <h1 className="product">Forest alert review</h1>
+        <span className="sample">Sample data</span>
+        {selected && <button className="back" type="button" onClick={() => select(null)}>
+          <ArrowLeft size={16} aria-hidden="true" /> All sites
+        </button>}
       </header>
-      <main>
-        <div className="toolbar">
-          <div>
-            <h1>Forest alert review</h1>
-            <p>Brazil · {siteIds.length} sites · {sample ? "Simulated review queues" : "API queues for indexed sites"}</p>
-          </div>
-          <label>Site
-            <select value={selected ?? ""} onChange={event => {
-              select(siteIds.find(id => id === event.target.value) ?? null);
-            }}>
-              <option value="">All sites</option>
-              {siteIds.map(id => <option key={id} value={id}>{siteLabel(id)}</option>)}
-            </select>
-          </label>
-        </div>
-        {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
-        {sample && (
-          <div className="service-note">
-            <span role="status">{offline
-              ? "Queues unavailable. The list shows sample placements."
-              : "Loading live queues. Showing sample placements for now."}</span>
-            {offline && <button type="button" onClick={() => setQueueAttempt(n => n + 1)}>Retry queues</button>}
-          </div>
+      <main ref={workspace} className={selected ? "workspace reviewing" : "workspace"}>
+        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} /> : (
+          <aside className="case-list">
+            <h2>Review queue</h2>
+            {offline ? <>
+              <div className="service-note">
+                <span role="status">Queues unavailable</span>
+                <button type="button" onClick={() => setQueueAttempt(n => n + 1)}>Retry queues</button>
+              </div>
+              <label className="offline-site">Site
+                <select value={selected ?? ""} onChange={event => {
+                  select(siteIds.find(id => id === event.target.value) ?? null);
+                }}>
+                  <option value="">All sites</option>
+                  {siteIds.map(id => <option key={id} value={id}>{siteLabel(id)}</option>)}
+                </select>
+              </label>
+            </> : <p role="status">Loading cases…</p>}
+          </aside>
         )}
-        <div className="workspace">
-          <CaseList selected={selected} onSelect={openFromQueue} groups={groups} />
-          <SiteMap selected={selected} overview={overview} onSelect={select}
-            selectedReportCount={caseResult?.status === "ready" ? caseResult.record.alerts.length : undefined} />
-          <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null} record={record}>
-            {caseResult && <SourceReports result={caseResult} onRetry={() => setCaseAttempt(n => n + 1)} />}
-            {caseResult?.status === "ready" && <EvidenceMetrics record={caseResult.record} />}
-          </CaseDetail>
+        <div className="canvas" ref={canvas}>
+          <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length} />
+          {selected && result && <CaseDetail selected={selected} placement={record?.queue_state ?? placement ?? null}
+            result={result} onRetry={() => setCaseAttempt(n => n + 1)} />}
         </div>
       </main>
     </>

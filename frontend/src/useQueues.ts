@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
-import { type QueueState, queues, samples } from "./cases";
+import { type QueueState, queues } from "./cases";
 import { type SiteId, siteIds } from "./sites";
 
 type Groups = Record<QueueState, SiteId[]>;
 export const queueNames = Object.keys(queues) as QueueState[];
-const fixtures: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
-for (const id of Object.keys(samples) as SiteId[]) fixtures[samples[id].queue_state].push(id);
 
-export function indexedGroups(payload: unknown): Groups {
+export function indexedGroups(payload: unknown, onRow?: (id: SiteId, state: QueueState, row: {
+  latest_decision?: { action?: string } | null;
+}) => void): Groups {
   const groups: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
   if (!payload || typeof payload !== "object") throw new Error("Invalid queue response");
   const seen = new Set<SiteId>();
@@ -22,13 +22,14 @@ export function indexedGroups(payload: unknown): Groups {
       if (seen.has(id) || row.queue_state !== state) throw new Error("Ambiguous case placement");
       seen.add(id);
       groups[state].push(id);
+      onRow?.(id, state, row);
     }
   }
   return groups;
 }
 
 export function useQueues(attempt = 0) {
-  const [groups, setGroups] = useState<Groups | null>(null);
+  const [result, setResult] = useState<{ groups: Groups; escalated: SiteId[] } | null>(null);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -43,8 +44,11 @@ export function useQueues(attempt = 0) {
           return;
         }
         if (!response.ok) throw new Error("Queues unavailable");
-        const result = indexedGroups(await response.json());
-        if (!controller.signal.aborted) setGroups(result);
+        const escalated: SiteId[] = [];
+        const groups = indexedGroups(await response.json(), (id, _, row) => {
+          if (row.latest_decision?.action === "escalate") escalated.push(id);
+        });
+        if (!controller.signal.aborted) setResult({ groups, escalated });
       } catch {
         if (!controller.signal.aborted) setOffline(true);
       }
@@ -52,5 +56,5 @@ export function useQueues(attempt = 0) {
     return () => controller.abort();
   }, [attempt]);
 
-  return { groups: groups ?? fixtures, sample: !groups, offline };
+  return { groups: result?.groups, escalated: result?.escalated ?? [], sample: !result, offline };
 }

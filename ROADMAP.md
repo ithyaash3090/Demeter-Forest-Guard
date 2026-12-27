@@ -11,6 +11,8 @@ The 24-hour window starts **26 December 2026 at 10 PM IST** and ends **27 Decemb
 
 ---
 
+[Additional feature deliveries](#additional-feature-deliveries) · [ML phase records](#ml-phase-records) · [How to use the six tools](README.md#field-and-review-tools)
+
 ## PR & Task Structure (7 Phases × 4 Tasks × 4 Members)
 
 - **7 Phases total**, covering architecture setup through final submission sign-off.
@@ -75,7 +77,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P1-T3: Triage Primitives** | `[P1-T3]` Implement `GET /api/cases/{id}` returning observation dates and source alert metadata. | `[P1-T3]` Build ranked vs. held queue layout and case detail panel with sample data. | `[P1-T3]` Implement RGB difference baseline change detector and raw change score output. | `[P1-T3]` Generate initial cloud/validity masks and export aligned raster preview tiles. |
 | **P1-T4: Phase 1 Checkpoint** | `[P1-T4]` Add contract tests confirming shared case IDs, dates and source labels across modules. | `[P1-T4]` Align frontend state with agreed queue labels and report export field names. | `[P1-T4]` Publish change-map dimensions, scale contract and unavailable-confidence flag. | `[P1-T4]` Deliver complete sample case bundle (ID, 3 dates, scale, masks, overlay paths). |
 
-- [ ] Phase 1 PRs completed: Ithyaash (4/4) · Pranav (4/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [x] Phase 1 PRs completed: Ithyaash (4/4) · Pranav (4/4) · Dwaragesh (4/4) · Bavan (4/4: #6, #7, #8, #9)
 
 ---
 
@@ -90,7 +92,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P2-T3: Multi-Date Inspection** | `[P2-T3]` Expose image acquisition vs. alert dates and coverage breakdowns in `GET /api/cases/{id}`. | `[P2-T3]` Implement A/B/C date switcher and layer toggles (imagery, cloud, outline, heatmap, fire). | `[P2-T3]` Generate change-score maps from Siamese U-Net and RGB difference for side-by-side comparison. | `[P2-T3]` Generate geo-aligned change outlines and overlay PNG/GeoJSON assets for A, B and C. |
 | **P2-T4: Phase 2 Checkpoint** | `[P2-T4]` Add tests verifying A < B < C order enforcement and misaligned-grid rejection. | `[P2-T4]` Verify switching A/B/C dates on one footprint updates coverage & persistence explanations. | `[P2-T4]` Validate model vs. RGB-diff output alignment against Bavan's raster dimensions. | `[P2-T4]` Enforce ground-scale verification and leave hectares blank when scale is unreliable. |
 
-- [ ] Phase 2 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [x] Phase 2 PRs completed: Ithyaash (4/4) · Pranav (4/4 tasks, #18, #19, #38) · Dwaragesh (4/4) · Bavan (4/4: #28, #29, #30, #31)
 
 ---
 
@@ -105,7 +107,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P3-T3: Decision Workflow** | `[P3-T3]` Implement `POST /api/cases/{id}/decision` (escalate, monitor, request image, dismiss + reason). | `[P3-T3]` Build dismissal & decision form requiring a reason while preserving the original alert. | `[P3-T3]` Attach model version, threshold and calibration provenance tags to inference outputs. | `[P3-T3]` Render styled change heatmaps and boundary overlays for all priority demo sites. |
 | **P3-T4: Phase 3 Checkpoint** | `[P3-T4]` Test cloudy unranked gating and verify duplicate same-day pins do not inflate priority. | `[P3-T4]` Build decision history timeline showing reviewer, timestamp, reason and evidence version. | `[P3-T4]` Report held-out IoU, precision, recall, F1 and false-positive rate on test split. | `[P3-T4]` Package BR051, BR012, Xingu, BR021/FG-02 and Tumucumaque imagery bundles for API. |
 
-- [ ] Phase 3 PRs completed: Ithyaash (4/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [x] Phase 3 PRs completed: Ithyaash (4/4) · Pranav (4/4 tasks, #40, #42, #43) · Dwaragesh (4/4) · Bavan (4/4: #82, #83, #84, #85)
 
 ---
 
@@ -120,7 +122,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P4-T3: Multi-Decision Safety** | `[P4-T3]` Ensure successive decisions append in SQLite without overwriting prior history or evidence. | `[P4-T3]` Verify two successive saved decisions survive page reload and display in full order. | `[P4-T3]` Verify deterministic inference and calibration outputs across repeated snapshot runs. | `[P4-T3]` Verify overlay paths and spatial bounds remain stable across case reloads and exports. |
 | **P4-T4: Feature Freeze** | `[P4-T4]` Freeze API schemas and run full backend integration test suite. | `[P4-T4]` Compare exported HTML/JSON decision history field-by-field against on-screen state. | `[P4-T4]` Freeze model checkpoint, thresholds and validated evaluation metrics table. | `[P4-T4]` Freeze geospatial asset bundle and verify checksums/paths for all demo overlays. |
 
-- [ ] Phase 4 PRs completed: Ithyaash (4/4) · Pranav (4/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 4 PRs completed: Ithyaash (4/4) · Pranav (4/4) · Dwaragesh (4/4) · Bavan (1/4 merged: #87; #102, #103, #104 open)
 
 ---
 
@@ -135,7 +137,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P5-T3: Hosted Deployment** | `[P5-T3]` Deploy FastAPI + SQLite service and verify persistent storage across restarts. | `[P5-T3]` Deploy production frontend and verify end-to-end flows in a clean browser session. | `[P5-T3]` Verify published metrics, source citations (Copernicus, GFW, Forest-Change) and limits. | `[P5-T3]` Verify every hosted imagery layer, mask, outline and heatmap on a second device. |
 | **P5-T4: 10 AM Demo Sign-Off** | `[P5-T4]` Run automated acceptance test suite for clustering, gating, scoring and exports. | `[P5-T4]` Record baseline 5-minute demo walkthrough covering all five evaluation cases. | `[P5-T4]` Audit demo materials to confirm only measured benchmark results are cited. | `[P5-T4]` Sign off on visual fidelity and alignment of all five hosted cases. |
 
-- [ ] Phase 5 PRs completed: Ithyaash (4/4, acceptance suite & restart persistence verified) · Pranav (4/4, hosted saves and exports verified) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 5 PRs completed: Ithyaash (4/4, acceptance suite & restart persistence verified) · Pranav (4/4, hosted saves and exports verified) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (2/4 merged: #127, #128; #105, #107 open)
 
 ---
 
@@ -148,7 +150,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P6-T3: Docs & Permissions** | `[P6-T3]` Finalize backend setup instructions, OpenAPI docs and architecture overview. | `[P6-T3]` Update user guide, demo script annotations and walkthrough documentation. | `[P6-T3]` Publish model card, data permissions summary and benchmark scope limitations. | `[P6-T3]` Document Sentinel-2 preprocessing steps, Copernicus attribution and geospatial limits. |
 | **P6-T4: Extended Sites** | `[P6-T4]` Stress-test clustering and ranking stability with additional sites after 5 cases pass. | `[P6-T4]` Verify queue scrolling/filtering and responsiveness with expanded site counts. | `[P6-T4]` Check model vs. RGB-diff consistency on expanded sites without extrapolating labels. | `[P6-T4]` Add optional extra site overlays only after all five primary demo cases pass cleanly. |
 
-- [ ] Phase 6 PRs completed: Ithyaash (0/4) · Pranav (4/4, Windows and Linux verified, physical mobile testing pending) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 6 PRs completed: Ithyaash (4/4, bugfixes, clean-DB QA, docs/OpenAPI & stress suite verified) · Pranav (4/4, Windows and Linux verified, physical mobile testing pending) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (4/4: #130, #131, #133, #134)
 
 ---
 
@@ -161,19 +163,55 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P7-T3: Submission Audit** | `[P7-T3]` Verify `README.md`, `ROADMAP.md`, live URLs and Team Texperts (`HLT-EI-13`) metadata. | `[P7-T3]` Verify final demo recording, exported HTML/JSON samples and public access links. | `[P7-T3]` Verify AI assistance disclosure, model citations and benchmark accuracy. | `[P7-T3]` Verify external device access to hosted tiles, masks and Copernicus attribution. |
 | **P7-T4: Final Sign-Off** | `[P7-T4]` Tag release, confirm all 28 PRs/member across 7 phases and complete final submission. | `[P7-T4]` Confirm deployed frontend health check and sign off on demo readiness. | `[P7-T4]` Confirm final ML evaluation and dataset compliance sign-off. | `[P7-T4]` Confirm final geospatial pipeline and imagery attribution sign-off. |
 
-- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (0/4) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 7 PRs completed: Ithyaash (4/4, backend lock, rehearsal reset, submission audit & release sign-off verified) · Pranav (4/4, [frontend signed off](REVIEW_GUIDE.md#frontend-release-check)) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (0/4 pending)
 
 ---
 
+## Additional feature deliveries
+
+**Owner** · Dwaragesh K. All six commits were pushed to GitHub. They are outside the original 28 task slots per member. See the [README walkthrough](README.md#field-and-review-tools) for usage and data handling.
+
+| Feature and commit | Git branch | Entry points relative to the repository root | Focused checks |
+| --- | --- | --- | --- |
+| Forest monitoring analytics [92ba182](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/92ba182a044fb684fabac77d9b96ee2fc6ab4948) | `feature/dwaragesh/forest-monitoring-analytics` | `frontend/src/Analytics.tsx`, `frontend/src/monitoring.ts` | 2 passed in `Analytics.test.tsx` |
+| Field visit planner [9f11ceb](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/9f11ceb3d0836a79162e5b01d65f204d1d2c3de1) | `feature/field-visit-planner` | `frontend/src/VisitPlanner.tsx`, `frontend/src/visits.ts` | 5 passed across `visits.test.ts` and `VisitPlanner.test.tsx` |
+| Offline field evidence [cc89050](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/cc890509d91c3aea138a37d6c4c6ef203eee960a) | `feature/dwaragesh/field-evidence-followup-privacy` | `frontend/src/field-evidence/FieldKit.tsx`, `inspection.html` in the same folder | TypeScript passed. Offline capture and recovery still need a device check. |
+| Follow-up reminders [154cbaa](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/154cbaa931e398efcafda7cb22f193a4891c3217) | `feature/dwaragesh/field-evidence-followup-privacy` | `frontend/src/followup/FollowUpCenter.tsx`, `schedule.ts` in the same folder | 2 passed in `schedule.test.ts` |
+| Privacy-reduced reports [25c145b](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/25c145b1f8fb0251b04d33b4dd8079a1aaabf395) | `feature/dwaragesh/field-evidence-followup-privacy` | `privacy/report.py` | 4 passed in `tests/test_privacy_report.py` with Python UTF-8 mode |
+| Case handover comparison [6da6284](https://github.com/ithyaash3090/Demeter-Forest-Guard/commit/6da6284252685b2d6ddcf96e6ce32bf52866a569) | `feature/dwaragesh/handover-comparison` | `scripts/compare_handovers.py` | 4 passed in `tests/test_compare_handovers.py` |
+
+### Integration checks still open
+
+The hosted review workspace now opens on the map and queue. Planner, analytics, field kit and reminder checks apply only to their separate implementations.
+- [ ] On a phone, open the downloaded inspection form offline, save a photo, reopen the form and export the entry. Repeat with GPS permission denied.
+- [ ] Save a new decision, refresh reminders and confirm that the previous reminder disappears. Check calendar import separately.
+- [ ] Compare two original exports, then generate a separate public copy. Check that names, notes and exact coordinates are absent before sharing.
+
+## ML phase records
+
+Dwaragesh K's merged work is grouped below by the task IDs in the PR titles. Some later PRs cover tasks in several phases. The totals in the [tracking summary](#pr-tracking-summary) are planning targets.
+
+| Phase | Merged PRs in task order (T1 through T4) | Work covered |
+| --- | --- | --- |
+| 1 | [#20](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/20), [#27](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/27), [#24](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/24), [#26](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/26) | Dataset permissions, isolated groups, RGB baseline and map contract |
+| 2 | [#35](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/35), [#36](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/36), [#39](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/39), [#41](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/41) | Inference patches, Siamese U-Net, detector comparison and alignment |
+| 3 | [#44](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/44), [#45](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/45), [#46](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/46), [#56](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/56) | Validation thresholds, confidence labels, provenance and held-out evaluation |
+| 4 | [#58](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/58), [#59](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/59), [#57](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/57), [#60](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/60) | Exported benchmarks, CPU measurements, replay checks and frozen settings |
+| 5 | [#68](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/68), [#70](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/70), [#70](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/70), [#72](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/72) | Evaluation output, model documentation, citations and release audit |
+| 6 | [#68](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/68), [#69](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/69), [#70](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/70), [#71](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/71) | Evaluation checks, CPU parity, dataset limits and expanded-site consistency |
+| 7 | [#72](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/72), [#73](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/73), [#70](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/70), [#72](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/72) | Dependency pins, demo notes, disclosures and compliance checks |
+
+Additional merged work covers dependency alignment ([#74](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/74)), three-date RGB persistence ([#75](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/75)), handover verification ([#76](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/76)) and held-out error review ([#78](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/78)). The [model card](ml/MODEL_CARD.md) and [dataset audit](ml/DATASET_PERMISSIONS.md) describe what the 53 held-out test pairs can establish. These results do not establish accuracy on Brazilian demo sites.
+
 ## PR Tracking Summary
 
-| Member | Role | PRs / Phase | Phases | Total PRs |
-| --- | --- | --- | --- | --- |
-| **Ithyaash S** | Team Lead & Backend | 4 PRs | 7 Phases | **28 PRs** |
-| **Pranav Prasad K** | Product, Frontend & Demo | 4 PRs | 7 Phases | **28 PRs** |
-| **Dwaragesh K** | Machine Learning & Calibration | 4 PRs | 7 Phases | **28 PRs** |
-| **Bavan Vijaya Raja M K** | Geospatial Analysis & Imagery | 4 PRs | 7 Phases | **28 PRs** |
-| **Team Total (Team Texperts)** | **4 Members** | **16 PRs / Phase** | **7 Phases** | **112 PRs** |
+| Member | Role | Planned Target | Merged PRs | Open PRs | Phase Task Status |
+| --- | --- | --- | ---: | ---: | --- |
+| **Ithyaash S** | Team Lead & Backend | **28 PRs** (4/phase × 7 phases) | **30** | 0 | Phases 1–7 complete (**28/28** + #97, #116; `v1.0.0` tagged) |
+| **Pranav Prasad K** | Product, Frontend & Demo | **28 PRs** (4/phase × 7 phases) | **35** | 0 | Phases 1–7 complete (`4/4` per phase + 102-site UI; mobile device check pending) |
+| **Dwaragesh K** | Machine Learning & Calibration | **28 PRs** (4/phase × 7 phases) | **32** | 0 | Phases 1–7 complete (incl. shared PRs + ML/field tools) |
+| **Bavan Vijaya Raja M K** | Geospatial Analysis & Imagery | **28 PRs** (4/phase × 7 phases) | **20** | 5 | Phases 1, 2, 3, 6 complete (**4/4**); Phase 4 (**1/4**, #102–#104 open); Phase 5 (**2/4**, #105, #107 open); Phase 7 (**0/4** pending) |
+| **Team Total (Team Texperts)** | **4 Members** | **112 PRs** (16/phase × 7 phases) | **117** | **5** | **103/112** phase task slots merged (+ 5 open awaiting merge) |
 
 ---
 
@@ -181,17 +219,17 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 
 ### Evidence and scoring
 
-- [ ] **Bavan and Ithyaash** verify that A precedes B and B precedes C. Reject misaligned grids. Keep alert dates separate from image acquisition dates. Leave hectares blank without a reliable ground scale.
+- [x] **Bavan and Ithyaash** verify that A precedes B and B precedes C. Reject misaligned grids. Keep alert dates separate from image acquisition dates. Leave hectares blank without a reliable ground scale.
 - [x] **Ithyaash** groups neighbours within 500 m over 14 days using DBSCAN, retains isolated alerts and counts distinct report dates. Duplicate pins on one date must not inflate priority.
-- [ ] **Bavan and Ithyaash** check usable pixels across A and B for the whole tile, then across A and C for the initially flagged pixels. Hold the case if either coverage is unknown or below 70%. An empty initial mask leaves the alert open for review.
-- [ ] **Ithyaash and Pranav** show how missing context affects the score. For example, if protected-area status is unknown, show **71/90** as **78.9/100** and flag the missing input. Unknown coverage still blocks ranking.
+- [x] **Bavan and Ithyaash** check usable pixels across A and B for the whole tile, then across A and C for the initially flagged pixels. Hold the case if either coverage is unknown or below 70%. An empty initial mask leaves the alert open for review.
+- [x] **Ithyaash and Pranav** show how missing context affects the score. For example, if protected-area status is unknown, show **71/90** as **78.9/100** and flag the missing input. Unknown coverage still blocks ranking.
 
 ### Model and interface
 
-- [ ] **Dwaragesh** confirms permission before using Forest-Change. Keep the 25 groups of linked images intact across 232 training, 49 validation and 53 test pairs. Verify that no photograph crosses splits.
-- [ ] **Dwaragesh** compares a PyTorch Siamese U-Net with a shared ResNet-34 encoder against RGB difference if feasible. Choose thresholds and fit calibration on validation data only. Report held-out IoU, precision, recall, F1 and false-positive rate. Without validated calibration, display a change score only.
-- [ ] **Pranav and Ithyaash** save two successive decisions. Verify that both survive a reload and appear in the JSON and HTML reports with reviewer, time, reason and evidence version.
-- [ ] **Pranav** completes a review without a mouse and checks that labels distinguish every queue state without relying on colour.
+- [x] **Dwaragesh** confirms permission before using Forest-Change. Keep the 25 groups of linked images intact across 232 training, 49 validation and 53 test pairs. Verify that no photograph crosses splits.
+- [x] **Dwaragesh** compares a PyTorch Siamese U-Net with a shared ResNet-34 encoder against RGB difference if feasible. Choose thresholds and fit calibration on validation data only. Report held-out IoU, precision, recall, F1 and false-positive rate. Without validated calibration, display a change score only.
+- [x] **Pranav and Ithyaash** save two successive decisions. Verify that both survive a reload and appear in the JSON and HTML reports with reviewer, time, reason and evidence version.
+- [x] **Pranav** completes a review without a mouse and checks that labels distinguish every queue state without relying on colour.
 
 ## Five-minute demo
 

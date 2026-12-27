@@ -13,9 +13,9 @@ from imagery.previews import classify
 from ml.rgb_diff import compute_rgb_diff
 
 
-def read_frame(path: Path):
+def read_frame(path: Path, *, preview=None):
     """Check the RGB footprint against SCL before upsampling categorical pixels."""
-    with Image.open(path) as image:
+    with Image.open(preview if preview is not None else path) as image:
         rgb = np.array(image.convert("RGB"))
     height, width = rgb.shape[:2]
     if path.name in ("visual_preview.png", "visual_rgb.tif"):
@@ -27,13 +27,15 @@ def read_frame(path: Path):
 
     with rasterio.open(raster) as source, rasterio.open(classification) as scl:
         if (not source.crs or source.crs != scl.crs or source.bounds != scl.bounds
-                or source.shape != (height, width) or scl.count != 1
+                or source.shape != (height, width) or scl.dtypes != ('uint8',)
                 or source.transform.b or source.transform.d
                 or source.transform.a <= 0 or source.transform.e >= 0
                 or scl.transform.b or scl.transform.d or scl.transform.a <= 0 or scl.transform.e >= 0):
             raise ValueError(f"RGB and classification footprints differ for {path}")
         classes = scl.read(1, out_shape=(height, width), resampling=rasterio.enums.Resampling.nearest)
-        valid, cloud = classify(classes)
+        coverage = scl.read_masks(1, out_shape=(height, width),
+                                  resampling=rasterio.enums.Resampling.nearest)
+        valid, cloud = classify(np.where(coverage, classes, 0))
         return rgb, valid, cloud, (source.crs, source.transform, source.shape)
 
 
@@ -112,10 +114,14 @@ def fire_layer(csv_path, grid, start, end):
     return image if count else None, count
 
 
-def add_layers(index, paths, folder, fire_csv):
+def add_layers(index, paths, folder, fire_csv, *, use_staged_rgb=False):
     if len(paths) != 3 or [f["role"] for f in index["frames"]] != list("ABC"):
         raise ValueError("Expected three ordered frames A/B/C")
-    observations = [read_frame(path) for path in paths]
+    if use_staged_rgb:
+        observations = [read_frame(path, preview=folder / frame["layers"]["image"])
+                        for path, frame in zip(paths, index["frames"], strict=True)]
+    else:
+        observations = [read_frame(path) for path in paths]
     baseline, baseline_valid, _, grid = observations[0]
     if any(entry[3] != grid for entry in observations):
         raise ValueError("A/B/C raster transforms, dimensions or coordinate systems differ")

@@ -66,7 +66,7 @@ from ml.provenance import (
     ThresholdSelectionSource,
     build_inference_provenance,
 )
-from ml.rgb_diff import _MAX_RGB_EUCLIDEAN
+from ml.rgb_diff import _MAX_RGB_EUCLIDEAN, RGBScorer
 from ml.siamese_unet import (
     TORCH_AVAILABLE,
     TORCHVISION_AVAILABLE,
@@ -986,6 +986,45 @@ def _open_pair_arrays(
     return pixels_a, pixels_b, labels
 
 
+def _window_sums(values: Any) -> Any:
+    """Sum clipped 5x5 windows using a zero-bordered integral image."""
+    h, w = values.shape[:2]
+    integral = np.zeros((h + 1, w + 1, *values.shape[2:]), dtype=np.float64)
+    integral[1:, 1:] = values.cumsum(axis=0, dtype=np.float64).cumsum(axis=1)
+    y, x = np.ogrid[:h, :w]
+    top, bottom = np.maximum(y - 2, 0), np.minimum(y + 3, h)
+    left, right = np.maximum(x - 2, 0), np.minimum(x + 3, w)
+    return (integral[bottom, right] - integral[top, right]
+            - integral[bottom, left] + integral[top, left])
+
+
+def rgb_pair_scores(
+    before: Any, after: Any, *, scorer: RGBScorer = "rgb_diff_baseline",
+    valid_mask: Any = None,
+) -> Any:
+    """Return flat raw scores for aligned NumPy grids. Exclude masked centres from metrics."""
+    if not NUMPY_AVAILABLE:
+        raise RuntimeError("Array scoring requires NumPy")
+    a, b = np.asarray(before), np.asarray(after)
+    if a.ndim != 3 or a.shape != b.shape or a.shape[2] < 3 or not a.size:
+        raise ValueError("Expected aligned, nonempty RGB grids")
+    valid = None if valid_mask is None else np.asarray(valid_mask, dtype=bool)
+    if valid is not None and valid.shape != a.shape[:2]:
+        raise ValueError("valid_mask must match image dimensions")
+    if scorer == "rgb_diff_baseline":
+        return _rgb_diff_pair_scores(a[..., :3].astype(float), b[..., :3].astype(float))
+    if scorer != "rgb_signed_5x5":
+        raise ValueError(f"Unknown RGB scorer: {scorer}")
+    if valid is None:
+        valid = np.ones(a.shape[:2], dtype=bool)
+    delta = np.subtract(b[..., :3], a[..., :3], dtype=np.float64)
+    delta[~valid] = 0
+    counts = _window_sums(valid)
+    means = _window_sums(delta) / np.maximum(counts, 1)[..., None]
+    means[~valid] = 0
+    return np.clip(np.linalg.norm(means, axis=2) / _MAX_RGB_EUCLIDEAN, 0, 1).ravel()
+
+
 def _rgb_diff_pair_scores(before: Any, after: Any) -> Any:
     """Compute per-pixel normalized Euclidean RGB difference in [0.0, 1.0]."""
     if NUMPY_AVAILABLE and isinstance(before, np.ndarray):
@@ -1001,6 +1040,23 @@ def _rgb_diff_pair_scores(before: Any, after: Any) -> Any:
         dist = math.sqrt((dr * dr) + (dg * dg) + (db * db))
         scores.append(min(1.0, max(0.0, dist / _MAX_RGB_EUCLIDEAN)))
     return scores
+
+
+class GroupedValidation:
+    def __init__(self, dataset):
+        self.dataset = dataset
+
+    def __len__(self):
+        return len(self.dataset)
+
+    def __getitem__(self, index):
+        before, after, mask = self.dataset[index]
+        return {
+            "before": before,
+            "after": after,
+            "mask": mask,
+            "group_id": self.dataset.pairs[index].group_id,
+        }
 
 
 def _make_pair_byte_reader(manifest: DatasetSplitManifest):
@@ -1106,6 +1162,8 @@ def evaluate_forest_change_benchmark(
     F1, and false-positive rate once on ``test`` for ``rgb_diff_baseline`` and
     optional ``siamese_unet_resnet34``.
     """
+    if train_config is not None and train_config.validation_only:
+        raise ValueError("Held-out evaluation disabled. Use scripts.compare_selectors for validation only.")
     cfg = ml_config or default_ml_config()
     if manifest is None:
         if source_path is None:
@@ -1226,6 +1284,8 @@ def evaluate_forest_change_benchmark(
                 ensure_dataset_permitted(cfg, manifest.dataset_id, purpose="training")
                 train_ds = _ManifestPairDataset(manifest.splits["train"], read_bytes)
                 val_ds = _ManifestPairDataset(manifest.splits["val"], read_bytes)
+                if tcfg.selector == "group_oof":
+                    val_ds = GroupedValidation(val_ds)
                 train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
                 val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
                 if resolved_ckpt is not None:

@@ -13,4 +13,22 @@ The default July crop is 256 × 256 pixels at 10 m. This inferred footprint repr
 
 The downloader caches STAC metadata and small raster windows under datasets/july_SIZE. Reruns read cached files. Images use B02, B03, B04, B08, visual and SCL. SCL uses nearest-neighbor resampling. Other layers use bilinear resampling. Reflectance band values remain in source digital numbers. Consult each item.json before applying offsets. SCL 4 includes crops and grass, so this comparison cannot establish forest loss.
 
+## Browser rendering and release parity
+
+For the July 256-pixel Earth Search crops, the browser preview uses the
+offset-corrected B04, B03 and B02 values in RGB order. For each channel,
+compute `round(255 * min(DN / 2500, 1) ** (2 / 3))`. This display transform
+reproduced the archived previews across nine acquisitions. PNG compression
+level 3 also reproduced their file hashes in the tested environment.
+The vendor visual TIFF has a different tone curve. Its original bytes stay
+intact, as do the reflectance, NDVI and classification rasters.
+
+Run `python -m scripts.stage_frontend_previews` before rebuilding the UI.
+The detector reads the exact staged RGB pixels and uses SCL on the source
+grid. The full Sentinel-2 archive, when available, supplies its own prepared
+PNGs. The Xingu and Tumucumaque imagery keeps its original preview profile.
+Use the [device check](DEVICE_CHECK.md) to compare the local files and the
+published release. A change in tone mapping can change RGB threshold counts
+without any shift in location.
+
 Contains modified Copernicus Sentinel data (2023–2025).

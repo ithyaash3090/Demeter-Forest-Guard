@@ -43,7 +43,7 @@ it("uses separate visibility and persistence denominators and isolates layers to
   expect(screen.getByRole("checkbox", { name: /Unusable at C 2/ })).toBeTruthy();
   await user.click(screen.getByRole("radio", { name: /B · Comparison/ }));
   expect(screen.queryByAltText("Still above threshold")).toBeNull();
-  expect(screen.queryByText(/What happened/)).toBeNull();
+  expect(screen.queryByRole("region", { name: "Three-date RGB comparison" })).toBeNull();
 });
 
 it("keeps clouded pixels unknown and avoids presenting zero persistence", async () => {
@@ -63,7 +63,7 @@ it.each([[{}, "wrong"], [{ visible: 12 }, "A"], [{ total: 110 }, "A"], [{ visibl
   "rejects inconsistent counts or a stale baseline %o %s", async (changes, baseline) => {
     await inspectFollowup(changes, baseline);
     expect(screen.getByText(/could not be verified/)).toBeTruthy();
-    expect(screen.queryByText(/What happened/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Three-date RGB comparison" })).toBeNull();
   },
 );
 
@@ -111,10 +111,10 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   render(<ImageInspection caseId="para_hotspot_xingu" frames={frames} />);
   const user = userEvent.setup();
   expect(await screen.findByAltText("Baseline satellite RGB preview")).toBeTruthy();
-  expect(screen.getByText(/Coverage for A and B/)).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: /Heatmap|Fire detections/ })).toBeNull();
   screen.getByRole("radio", { name: /A · Baseline/ }).focus();
   await user.keyboard("{ArrowRight}");
-  expect(screen.getByText(/initial change mask/)).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: /Change outline/ })).toBeTruthy();
   const image = screen.getByAltText("Comparison satellite RGB preview");
   Object.defineProperties(image, { naturalWidth: { value: 512 }, naturalHeight: { value: 512 } });
   fireEvent.load(image);
@@ -128,7 +128,7 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
 
   screen.getByRole("radio", { name: /B · Comparison/ }).focus();
   await user.keyboard("{ArrowRight}");
-  expect(screen.getByText(/Persistence counts/)).toBeTruthy();
+  expect(screen.getByRole("radio", { name: /Follow-up/, checked: true })).toBeTruthy();
   expect(screen.getByText(/No usable pixels/)).toBeTruthy();
   expect(screen.getByText("99.8%")).toBeTruthy();
   expect(screen.queryByText(/did not match the image dimensions/)).toBeNull();

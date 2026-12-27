@@ -21,11 +21,6 @@ type Followup = {
   persistent: number;
   state: "eligible" | "open_review" | "needs_clearer_imagery";
 };
-const descriptions = {
-  A: "Use A as the baseline. Coverage for A and B counts pixels usable on both dates.",
-  B: "Compare B with A. The initial change mask covers only pixels usable on both dates.",
-  C: "Follow-up coverage counts visible flagged pixels. Persistence counts how many of those still show change.",
-};
 type Layer = keyof typeof layers;
 type Preview = Observation & {
   layers: Partial<Record<Layer, string>>;
@@ -112,7 +107,6 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
           </label>
         ))}
       </fieldset>
-      <p aria-live="polite">{descriptions[role]}</p>
       {previews === null && <p role="status">Loading imagery…</p>}
       {previews !== null && !preview && (
         <div className="service-note">
@@ -192,7 +186,10 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date. Wait for clearer imagery.</p>}
         <fieldset className="layer-controls">
           <legend>Layers</legend>
-          {(Object.keys(baseLayers) as Layer[]).map(layer => control(layer))}
+          {(Object.keys(baseLayers) as Layer[])
+            .filter(layer => layer !== "fire" || preview.layers.fire)
+            .filter(layer => preview.role !== "A" || (layer !== "outline" && layer !== "heatmap"))
+            .map(layer => control(layer))}
         </fieldset>
         {enabled.includes("cloud") && <p>White marks cloud and cirrus.</p>}
         {heat && <p>Yellow to red shows increasing raw RGB difference from A on usable pixels.</p>}
@@ -210,7 +207,7 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
       </div>
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
       {result && <section className="rgb-followup" aria-label="Three-date RGB comparison">
-        <h3>What happened to the flagged pixels?</h3>
+        <h3>Three-date RGB comparison</h3>
         <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. {isArchiveSite(caseId)
             ? "The review queue uses these counts. They measure colour change, not calibrated confidence."
             : "These counts are separate from the simulated case and do not change its priority."}</p>

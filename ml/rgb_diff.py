@@ -20,6 +20,7 @@ from ml.provenance import (
     build_inference_provenance,
 )
 
+RGBScorer = Literal["rgb_diff_baseline", "rgb_signed_5x5"]
 RGBPixel = Sequence[int | float]
 RGBGrid = Sequence[Sequence[RGBPixel]]
 BoolMask = Sequence[Sequence[bool]]
@@ -29,9 +30,9 @@ _MAX_RGB_EUCLIDEAN = math.sqrt(3.0 * (255.0**2))
 
 
 class RGBDiffResult(BaseModel):
-    """Structured output for an uncalibrated RGB difference baseline run."""
+    """Structured output for an uncalibrated RGB difference run."""
 
-    model_name: Literal["rgb_diff_baseline"] = "rgb_diff_baseline"
+    model_name: RGBScorer = "rgb_diff_baseline"
     score_type: Literal["raw_change_score"] = "raw_change_score"
     confidence_available: Literal[False] = False
     width: int = Field(gt=0)
@@ -80,10 +81,33 @@ def _normalize_channel_pair(
     return min(1.0, max(0.0, score))
 
 
+def _signed_window_score(
+    before: RGBGrid, after: RGBGrid, valid: BoolMask | None, y: int, x: int
+) -> float:
+    """Average signed deltas over the valid part of a centred 5x5 window."""
+    if valid is not None and not valid[y][x]:
+        return 0.0
+    sums = [0.0, 0.0, 0.0]
+    count = 0
+    for row in range(max(0, y - 2), min(len(before), y + 3)):
+        for col in range(max(0, x - 2), min(len(before[0]), x + 3)):
+            if valid is not None and not valid[row][col]:
+                continue
+            a, b = before[row][col], after[row][col]
+            if len(a) < 3 or len(b) < 3:
+                raise ValueError(f"Pixel ({row}, {col}) must have at least 3 RGB channels")
+            for channel in range(3):
+                sums[channel] += float(b[channel]) - float(a[channel])
+            count += 1
+    # The centre itself is valid, so count is always positive.
+    return min(1.0, math.sqrt(sum((v / count) ** 2 for v in sums)) / _MAX_RGB_EUCLIDEAN)
+
+
 def compute_rgb_diff(
     before: RGBGrid,
     after: RGBGrid,
     *,
+    scorer: RGBScorer = "rgb_diff_baseline",
     decision_threshold: float = 0.5,
     valid_mask: BoolMask | None = None,
     model_version: str | None = None,
@@ -105,6 +129,8 @@ def compute_rgb_diff(
         2D grid (height x width) of RGB pixels in ``[0, 255]`` for the earlier date.
     after:
         2D grid (height x width) of RGB pixels in ``[0, 255]`` for the later date.
+    scorer:
+        Opt into rgb_signed_5x5 to average signed changes before measuring magnitude.
     decision_threshold:
         Raw change score threshold in ``[0.0, 1.0]`` used to build ``binary_mask``.
     valid_mask:
@@ -112,6 +138,8 @@ def compute_rgb_diff(
         only ``True`` pixels contribute to ``raw_change_score``, ``max_change_score``,
         ``changed_pixel_count``, and ``changed_fraction``.
     """
+    if scorer not in ("rgb_diff_baseline", "rgb_signed_5x5"):
+        raise ValueError(f"Unknown RGB scorer: {scorer}")
     if not (0.0 <= decision_threshold <= 1.0):
         raise ValueError(
             f"decision_threshold must be between 0.0 and 1.0, got {decision_threshold}"
@@ -142,7 +170,10 @@ def compute_rgb_diff(
         score_row: list[float] = []
         mask_row: list[bool] = []
         for x in range(before_w):
-            score = _normalize_channel_pair(before[y][x], after[y][x], y, x)
+            if scorer == "rgb_signed_5x5":
+                score = _signed_window_score(before, after, valid_mask, y, x)
+            else:
+                score = _normalize_channel_pair(before[y][x], after[y][x], y, x)
             is_valid = True if valid_mask is None else bool(valid_mask[y][x])
             is_changed = is_valid and (score >= decision_threshold)
             score_row.append(round(score, 6))
@@ -167,7 +198,7 @@ def compute_rgb_diff(
         changed_fraction = round(changed_count / valid_count, 6)
 
     provenance = build_inference_provenance(
-        model_name="rgb_diff_baseline",
+        model_name=scorer,
         model_version=model_version,
         decision_threshold=decision_threshold,
         threshold_selected_on=threshold_selected_on,
@@ -182,6 +213,7 @@ def compute_rgb_diff(
     )
 
     return RGBDiffResult(
+        model_name=scorer,
         width=before_w,
         height=before_h,
         decision_threshold=decision_threshold,

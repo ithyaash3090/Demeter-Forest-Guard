@@ -35,7 +35,15 @@ it("intersects ID and queue filters and restores the original list", async () =>
   expect(screen.getByText(/No matching cases/)).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(document.activeElement).toBe(search);
-  expect(screen.getByRole("status").textContent).toBe("5 of 5 cases");
+  expect(screen.getByRole("status").textContent).toBe("5 cases");
   expect(screen.getByRole("button", { pressed: true }).textContent).toContain("BR021");
   expect(select).not.toHaveBeenCalled();
+});
+
+it("opens only a unique search match with Enter", async () => {
+  const { user, search, select } = setup();
+  await user.type(search, "BR0{Enter}");
+  expect(select).not.toHaveBeenCalled();
+  await user.type(search, "51{Enter}");
+  expect(select).toHaveBeenCalledWith("BR051");
 });

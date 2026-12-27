@@ -5,6 +5,14 @@ import { App } from "./App";
 import { sites } from "./sites";
 
 beforeEach(() => {
+  const rows = (queue_state: string, ...ids: string[]) => ids.map(case_id => ({ case_id, queue_state }));
+  vi.stubGlobal("fetch", async (url: string) => url === "/api/cases"
+    ? Response.json({
+        ranked: rows("ranked", "BR051", "BR012", "BR021"),
+        needs_clearer_imagery: rows("needs_clearer_imagery", "para_hotspot_xingu"),
+        open_review: rows("open_review", "tumucumaque_pa"),
+      })
+    : new Response(null, { status: 503 }));
   vi.stubGlobal("ResizeObserver", class {
     observe() {}
     disconnect() {}
@@ -14,36 +22,46 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/");
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it("keeps the list, Leaflet markers and site selector in sync", async () => {
+it("starts with only the queue and map and requests no case or imagery", async () => {
+  const requests = vi.spyOn(globalThis, "fetch");
+  render(<App />);
+  await screen.findByRole("region", { name: "Ranked" });
+  expect(screen.getByRole("region", { name: "Site map" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Site" })).toBeNull();
+  expect(screen.queryByText(/Plan field visits|Monitoring analytics|Follow-up reminders/)).toBeNull();
+  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases"]);
+});
+
+it("keeps the queue and Leaflet markers in sync", async () => {
   const user = userEvent.setup();
   render(<App />);
-  const selector = screen.getByRole("combobox", { name: "Site" });
-  const row = screen.getByRole("button", { name: /BR021 Grove perimeter/ });
-  await user.selectOptions(selector, "BR021");
+  const row = await screen.findByRole("button", { name: /BR021 Grove perimeter/ });
+  await user.click(row);
   expect(row.getAttribute("aria-pressed")).toBe("true");
   await user.click(screen.getByTitle("View site BR012"));
-  expect((selector as HTMLSelectElement).value).toBe("BR012");
+  expect(location.search).toBe("?case=BR012");
   expect(row.getAttribute("aria-pressed")).toBe("false");
-  await user.click(row);
-  expect((selector as HTMLSelectElement).value).toBe("BR021");
   await user.click(screen.getByRole("button", { name: "All sites" }));
-  expect((selector as HTMLSelectElement).value).toBe("");
-  expect(row.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
 });
 
 it("separates held and open cases from ranked samples and updates their evidence", async () => {
   const user = userEvent.setup();
   render(<App />);
   const group = (name: string) => within(screen.getByRole("region", { name }));
+  await user.click(await screen.findByRole("button", { name: /BR051 Seasonal/ }));
   const detail = group("Case details");
+  await screen.findByRole("region", { name: "Ranked" });
   expect(group("Ranked").getAllByRole("button")).toHaveLength(3);
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
   await user.click(detail.getByText(/Source details/));
-  expect(detail.getByText("24 Jul 2024")).toBeTruthy();
-  expect(detail.getByText(/SEED-BR051-01 · simulated-seed/)).toBeTruthy();
+  expect(detail.getByText("Alert date · Unavailable")).toBeTruthy();
+  expect(detail.queryByText(/SEED-BR051/)).toBeNull();
 
   await user.click(group("Needs clearer imagery").getByRole("button", { name: /Xingu/ }));
   expect(detail.getByText("Needs clearer imagery")).toBeTruthy();
@@ -73,11 +91,13 @@ it("uses the API queue placement and keeps reported dates separate from imagery"
     }
     return new Response(null, { status: 404 });
   }));
+  window.history.replaceState(null, "", "/?case=BR051");
   render(<App />);
-  const queue = within(screen.getByRole("region", { name: "Needs clearer imagery" }));
+  const queue = within(await screen.findByRole("region", { name: "Needs clearer imagery" }));
   expect(await queue.findByRole("button", { name: /BR051.*Needs clearer imagery/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /BR051.*position/ })).toBeNull();
   const detail = within(screen.getByRole("region", { name: "Case details" }));
+  await userEvent.click(detail.getByText(/Source details/));
   expect(await detail.findByText("5 Aug 2024")).toBeTruthy();
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
   expect(detail.getByText("Case BR051 · Evidence v3")).toBeTruthy();
@@ -92,6 +112,7 @@ it("keeps the case open but prevents acting on an acquisition from another site"
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url === "/api/cases/BR051"
     ? Response.json(record) : new Response(null, { status: 404 })));
+  window.history.replaceState(null, "", "/?case=BR051");
   render(<App />);
   const detail = within(screen.getByRole("region", { name: "Case details" }));
   expect(await detail.findByText(/Saved evidence differs/)).toBeTruthy();
@@ -105,18 +126,18 @@ it("reopens the selected case without dropping unrelated query or fragment value
   const user = userEvent.setup();
   window.history.replaceState(null, "", "/?mode=demo&case=unknown#reviews");
   const app = render(<App />);
-  const selector = () => screen.getByRole("combobox", { name: "Site" }) as HTMLSelectElement;
-  expect(selector().value).toBe("BR051");
-  await user.selectOptions(selector(), "BR021");
+  expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: /BR021 Grove/ }));
   expect(location.search).toBe("?mode=demo&case=BR021");
   expect(location.hash).toBe("#reviews");
   app.unmount();
   const reopened = render(<App />);
-  expect(selector().value).toBe("BR021");
-  await user.selectOptions(selector(), "");
+  expect(screen.getByRole("heading", { name: "Grove perimeter" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "All sites" }));
   reopened.unmount();
   render(<App />);
-  expect(selector().value).toBe("");
+  expect(location.search).toBe("?mode=demo");
+  expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
 });
 
 it("recovers unavailable services independently without clearing the draft decision", async () => {
@@ -133,36 +154,38 @@ it("recovers unavailable services independently without clearing the draft decis
     }
     return new Response(null, { status: 503 });
   }));
+  window.history.replaceState(null, "", "/?case=BR051");
   render(<App />);
   const retry = await screen.findByRole("button", { name: "Retry case" });
   expect(screen.queryByRole("button", { name: "Save decision" })).toBeNull();
-  expect(screen.getByText(/sample placements/)).toBeTruthy();
+  expect(screen.getByText(/Queues unavailable/)).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Ranked" })).toBeNull();
+  expect(screen.getByText("Queue status unavailable")).toBeTruthy();
+  expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
   await user.type(reason, "Keep this draft");
   await user.click(screen.getByRole("button", { name: "Retry queues" }));
-  expect(await screen.findByText(/API queues for indexed sites/)).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Open review" })).toBeTruthy();
   expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Keep this draft");
   expect(screen.queryByRole("button", { name: "Retry queues" })).toBeNull();
 });
 
-it("provides a keyboard route past the map and identifies the selected case in text", async () => {
+it("returns to the filtered queue after keyboard review", async () => {
   const user = userEvent.setup();
   render(<App />);
-  const selector = screen.getByRole("combobox", { name: "Site" });
+  const search = await screen.findByRole("searchbox");
   await user.tab();
-  expect(document.activeElement).toBe(selector);
-  await user.tab();
-  const jump = screen.getByRole("link", { name: "Skip to case evidence" });
-  expect(document.activeElement).toBe(jump);
-  const detail = screen.getByRole("region", { name: "Case details" });
-  expect(jump.getAttribute("href")).toBe(`#${detail.id}`);
-  expect(detail.tabIndex).toBe(-1);
-  await user.selectOptions(selector, "BR021");
+  expect(document.activeElement).toBe(search);
+  await user.type(search, "BR021");
   const selected = screen.getByRole("button", { name: /BR021 Grove perimeter/ });
+  selected.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Case details" }));
   expect(within(selected).getByText("Selected")).toBeTruthy();
-  await user.selectOptions(selector, "");
-  expect(screen.queryByRole("link", { name: "Skip to case evidence" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "All sites" }));
+  expect(document.activeElement).toBe(selected);
+  expect((search as HTMLInputElement).value).toBe("BR021");
   expect(screen.queryByText("Selected")).toBeNull();
 });

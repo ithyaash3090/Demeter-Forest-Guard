@@ -9,6 +9,10 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image
 
+from scripts.compact_previews import compact_set
+from scripts.july_rgb import render_july
+from scripts.preview_release import publish
+
 REPO = Path(__file__).resolve().parents[1]
 SITES = REPO / "frontend" / "src" / "sites.json"
 OUTPUT = REPO / "frontend" / "public" / "evidence"
@@ -37,7 +41,7 @@ def hotspot_previews(root):
         grid = (site.get("crs"), tuple(site.get("bbox_wgs84", [])), tuple(site.get("shape", [])))
         for role, obs in site["observations"].items():
             path = root / "sentinel2" / site_id / role / "visual_preview.png"
-            if not path.is_file():
+            if root.name == "july_256" or not path.is_file():
                 path = path.with_name("visual_rgb.tif")
             if not path.resolve().is_relative_to(root.resolve()):
                 raise ValueError("Source outside dataset")
@@ -46,7 +50,7 @@ def hotspot_previews(root):
     return inputs
 
 
-def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=None):
+def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=None, compact=False):
     """Require a matching date, scene ID and footprint across all three frames."""
     frames = site["frames"]
     if ([frame["role"] for frame in frames] != list("ABC")
@@ -70,9 +74,12 @@ def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=No
         sizes = set()
         for frame, (_, path, _) in zip(frames, matches):
             filename = f"{frame['role']}-{frame['acquired']}.png"
-            with Image.open(path) as rgb:
+            july = path.name == "visual_rgb.tif" and path.parts[-5:-3] == ("july_256", "sentinel2")
+            with (render_july(path, frame) if july else Image.open(path)) as rgb:
                 sizes.add(rgb.size)
-                if path.suffix == ".tif":
+                if july:
+                    rgb.save(pending / filename, compress_level=3)
+                elif path.suffix == ".tif":
                     rgb.convert("RGB").save(pending / filename)
                 else:
                     rgb.verify()
@@ -82,12 +89,10 @@ def stage_site(site_id, site, candidates, output, *, overlays=False, fire_csv=No
             raise ValueError(f"RGB dimensions differ for {site_id}")
         if overlays:
             from scripts.frontend_layers import add_layers
-            add_layers(index, [match[1] for match in matches], pending, fire_csv)
-        for asset in pending.glob("*.png"):
-            asset.replace(folder / asset.name)
-        manifest = pending / "previews.json"
-        manifest.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
-        manifest.replace(folder / "previews.json")
+            add_layers(index, [match[1] for match in matches], pending, fire_csv, use_staged_rgb=True)
+        sizes_bytes = compact_set(pending) if compact else None
+        publish(pending, folder, index)
+        return sizes_bytes
 
 
 def main():
@@ -95,6 +100,7 @@ def main():
     parser.add_argument("--datasets", type=Path, default=REPO / "datasets")
     parser.add_argument("--site", action="append", help="Stage a specific indexed site (repeatable)")
     parser.add_argument("--rgb-only", action="store_true", help="Skip geospatial and ML dependencies")
+    parser.add_argument("--compact", action="store_true", help="Use smaller pixel-identical PNG encodings")
     args = parser.parse_args()
 
     sites = json.loads(SITES.read_text(encoding="utf-8"))
@@ -107,10 +113,17 @@ def main():
                           ("Sentinel-2", sentinel_previews)):
         if (args.datasets / dirname / ("manifest.csv" if dirname == "Sentinel-2" else "manifest.json")).is_file():
             candidates.update(load(args.datasets / dirname))
+    fire_csv = args.datasets / "brazil_hackathon/gfw_alerts/para_viirs_fire_alerts_2026q4.csv"
+    before = after = 0
     for site_id in chosen:
-        fire_csv = args.datasets / "brazil_hackathon" / "gfw_alerts" / "para_viirs_fire_alerts_2026q4.csv"
-        stage_site(site_id, sites[site_id], candidates, OUTPUT, overlays=not args.rgb_only, fire_csv=fire_csv)
+        totals = stage_site(site_id, sites[site_id], candidates, OUTPUT, overlays=not args.rgb_only,
+                            fire_csv=fire_csv, compact=args.compact)
+        if totals:
+            before += totals[0]
+            after += totals[1]
         print(f"Staged A/B/C RGB previews for {site_id}")
+    if before:
+        print(f"PNG bytes {before} -> {after} ({1 - after / before:.2%} saved)")
 
 
 if __name__ == "__main__":

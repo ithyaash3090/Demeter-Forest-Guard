@@ -16,7 +16,7 @@
 
 At **BR051 in Brazil**, the share of pixels classified as vegetation fell from **95.3%** in July 2023 to **15.2%** in July 2025. The fields turned brown while the forest edge remained visible. The vegetation class includes crops and grass. An officer needs to see *where* the change occurred before sending a team.
 
-This is the proposed workflow. The [build roadmap](ROADMAP.md) lists the 7 execution phases, 4 tasks per phase, per-member PR workflow, handoffs, milestones and acceptance tests.
+The [build roadmap](ROADMAP.md) tracks the seven phases. See [Field and review tools](#field-and-review-tools) for six additional features and [implementation status](ROADMAP.md#additional-feature-deliveries) for their commits, source files and tests.
 
 ## Team Members, Lead & Roles
 
@@ -50,9 +50,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Select a case on the map or in the review queue to inspect the three acquisition dates. Expand **Source details** to check the scene IDs. The Leaflet basemap uses online OpenStreetMap tiles. The queue and case metadata also work offline after the app loads.
+Open the local URL printed by Vite. The map and review queue open together. Select a pin or queue row to inspect imagery and record a decision. **All sites** returns to the overview without clearing your filters. A link such as `/?case=BR051` opens a case directly. Expand **Source details** for scene IDs and alert reports or **Evidence quality and priority** for the score breakdown. The Leaflet basemap uses online OpenStreetMap tiles. If the queue service fails, a site menu offers access to the local image index without assigning ranks.
 
-The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The queue order, states and prompts are simulated for UI testing. They do not establish field outcomes.
+The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The queue uses simulated alerts for review practice. They do not establish field outcomes.
 
 From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to reproduce the frontend checks. Use `npm run preview` to open the production build locally.
 
@@ -112,7 +112,7 @@ python -m scripts.check_review
 
 The check serves the production build and FastAPI together on a temporary loopback port. It uses a new SQLite database and blocks external map tiles. It checks queue placement, source alerts, acquisition metadata, priority and report identity across BR051, BR012, Xingu, BR021 (FG-02) and Tumucumaque. The check then saves two simulated reviews on BR021, reloads the page and compares the timeline with both API receipts and the original evidence. Only the site identifier is kept in the URL. On a phone-sized viewport, the walkthrough downloads both files and checks the case and decision IDs, action, reviewer, reason, notes, timestamp and evidence version against the screen. It also checks the FastAPI HTML response and runs `python -m backend.exports` against the disposable database, reading both CLI files back before cleanup. A mismatch between supplied API frames and the site index pauses review and export.
 
-For keyboard review, use **Tab** to reach the site selector and the arrow keys to choose a site. Press **Tab** again and **Enter** on **Skip to case evidence**. Use arrow keys on acquisition dates, **Space** on layers, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
+For keyboard review, press **Tab** to reach search. Type a site ID and press **Enter** when a single case matches. Press **Tab** to reach the acquisition dates. Use arrow keys on acquisition dates, **Space** on layers, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
 
 For a visual asset check, stage the previews **before** building and run `python -m scripts.check_review --require-images`. This checks decoded RGB images and aligned overlays at all 15 dates, including the clouded Xingu follow-up where change layers must be unavailable.
 
@@ -122,11 +122,13 @@ Run `python -m scripts.serve_review` from the repository root after the frontend
 
 For a team host, mount persistent storage and put access control in front of the demo. The API accepts reviewer input without authenticating users. Use only approved preview files and simulated decisions. The server accepts `PORT` and an explicit `--host` bind address. A local check does not establish that the hosted service or its storage is working.
 
-With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in `build/`. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
+With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in a new `build/walkthrough-YYYYMMDD-HHMMSS/` directory. The recorder saves both BR021 downloads alongside the video after validating the JSON against SQLite and comparing the two HTML history entries to the API. Rehearsal mode discards the samples. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
 
 ### Vercel team demo
 
-Open the [team sign-in](https://demeter-forest-guard-pranav.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
+The production index stores the deployment time, environment and Git revision in the `demeter-deployment` meta tag. Build the frontend from a clean checkout of the revision being published before running `python -m scripts.stage_vercel build/new-release`. The staged Vercel build stamps the page once, so reloads and API restarts preserve the same time.
+
+Open the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
 Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for demo traffic. Each write transfers the complete SQLite file.
 
@@ -139,10 +141,43 @@ Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a
 Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.txt` for all deployed cases. Check the five walkthrough cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
-python -m scripts.check_review --url https://demeter-forest-guard-pranav.vercel.app --storage-state /path/to/session.json
+python -m scripts.check_review --url https://demeter-forest-guard.vercel.app --storage-state /path/to/session.json
 ```
 
+Use the [five-site device check](imagery/DEVICE_CHECK.md) for per-layer screenshots, file comparisons and an independent physical-device review.
+
 For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.
+
+## Field and review tools
+
+Dwaragesh K implemented these six tools. The four browser tools below describe their original feature branches. They are excluded from the deployed map and review queue. The two command-line tools remain available.
+
+| Tool | Where to find it | What to do |
+| --- | --- | --- |
+| Forest monitoring analytics | [Analytics branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/forest-monitoring-analytics) · **Monitoring analytics** | Refresh the case list, select a queue or decision bar to filter sites, then open a site. The CSV contains the full snapshot. Persistence ranks only sites in the ranked queue with a known rate. |
+| Field visit planner | [Planner branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/field-visit-planner) · **Plan field visits** | Replace the sample start and stops. Compare distances for the original and suggested routes, then print or export GPX waypoints. Distances are one-way straight-line estimates. Check road access separately. |
+| Offline field evidence | [Field tools branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/field-evidence-followup-privacy) · **Field inspection · offline kit** | Download the site form before leaving coverage. Record a finding, notes, an optional photo and GPS fix. Export the inspection JSON from the same browser. It stays on the device and does not update the case. |
+| Follow-up reminders | [Field tools branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/field-evidence-followup-privacy) · **Follow-up reminders** | The latest decision suggests a review after three days for imagery requests or seven for monitoring. Snooze or change the date locally. Import the calendar file for reminders away from the app. Replace calendar events after rescheduling. |
+
+### Work with downloaded handovers
+
+Run each command from the repository root. Use original JSON handovers from **Preview report**. Neither command changes the source files.
+
+**Privacy-reduced reports** · [Field tools branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/field-evidence-followup-privacy/privacy). Choose a new output directory. UTF-8 mode also works on Windows consoles that cannot print the tool's arrows.
+
+```sh
+python -X utf8 -m privacy.report handover.json build/public-copy
+```
+
+Inspect `summary.html` and `summary.json` before sharing. The default profile removes coordinates, names, identifiers, notes and reasons. The optional `--profile regional` includes coordinates rounded to one decimal place. A distinctive location or sequence of decisions can still identify a case.
+
+**Case handover comparison** · [Comparison branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/dwaragesh/handover-comparison). Supply two exports of the same case, oldest first.
+
+```sh
+python -m scripts.compare_handovers earlier.json later.json --json
+```
+
+The comparison lists changed evidence fields and added, removed or edited decisions. Exit code 1 means the earlier history was edited, reordered, removed or displaced. Appending decisions alone is allowed. To verify against the stored record, use the [handover verifier](#check-a-downloaded-handover).
 
 ## Local Dataset Setup (For All Teammates)
 
@@ -259,3 +294,11 @@ The proposed **investigation priority** gives up to 30 points for change strengt
 - **Evaluation.** Use [Forest-Change](https://huggingface.co/datasets/JimmyBrocko/Forest-Change) only if its terms permit the intended use. Keep [JL1-CD-Trees](https://huggingface.co/datasets/JimmyBrocko/JL1-CD-Trees) separate because its labels cover broader changes. Benchmark results cannot establish accuracy at the Brazilian sites. See [ml/MODEL_CARD.md](ml/MODEL_CARD.md), [ml/DATASET_PERMISSIONS.md](ml/DATASET_PERMISSIONS.md), and [ml/CPU_BENCHMARK.md](ml/CPU_BENCHMARK.md) for model specs, CPU runtime metrics, and license boundaries.
 
 The team used ChatGPT and Codex to help with research, planning, documentation, frontend development and tests.
+
+## Field visit planner on the original feature branch
+
+The following instructions apply to the [planner branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/field-visit-planner). Clear the five example sites and enter the officer's starting latitude and longitude in decimal degrees. Select indexed sites in the intended original order. The Escalated filter uses the latest decision from the queue snapshot when the tab opens. Reload to refresh decisions. Reloading resets the plan. The five example sites and office coordinates illustrate planning and do not imply actual escalations.
+
+The planner calculates one-way Haversine distances in kilometres. It improves both a nearest-neighbour path and the selected order with open-path 2-opt, keeping the best result including the original. These estimates exclude roads, access constraints and the return trip. The route is a heuristic and may not be globally shortest. Leaflet requests OpenStreetMap tiles for the displayed area. Planning, GPX generation and printing run locally and work without tiles.
+
+Switch map views to compare paths. Print and GPX always use the optimized order, starting at Forest Office. The GPX 1.1 file contains standalone waypoints and an ordered route. Run the planner tests from frontend/ with `npm test -- visits.test.ts VisitPlanner.test.tsx`.
