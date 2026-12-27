@@ -86,7 +86,9 @@ def main():
                 panel.get_by_role("button", name=f"Hide change heatmap ({role})").click()
                 expect(overlay).to_have_count(0)
                 if not model:
-                    expect(panel.locator(".priority-pairs strong")).to_have_text(["Unavailable", "Unavailable"])
+                    expect(panel.locator(".priority-pairs, .change-result")).to_have_count(0)
+                    expect(panel.get_by_text("Siamese U-Net unavailable")).to_be_visible()
+                    expect(panel.locator(".scene-quality")).to_be_hidden()
                     expect(panel.locator(".pair-area strong")).to_have_text(f"{count/100:.2f} ha ({count:,} px)")
                 checked += 1
             if checked % 20 < 2:

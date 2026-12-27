@@ -48,8 +48,8 @@ def expected_scene(path):
         north_up_10m = (t.a, t.b, t.d, t.e) == (10, 0, 0, -10)
         if (32601 <= code <= 32660 or 32701 <= code <= 32760) and north_up_10m:
             area = f"{usable * abs(src.transform.determinant) / 10000:.2f} ha"
-        return {"Usable tile": percent(usable, values.size),
-                "Cloud cover": percent(cloud, values.size), "Usable area": area}
+        return {"Usable pixels": percent(usable, values.size),
+                "Cloud cover": percent(cloud, values.size), "Usable image footprint": area}
 
 
 def check(page, datasets):
@@ -74,6 +74,9 @@ def check(page, datasets):
             expected = f"/evidence/{site}/{frame['role']}-{day}.png"
             expect(panel.locator(".preview-stack img:not(.preview-overlay)")).to_have_attribute("src", expected)
             fields = expected_scene(path)
+            expect(panel.locator(".scene-quality")).to_be_hidden()
+            panel.locator(".layer-options summary").click()
+            expect(panel.locator(".scene-quality")).to_be_visible()
             for label, value in fields.items():
                 term = panel.locator("dt").filter(has_text=label)
                 expect(term.locator("..").locator("dd")).to_have_text(value)

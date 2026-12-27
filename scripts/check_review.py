@@ -465,6 +465,7 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
                 expect(rgb).to_be_visible()
                 rgb.evaluate("image => image.decode()")
                 expect(panel.get_by_role("region", name="Evidence quality")).to_be_visible()
+                expect(panel.locator(".scene-quality")).to_be_hidden()
                 if index:
                     info = json.loads((DIST / "evidence" / case_id / "previews.json").read_text(encoding="utf8"))
                     pair = info["frames"][index]["comparison"]
