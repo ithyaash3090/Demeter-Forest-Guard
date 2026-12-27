@@ -100,7 +100,11 @@ For a team host, mount persistent storage and put access control in front of the
 
 With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in `build/`. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
 
-Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context.
+### Vercel frontend
+
+Set the Vercel project root to `frontend`. The [Vercel configuration](frontend/vercel.json) builds the Vite app with npm. The standalone frontend uses the app's sample queues and dates. For the full review workflow, route `/api/:path*` to an access-controlled FastAPI origin with persistent SQLite storage. Vercel Functions use an ephemeral filesystem. Keep review data on the API host.
+
+Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context once the API and approved preview imagery are available at the same origin.
 
 ```sh
 python -m scripts.check_review --url https://your-team-demo.example
