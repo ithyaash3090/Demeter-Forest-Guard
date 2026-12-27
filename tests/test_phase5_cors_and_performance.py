@@ -44,7 +44,7 @@ class Phase5CorsAndPerformanceTests(unittest.TestCase):
 
             with mock.patch.dict(
                 os.environ,
-                {"DEMETER_ALLOWED_ORIGINS": "https://demeter-app.vercel.app"},
+                {"DEMETER_ALLOWED_ORIGINS": "https://demeter-forest-guard.vercel.app"},
             ):
                 restricted_app = create_app(
                     db_path=tmp_path / "r.sqlite3",
@@ -53,12 +53,12 @@ class Phase5CorsAndPerformanceTests(unittest.TestCase):
                 restricted_client = TestClient(restricted_app)
                 allowed = restricted_client.get(
                     "/api/cases",
-                    headers={"Origin": "https://demeter-app.vercel.app"},
+                    headers={"Origin": "https://demeter-forest-guard.vercel.app"},
                 )
                 self.assertEqual(allowed.status_code, 200)
                 self.assertEqual(
                     allowed.headers.get("access-control-allow-origin"),
-                    "https://demeter-app.vercel.app",
+                    "https://demeter-forest-guard.vercel.app",
                 )
                 disallowed = restricted_client.get(
                     "/api/cases",

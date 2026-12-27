@@ -1,6 +1,6 @@
 # Forest Guard reviewer guide
 
-Use the [team sign-in](https://demeter-forest-guard-pranav.vercel.app/api/login) for the shared demo. Use fictional reviewer names and simulated decisions. Anyone with team access can see the history. Rehearse against the disposable local database when you need an empty timeline.
+Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) for the shared demo. Use fictional reviewer names and simulated decisions. Anyone with team access can see the history. Rehearse against the disposable local database when you need an empty timeline.
 
 ## Review a case
 
@@ -49,7 +49,11 @@ python -m scripts.record_walkthrough --rehearse
 python -m scripts.record_walkthrough
 ```
 
-The recorder starts its own server and database. Keep the silent captioned WebM in the ignored build directory. With the recording checker installed, run `python -m scripts.check_walkthrough build/your-file.webm` with FFmpeg on PATH. Inspect the chapter sheet for clipping, legible dates, visible layers and both report formats. The duration check alone cannot verify these details.
+The recorder starts its own server and database. Keep the silent captioned WebM in the ignored build directory. For a video alone, run `python -m scripts.check_walkthrough build/your-file.webm` with FFmpeg on PATH.
+
+For the final submission use `python -m scripts.audit_demo build/walkthrough-YYYYMMDD-HHMMSS` with the actual recording directory. Keep `Demeter.webm`, `BR021.html` and `BR021.json` together. The audit reads the HTML in an offline browser with JavaScript disabled, checks it against the saved JSON and verifies public access to the login page and five manifests. Anonymous requests for the queue and report must return HTTP 401. Keep the team key and review files out of public links.
+
+The audit fully decodes the recording and refreshes `chapters.png` in that directory. Inspect the chapter sheet for clipping, legible dates, visible layers and both report formats. The duration check alone cannot verify these details.
 
 Run the five-case check before the expanded queue test. The checks below use a local server or a separate test bundle and leave the shared demo history untouched.
 

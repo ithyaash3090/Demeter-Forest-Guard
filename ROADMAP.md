@@ -161,7 +161,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P7-T3: Submission Audit** | `[P7-T3]` Verify `README.md`, `ROADMAP.md`, live URLs and Team Texperts (`HLT-EI-13`) metadata. | `[P7-T3]` Verify final demo recording, exported HTML/JSON samples and public access links. | `[P7-T3]` Verify AI assistance disclosure, model citations and benchmark accuracy. | `[P7-T3]` Verify external device access to hosted tiles, masks and Copernicus attribution. |
 | **P7-T4: Final Sign-Off** | `[P7-T4]` Tag release, confirm all 28 PRs/member across 7 phases and complete final submission. | `[P7-T4]` Confirm deployed frontend health check and sign off on demo readiness. | `[P7-T4]` Confirm final ML evaluation and dataset compliance sign-off. | `[P7-T4]` Confirm final geospatial pipeline and imagery attribution sign-off. |
 
-- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (2/4, production build and timed rehearsal) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (3/4, build, rehearsal and submission audit) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 

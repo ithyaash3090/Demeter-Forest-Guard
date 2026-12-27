@@ -126,7 +126,7 @@ With the five-site previews staged before the build and Chromium installed, run 
 
 ### Vercel team demo
 
-Open the [team sign-in](https://demeter-forest-guard-pranav.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
+Open the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
 Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for demo traffic. Each write transfers the complete SQLite file.
 
@@ -139,7 +139,7 @@ Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a
 Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.txt` for all deployed cases. Check the five walkthrough cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
-python -m scripts.check_review --url https://demeter-forest-guard-pranav.vercel.app --storage-state /path/to/session.json
+python -m scripts.check_review --url https://demeter-forest-guard.vercel.app --storage-state /path/to/session.json
 ```
 
 For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.

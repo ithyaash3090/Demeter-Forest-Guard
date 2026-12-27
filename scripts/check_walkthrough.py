@@ -36,7 +36,7 @@ def verify(video: Path, ffmpeg: str, sheet: Path) -> None:
     with video.open("rb") as handle:
         digest = hashlib.file_digest(handle, "sha256").hexdigest()
     print(f"Decoded {seconds:.2f}s | {progress['frame']} frames | SHA-256 {digest}")
-    print(f"Inspect {sheet} at seconds {CUES} for captions, images and exports.")
+    print(f"Sampled seconds {CUES} for captions, images and exports.")
 
 
 def main() -> None:
@@ -44,7 +44,9 @@ def main() -> None:
     parser.add_argument("video", type=Path)
     parser.add_argument("--ffmpeg", default="ffmpeg", help="Path to an FFmpeg executable")
     args = parser.parse_args()
-    verify(args.video, args.ffmpeg, args.video.with_suffix(".chapters.png"))
+    sheet = args.video.with_suffix(".chapters.png")
+    verify(args.video, args.ffmpeg, sheet)
+    print(f"Inspect {sheet}")
 
 
 if __name__ == "__main__":
