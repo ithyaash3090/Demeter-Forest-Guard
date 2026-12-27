@@ -702,3 +702,28 @@ class SubmissionAuditReport(BaseModel):
     broken_links: list[str] = Field(default_factory=list)
     checks: list[SubmissionCheckItem] = Field(default_factory=list)
     all_passed: bool
+
+
+class ReleaseGateCheck(BaseModel):
+    """Single cross-phase backend verification gate in the final release sign-off."""
+
+    gate_id: str
+    phase: str
+    passed: bool
+    detail: str
+
+
+class FinalReleaseSignoffReport(BaseModel):
+    """Final release readiness & 28-task sign-off report returned by GET /api/pipeline/release-signoff."""
+
+    release_tag: str
+    contract_version: str
+    openapi_sha256: str
+    phases_completed_for_lead: int = Field(ge=0, le=7)
+    planned_tasks_per_member: int = Field(ge=0)
+    trigger_count: int = Field(ge=0)
+    total_gates: int = Field(ge=0)
+    passed_gates: int = Field(ge=0)
+    failed_gates: int = Field(ge=0)
+    all_signed_off: bool
+    gates: list[ReleaseGateCheck] = Field(default_factory=list)
