@@ -32,7 +32,7 @@ training, 49 validation and 53 test pairs and checks for photo leakage.
 
 ## Reproduce the run
 
-Use the [pinned archive](DATASET_PERMISSIONS.md) and a local Phase 3 evaluation.
+Use the [pinned archive](DATASET_PERMISSIONS.md) and a local Phase 3 evaluation (see [MODEL_CARD.md](MODEL_CARD.md) for the consolidated model card).
 To produce a report from an existing trusted checkpoint, run the first command.
 Skip it if the matching report already exists.
 
