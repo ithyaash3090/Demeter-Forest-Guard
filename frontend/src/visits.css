@@ -1,0 +1,319 @@
+.visit-link,
+.vactions a,
+.visits button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--pine);
+}
+.toolbar label {
+  margin-left: auto;
+}
+.visit-link,
+.vactions a {
+  background: var(--pine);
+  color: white;
+}
+.visits {
+  max-width: 1400px;
+  font-size: 14px;
+}
+.visit-link:hover,
+.vactions a:hover {
+  background: #276651;
+  color: white;
+}
+.vbar,
+.vactions,
+.vinputs,
+.vtabs,
+.visits h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.visits p {
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.visits h2 {
+  font-size: 18px;
+  letter-spacing: -0.45px;
+}
+.vgrid {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 22px;
+  align-items: start;
+}
+.vgrid > aside,
+.vgrid > section {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 20px;
+  border-radius: 16px;
+  min-width: 0;
+}
+.vinputs {
+  margin: 16px 0 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+.vinputs label {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+}
+.visits input:not([type="checkbox"]) {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  border: 1px solid #bdccc3;
+  border-radius: 8px;
+  padding: 10px;
+  margin-top: 6px;
+  font-weight: 450;
+}
+.vsearch {
+  display: block;
+  position: relative;
+  margin: 6px 0 12px;
+}
+.vsearch svg {
+  position: absolute;
+  top: 17px;
+  left: 10px;
+}
+.visits .vsearch input[type="search"] {
+  padding-left: 34px;
+}
+.vtabs {
+  gap: 2px;
+  background: #f2f5f2;
+  border-radius: 9px;
+  padding: 3px;
+}
+.vtabs button {
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 8px 5px;
+  flex: 1;
+  white-space: nowrap;
+}
+.vtabs button[aria-pressed="true"] {
+  background: var(--pine);
+  color: white;
+}
+.vmode .vtabs button {
+  padding-inline: 14px;
+}
+.visits button:hover {
+  background: #276651;
+  color: white;
+}
+.visits aside button:not([aria-pressed]) {
+  padding: 6px 0;
+  color: #18644c;
+  background: white;
+  border: none;
+  font-size: 13px;
+}
+.visits aside button:not([aria-pressed]):hover {
+  text-decoration: underline;
+}
+.vlist {
+  height: 340px;
+  overflow: auto;
+  margin: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.vlist label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid #edf1ee;
+  cursor: pointer;
+  font-weight: 600;
+}
+.vlist label:hover,
+.vlist label:has(:checked) {
+  background: #edf7ed;
+}
+.vlist input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--pine);
+}
+.vlist small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.vlist b {
+  margin-left: auto;
+  padding: 0 10px;
+}
+.vstats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  color: var(--muted);
+  font-size: 13px;
+  gap: 6px;
+}
+.vstats div {
+  padding: 14px;
+  background: #f4f6f3;
+  border-radius: 10px;
+}
+.vstats div:last-child {
+  background: #dcf3d7;
+  color: #155239;
+}
+.vstats strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(17px, 1.8vw, 27px);
+  letter-spacing: -0.6px;
+}
+.vstats div:nth-child(2) {
+  background: var(--pine);
+  color: white;
+}
+.vmode {
+  margin: 18px 0 12px;
+}
+.vmap {
+  height: clamp(300px, 40vh, 490px);
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.vmap > span {
+  position: absolute;
+  bottom: 25px;
+  left: 10px;
+  background: white;
+  padding: 5px;
+  z-index: 500;
+}
+.vpin {
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #115d47;
+  color: white;
+  font-weight: 750;
+  border: 2px solid white;
+  box-shadow: 0 2px 5px #0005;
+}
+.vpin.origin {
+  background: #ae4c1b;
+}
+.visits p + h2 {
+  margin-top: 22px;
+}
+.visits table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.visits :is(th, td) {
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.visits :is(th, td):last-child {
+  text-align: right;
+}
+@media (max-width: 940px) {
+  .vgrid {
+    grid-template-columns: 100%;
+  }
+  .vlist {
+    height: 200px;
+  }
+  .vinputs label {
+    flex: 1;
+  }
+  .visit-link {
+    margin-left: 0;
+  }
+}
+@media (max-width: 540px) {
+  .vgrid > aside,
+  .vgrid > section {
+    padding: 12px;
+  }
+  .vstats div {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .vstats strong {
+    font-size: 14px;
+  }
+  .visits table {
+    font-size: 11px;
+  }
+}
+@media print {
+  body:has(.visits) {
+    background: white;
+  }
+  body:has(.visits) .masthead,
+  .visits :is(aside, .vactions, .vmode, .vmap) {
+    display: none;
+  }
+  .visits,
+  .vgrid > section {
+    padding: 0;
+    border: none;
+  }
+  .vgrid {
+    display: block;
+  }
+  .vstats div:nth-child(n) {
+    color: black;
+    background: white;
+    border: 1px solid #bbb;
+  }
+  .visits tr {
+    break-inside: avoid;
+  }
+}
+.visit-notes {
+  display: none;
+}
+@media print {
+  .map-tip {
+    display: none;
+  }
+  .visit-notes {
+    display: block;
+    break-inside: avoid;
+    margin-top: 28px;
+  }
+  .visit-notes div {
+    height: 9mm;
+    border-bottom: 1px solid #bbb;
+  }
+}

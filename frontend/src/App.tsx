@@ -76,6 +76,7 @@ export function App() {
             </select>
           </label>
           {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
+          <a className="visit-link" href="?visits" target="_blank" rel="noopener">Plan field visits ↗</a>
           <button type="button" className="analytics-toggle" aria-expanded={analytics} onClick={() => {
             if (!analytics) setQueueAttempt(n => n + 1);
             setAnalytics(!analytics);

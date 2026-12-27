@@ -13,6 +13,7 @@ export function indexedGroups(payload: unknown): Groups {
 }
 
 export function snapshot(payload: unknown) {
+  const escalated: SiteId[] = [];
   const data: MonitoringRow[] = [];
   const groups: Groups = { ranked: [], needs_clearer_imagery: [], open_review: [] };
   if (!payload || typeof payload !== "object") throw new Error("Invalid queue response");
@@ -27,10 +28,11 @@ export function snapshot(payload: unknown) {
       if (seen.has(id) || row.queue_state !== state) throw new Error("Ambiguous case placement");
       seen.add(id);
       groups[state].push(id);
+      if (row.latest_decision?.action === "escalate") escalated.push(id);
       data.push(monitoringRow(id, state, row));
     }
   }
-  return { groups, data };
+  return { groups, data, escalated };
 }
 
 export function useQueues(attempt = 0) {
@@ -58,5 +60,5 @@ export function useQueues(attempt = 0) {
     return () => controller.abort();
   }, [attempt]);
 
-  return { groups: result?.groups, data: result?.data, offline };
+  return { groups: result?.groups, data: result?.data, escalated: result?.escalated ?? [], sample: !result, offline };
 }
