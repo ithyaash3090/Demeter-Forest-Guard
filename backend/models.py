@@ -416,3 +416,55 @@ class RuntimeDiagnosticsResponse(BaseModel):
     db_size_bytes: int
     total_cases: int
     queue_counts: dict[str, int]
+
+
+class DecisionChainLink(BaseModel):
+    """Cryptographic hash link over a single append-only reviewer decision."""
+
+    decision_id: int = Field(ge=1)
+    action: DecisionAction
+    reviewer: str
+    reason: str
+    evidence_version: int = Field(ge=1)
+    created_at: str
+    previous_sha256: str
+    entry_sha256: str
+
+
+class CaseLedgerIntegrityResponse(BaseModel):
+    """Tamper-evident audit ledger state for one case returned by GET /api/cases/{id}/ledger."""
+
+    case_id: str
+    evidence_version: int = Field(ge=1)
+    snapshot_verified: bool
+    append_only_triggers: list[str]
+    triggers_verified: bool
+    decision_count: int = Field(ge=0)
+    chain_head_sha256: str
+    export_sha256: str
+    benchmark_sha256: str
+    sites_index_aligned: bool
+    links: list[DecisionChainLink]
+    manifest_recorded_at: str | None = None
+
+
+class FiveCaseManifestEntry(BaseModel):
+    """Per-case digest entry in a verified five-case handover bundle."""
+
+    case_id: str
+    queue_state: QueueState
+    decision_count: int = Field(ge=0)
+    chain_head_sha256: str
+    json_sha256: str
+    html_sha256: str
+    verified: bool
+
+
+class HandoverManifestBundleResponse(BaseModel):
+    """Reproducible five-case handover bundle returned by GET /api/pipeline/handover-bundle."""
+
+    contract_version: str
+    generated_at: str
+    benchmark_sha256: str
+    all_verified: bool
+    cases: list[FiveCaseManifestEntry]

@@ -111,8 +111,39 @@ BEGIN
     SELECT RAISE(ABORT, 'evidence_snapshots table is immutable; updates are not permitted');
 END;
 
+CREATE TRIGGER IF NOT EXISTS prevent_snapshot_delete
+BEFORE DELETE ON evidence_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'evidence_snapshots table is immutable; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS handover_manifests (
+    manifest_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    evidence_version INTEGER NOT NULL,
+    decision_count INTEGER NOT NULL,
+    chain_head_sha256 TEXT NOT NULL,
+    export_sha256 TEXT NOT NULL,
+    benchmark_sha256 TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (case_id, evidence_version, decision_count, chain_head_sha256)
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_manifest_update
+BEFORE UPDATE ON handover_manifests
+BEGIN
+    SELECT RAISE(ABORT, 'handover_manifests table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_manifest_delete
+BEFORE DELETE ON handover_manifests
+BEGIN
+    SELECT RAISE(ABORT, 'handover_manifests table is append-only; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
 CREATE INDEX IF NOT EXISTS idx_decisions_case_id ON decisions (case_id, decision_id ASC);
 CREATE INDEX IF NOT EXISTS idx_snapshots_case_id ON evidence_snapshots (case_id, evidence_version ASC);
+CREATE INDEX IF NOT EXISTS idx_handover_manifests_case_id ON handover_manifests (case_id, manifest_id ASC);

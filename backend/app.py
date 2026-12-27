@@ -22,6 +22,7 @@ from .db import (
 from .diagnostics import configure_cors, get_live_runtime_diagnostics
 from .error_handlers import register_error_handlers
 from .exports import build_case_export, render_case_handover_html
+from .ledger import build_five_case_handover_bundle, record_and_verify_case_ledger
 from .models import (
     AlertClusterSummary,
     AlertGroupRequest,
@@ -29,6 +30,7 @@ from .models import (
     CaseDetailResponse,
     CaseExportResponse,
     CaseIngestRequest,
+    CaseLedgerIntegrityResponse,
     CasesListResponse,
     DecisionAuditHistoryResponse,
     DecisionCreateRequest,
@@ -36,6 +38,7 @@ from .models import (
     FiveCasesReadinessResponse,
     FiveCaseStatusItem,
     FrozenApiContractResponse,
+    HandoverManifestBundleResponse,
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
 )
@@ -181,6 +184,21 @@ def create_app(
             ready=all(item.queue_matches and item.export_ready for item in items),
             cases=items,
         )
+
+    @app.get("/api/pipeline/handover-bundle", response_model=HandoverManifestBundleResponse)
+    def get_handover_bundle() -> HandoverManifestBundleResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            return build_five_case_handover_bundle(conn)
+
+    @app.get("/api/cases/{case_id}/ledger", response_model=CaseLedgerIntegrityResponse)
+    def get_case_ledger(case_id: str) -> CaseLedgerIntegrityResponse:
+        db = _ensure_initialized(app)
+        with get_connection(db) as conn:
+            ledger = record_and_verify_case_ledger(conn, case_id, persist_manifest=True)
+        if ledger is None:
+            raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found.")
+        return ledger
 
     @app.get("/api/cases/{case_id}", response_model=CaseDetailResponse)
     def get_case(case_id: str) -> CaseDetailResponse:
