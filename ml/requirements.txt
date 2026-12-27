@@ -1,0 +1,11 @@
+# Pinned ML and evaluation dependencies for Demeter - Forest Guard
+numpy==2.5.5
+pillow==12.1.0
+PyYAML==6.0.3
+rasterio==1.5.2
+requests==2.34.2
+scikit-learn==1.9.0
+scipy==1.18.1
+torch==2.9.1
+torchvision==0.24.1
+tqdm==4.67.1
