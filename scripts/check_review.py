@@ -1,4 +1,4 @@
-"""Check the production review UI against FastAPI using disposable SQLite storage."""
+"""Check the production review UI locally or inspect a hosted demo without saving decisions."""
 
 from __future__ import annotations
 
@@ -13,9 +13,10 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import uvicorn
-from playwright.sync_api import Locator, Page, expect, sync_playwright
+from playwright.sync_api import Browser, Locator, Page, Route, expect, sync_playwright
 
 from scripts.serve_review import DIST, ROOT, review_app
 
@@ -89,12 +90,18 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
             assert overlay.bounding_box() == rgb.bounding_box(), (case_id, frame["role"], label)
 
 
-def check_sites(page: Page, require_images: bool) -> None:
+def check_sites(page: Page, require_images: bool, *, require_empty_history: bool = True) -> None:
     sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf-8"))
     expect(page.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
     for case_id, state in CASES.items():
         case = get_case(page, case_id)
-        assert case["queue_state"] == state and not case["decisions"], case_id
+        assert case["queue_state"] == state, case_id
+        if require_empty_history:
+            assert not case["decisions"], case_id
+        else:
+            response = page.request.get(f"/api/cases/{case_id}/export")
+            expect(response).to_be_ok()
+            assert response.json()["decision_history"] == case["decisions"], case_id
         page.get_by_role("combobox", name="Site").select_option(case_id)
         queue = page.get_by_role("region", name=QUEUES[state], exact=True)
         expect(queue.locator('[aria-pressed="true"]')).to_have_accessible_name(
@@ -124,7 +131,8 @@ def check_sites(page: Page, require_images: bool) -> None:
         modal = page.get_by_role("dialog", name="Handover report")
         modal.get_by_role("button", name="JSON", exact=True).click()
         report = json.loads(modal.locator("pre").inner_text())
-        assert report["case"]["case_id"] == case_id and not report["decision_history"]
+        assert report["case"]["case_id"] == case_id
+        assert report["decision_history"] == case["decisions"], case_id
         assert report["case"]["frames"] == case["frames"]
         modal.get_by_role("button", name="Close report").click()
         expect(modal).to_have_count(0)
@@ -352,12 +360,58 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     print("PASS keyboard only | site, evidence, save, download and focus restoration at 320px")
 
 
+def check_hosted(browser: Browser, url: str, storage_state: Path | None) -> None:
+    with browser.new_context(
+        base_url=url,
+        storage_state=storage_state,
+        service_workers="block",
+        viewport={"width": 390, "height": 844},
+    ) as context:
+        # The hosted verification only needs same-origin assets and never saves decisions.
+        origin = urlsplit(url)[:2]
+
+        def read_only(route: Route) -> None:
+            if urlsplit(route.request.url)[:2] == origin and route.request.method in {"GET", "HEAD"}:
+                route.continue_()
+            else:
+                route.abort()
+
+        context.route("**/*", read_only)
+        page = context.new_page()
+        page.set_default_timeout(10000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        response = page.goto("/", wait_until="domcontentloaded")
+        assert response and response.ok, "The hosted frontend did not return a successful response"
+        expect(page.get_by_role("heading", name="Forest alert review")).to_be_visible()
+        check_sites(page, require_images=True, require_empty_history=False)
+        assert not errors, errors
+        print("PASS hosted UI | five cases, report previews and aligned imagery layers at phone width")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-images", action="store_true", help="Also verify the staged RGB and mask files")
+    parser.add_argument("--url", help="Team demo origin for a read-only check of all five hosted cases")
+    parser.add_argument("--storage-state", type=Path, help="Local Playwright session state for the team host")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Checks require Python assertions. Remove -O or PYTHONOPTIMIZE.")
+    if args.storage_state and not args.url:
+        parser.error("--storage-state requires --url")
+    if args.url:
+        parsed = urlsplit(args.url)
+        if (parsed.scheme not in {"https", "http"} or not parsed.hostname
+                or parsed.username is not None or parsed.path not in {"", "/"}
+                or parsed.query or parsed.fragment):
+            parser.error("--url must be an HTTP(S) origin without credentials or a path")
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            try:
+                check_hosted(browser, args.url, args.storage_state)
+            finally:
+                browser.close()
+        return
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:

@@ -100,7 +100,13 @@ For a team host, mount persistent storage and put access control in front of the
 
 With the five-site previews staged before the build and Chromium installed, run `python -m scripts.record_walkthrough --rehearse`. Then run `python -m scripts.record_walkthrough` to record a silent, captioned, five-minute WebM in `build/`. Both commands start an isolated server, use a fresh browser session and write only to a temporary review database. The recording follows the [five-minute demo](ROADMAP.md#five-minute-demo) and uses the benchmark bundled with the API export. The historical Tumucumaque statement is limited to the local Hansen Global Forest Change loss-year tile through 2024. Keep recordings outside Git.
 
-The browser and API tests exercise local builds. Before hosted sign-off, reopen the deployed URL in a clean browser and repeat the five-site, keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that the original decisions are still there.
+Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context.
+
+```sh
+python -m scripts.check_review --url https://your-team-demo.example
+```
+
+For a host behind sign-in, pass `--storage-state` with a local Playwright session-state file. Keep that file outside the checkout. The hosted check uses same-origin read requests, so it can run against an existing review history. For hosted sign-off, also repeat the keyboard, save, reload and export checks on a dedicated demo database. Restart the host and verify that both saved decisions are still there.
 
 ## Local Dataset Setup (For All Teammates)
 
