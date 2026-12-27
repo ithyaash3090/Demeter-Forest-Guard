@@ -60,7 +60,7 @@ export function CaseDetail({ selected, placement, record, children }: Props) {
         ))}
       </details>
       {children}
-      {aligned && <FieldKit key={selected} site={site} />}
+      {aligned && <FieldKit key={`field-kit-${selected}`} site={site} />}
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}

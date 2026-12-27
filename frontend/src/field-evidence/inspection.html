@@ -14,7 +14,7 @@ img{max-width:100%;max-height:14rem}p{overflow-wrap:anywhere}output{display:bloc
 </style>
 <body>
 <strong>DEMETER / FIELD LOG</strong>
-<h1 id="heading"></h1>
+<h1 id="heading">Field inspection</h1>
 <p>Sample site · local observations only. Photos may contain location metadata. Nothing is uploaded.</p>
 <form id="visit">
 <label>Observation<select required id="finding">
@@ -25,7 +25,7 @@ img{max-width:100%;max-height:14rem}p{overflow-wrap:anywhere}output{display:bloc
 <img alt="Selected photograph" id="preview" hidden>
 <button type="button" id="locate">Capture GPS position</button><output id="position">GPS optional</output>
 <button type="submit" id="save">Save inspection locally</button>
-<output id="status" role="status"></output>
+<output id="status"></output>
 </form>
 <h2>Inspections in this browser</h2>
 <p>Use the same browser and file to reopen saved entries. Export a JSON copy for safekeeping.</p>
@@ -115,7 +115,7 @@ async function change(operation) {
 }
 database.then(db => {
   const request = db.transaction("visits").objectStore("visits").index("site").getAll(site.case_id);
-  request.onsuccess = () => request.result.forEach(row => display(row,true));
+  request.onsuccess = () => request.result.forEach(row => { display(row,true); });
   request.onerror = () => message("Could not load previous inspections.");
 }).catch(() => message("Local storage unavailable. Export each inspection immediately."));
 el("visit").onsubmit = async event => {

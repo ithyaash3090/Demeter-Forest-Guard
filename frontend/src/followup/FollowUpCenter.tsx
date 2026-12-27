@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { readSignal } from "../caseApi";
 import type { SiteId } from "../sites";
 import { calendar, localDay, type Reminder, schedule } from "./schedule";
 import "./followup.css";
@@ -29,7 +30,7 @@ export function FollowUpCenter({ onSelect }: { onSelect: (site: SiteId) => void 
         setStatus("Reading latest decisions…");
         setRows([]);
         const response = await fetch("/api/cases", {
-          cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+          cache: "no-store", signal: readSignal(controller.signal, attempt),
         });
         if (!response.ok) throw new Error();
         const items = schedule(await response.json()).map(savedDate);
