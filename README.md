@@ -259,6 +259,10 @@ The [v1 release record](ml/forest_change_v1.json) pins the Siamese U-Net checkpo
 | RGB difference | 0.16 | 0.115753 | 0.203405 | 0.211739 | 0.207488 | 0.019382 |
 | Siamese U-Net | 0.17 | 0.164904 | 0.345800 | 0.239677 | 0.283121 | 0.010598 |
 
+The [v2 experiment](ml/V2_BENCHMARK.md) improved precision but missed more
+small changes and reduced held-out F1 to 0.276943. The table above and saved
+handovers retain the frozen v1 benchmark.
+
 Use the original P3-T4 weights and evaluation JSON, the [P4-T2 CPU profile](https://github.com/ithyaash3090/Demeter-Forest-Guard/pull/59) for both models, and the [pinned Forest-Change archive](ml/DATASET_PERMISSIONS.md). The archive and weights stay local. Preserve the original evaluation bytes, including line endings. Retraining or reformatting the JSON can change a digest.
 
 ```sh

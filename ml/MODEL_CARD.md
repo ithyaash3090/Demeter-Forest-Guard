@@ -32,6 +32,12 @@ Measured on an Intel Core i7-14700HX (Python 3.11.9, NumPy 2.4.6, PyTorch 2.6.0,
 
 - **Operational takeaway:** The Siamese U-Net produced fewer false-positive pixels than RGB difference, but missed 212,042 of 278,900 labeled change pixels and produced 3 test pairs with zero overlap with the label. Reviewers should inspect missed changes even when the predicted change area is small.
 
+### V2 candidate decision
+
+The [paired v2 evaluation](V2_BENCHMARK.md) recorded higher precision but
+lower held-out recall and F1. Twelve pairs had zero overlap and the CPU
+replay differed on 23 pixels. Keep v1 for the benchmark in handovers.
+
 ## 3. Dataset License Boundaries & Citations
 
 | Source | License / Terms | Usage & Separation Boundary |

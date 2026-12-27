@@ -280,6 +280,7 @@ def compute_siamese_change_map(
     valid_mask: BoolMask | None = None,
     device: Literal["auto", "cpu", "cuda"] = "auto",
     pretrained_encoder: bool = False,
+    tta_views: Literal[1, 2, 4, 8] = 1,
     model_version: str | None = None,
     threshold_selected_on: ThresholdSelectionSource = "baseline_heuristic",
     threshold_selection_criterion: str | None = None,
@@ -312,13 +313,20 @@ def compute_siamese_change_map(
     net.eval()
     before_t = _rgb_grid_to_tensor(before, resolved_device)
     after_t = _rgb_grid_to_tensor(after, resolved_device)
+    version = model_version or getattr(net, "model_version", None)
     with torch.no_grad():
-        scores_t = net.predict_raw_score_map(before_t, after_t)
+        if tta_views == 1:
+            scores_t = net.predict_raw_score_map(before_t, after_t)
+        else:
+            from ml.postprocess import view_scores
+
+            scores_t = view_scores(net, before_t, after_t, (tta_views,))[tta_views]
+            version = (version or MODEL_VERSIONS["siamese_unet_resnet34"]) + f"-tta{tta_views}"
     raw_scores = scores_t[0, 0].detach().cpu().tolist()
 
     provenance = build_inference_provenance(
         model_name="siamese_unet_resnet34",
-        model_version=model_version or getattr(net, "model_version", None),
+        model_version=version,
         checkpoint_path=checkpoint_path,
         decision_threshold=decision_threshold,
         threshold_selected_on=threshold_selected_on,
@@ -403,6 +411,7 @@ def compare_change_maps(
     checkpoint_path: str | Path | None = None,
     device: Literal["auto", "cpu", "cuda"] = "auto",
     pretrained_encoder: bool = False,
+    tta_views: Literal[1, 2, 4, 8] = 1,
     fallback_to_rgb: bool = True,
     rgb_model_version: str | None = None,
     siamese_model_version: str | None = None,
@@ -432,6 +441,7 @@ def compare_change_maps(
             valid_mask=valid_mask,
             device=device,
             pretrained_encoder=pretrained_encoder,
+            tta_views=tta_views,
             model_version=siamese_model_version,
             threshold_selected_on=threshold_selected_on,
             threshold_selection_criterion=threshold_selection_criterion,

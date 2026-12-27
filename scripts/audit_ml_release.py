@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import List, Tuple
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from ml.audit_v2 import audit as audit_candidate
 from ml.release import check_evaluation, load_release
 from scripts.verify_handover import checked_reference
 
@@ -131,6 +133,10 @@ def run_audit(repo_root: Path) -> Tuple[bool, List[str]]:
     errors: List[str] = []
     errors.extend(check_requirements_alignment(repo_root))
     errors.extend(check_docs_and_benchmarks(repo_root))
+    try:
+        audit_candidate(json.loads((repo_root / "ml/forest_change_v2.json").read_bytes()))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        errors.append(f"Invalid v2 candidate evidence: {exc}")
     return (len(errors) == 0, errors)
 
 
