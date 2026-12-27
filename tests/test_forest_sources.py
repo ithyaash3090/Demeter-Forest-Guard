@@ -30,7 +30,9 @@ class ForestTests(unittest.TestCase):
     def test_export_masks_each_date_and_joint_support(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
+
         import rasterio
+
         from imagery.forest_indices import export_indices
 
         grid = {
@@ -63,3 +65,60 @@ class ForestTests(unittest.TestCase):
                 None,
                 2,
             )
+
+    def test_audit_rejects_shifted_or_wrong_scene_before_scoring(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        import rasterio
+
+        from imagery.forest_indices import optical_arrays
+
+        frames = [
+            {"role": role, "stac_id": "source-" + role, "acquired": "2025-01-01"}
+            for role in "ABC"
+        ]
+        site = {"frames": frames}
+        transform = rasterio.Affine(10, 0, 500000, 0, -10, 9000000)
+        crs = "EPSG:32720"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "A"
+            folder.mkdir()
+            item = {
+                "id": "source-A",
+                "properties": {
+                    "datetime": "2025-01-01T12:00:00Z",
+                    "earthsearch:boa_offset_applied": True,
+                },
+                "assets": {"nir": {"href": "fixture-nir"}},
+            }
+            (folder / "item.json").write_text(json.dumps(item))
+            for grid, scene, source in [
+                (
+                    rasterio.Affine(10, 0, 500010, 0, -10, 9000000),
+                    "source-A",
+                    "fixture-nir",
+                ),
+                (transform, "source-B", "fixture-nir"),
+                (transform, "source-A", "wrong-band"),
+            ]:
+                with self.subTest(grid=grid, scene=scene, source=source):
+                    with rasterio.open(
+                        folder / "nir.tif",
+                        "w",
+                        driver="GTiff",
+                        width=2,
+                        height=2,
+                        count=1,
+                        dtype="uint16",
+                        crs=crs,
+                        transform=grid,
+                    ) as dst:
+                        dst.write(np.ones((2, 2), dtype="uint16"), 1)
+                        dst.update_tags(scene=scene, source=source)
+                    with self.assertRaisesRegex(
+                        ValueError, "Misregistered fixture A nir"
+                    ):
+                        optical_arrays("fixture", site, root, root, transform, crs, 2)

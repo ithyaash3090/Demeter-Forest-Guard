@@ -1,5 +1,7 @@
 # Demeter - Forest Guard
 
+[Local forest-loss research desk and reproducibility guide](FOREST_REVIEW.md) · [Brazil release tracker](https://github.com/ithyaash3090/Demeter-Forest-Guard/issues/166)
+
 **Forest-cover alert triage** · HyperLearningTech Winter Hackathon ’26
 
 ## Project & Team Identity
