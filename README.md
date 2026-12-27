@@ -50,23 +50,42 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The map and review queue open together. Select a pin or queue row to inspect imagery and record a decision. **All sites** returns to the overview without clearing your filters. A link such as `/?case=BR051` opens a case directly. Expand **Source details** for scene IDs and alert reports or **Evidence quality and priority** for the score breakdown. The Leaflet basemap uses online OpenStreetMap tiles. If the queue service fails, a site menu offers access to the local image index without assigning ranks.
+Open the local URL printed by Vite. The map and review queue open together. Select a pin or queue row to inspect imagery and record a decision. **All sites** returns to the overview without clearing your filters. A link such as `/?case=BR051` opens a case directly. Choose **View predicted change** for the comparison overlay. Expand **Source details** for scene IDs and simulated alert reports. The Leaflet basemap uses online OpenStreetMap tiles. If the queue service fails, a site menu offers access to the local image index without assigning ranks.
 
-The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The queue uses simulated alerts for review practice. They do not establish field outcomes.
+The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The API supplies simulated alerts for review practice. The display groups indexed sites using the detector masks, without seeded priority points. They do not establish field outcomes.
 
 From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to reproduce the frontend checks. Use `npm run preview` to open the production build locally.
 
-The Phase 1 UI uses the API queue states `ranked`, `needs_clearer_imagery` and `open_review`. The case panel uses the report fields `case_id`, `version`, `source`, `source_id`, `alert_date` and `frames`. Each frame shows its `acquired` date and `stac_id`. Source details distinguish the simulated alert record from the Sentinel-2 imagery. Xingu and Tumucumaque have no independent alert date in these samples. The live service supplies simulated alert dates for these two sites.
+The original demo API retains the queue states `ranked`, `needs_clearer_imagery` and `open_review`. The case panel uses the report fields `case_id`, `version`, `source`, `source_id`, `alert_date` and `frames`. Each frame shows its `acquired` date and `stac_id`. Source details distinguish the simulated alert record from the Sentinel-2 imagery. Xingu and Tumucumaque have no independent alert date in these samples. The live service supplies simulated alert dates for these two sites.
 
 Server handovers include a separate `benchmark` section from the [Phase 3 held-out results](backend/forest_change_benchmark.json). It compares RGB difference and Siamese U-Net on 53 Forest-Change test pairs. Both HTML renderers show the five pixel metrics and validation-selected thresholds. JSON also records model provenance and the checkpoint digest. These results cannot establish accuracy in Brazil or calibrate an individual alert. The benchmark thresholds apply to Platt-calibrated outputs and do not change the raw RGB preview threshold.
 
-Choose **Preview report** under Decision history. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
+Open **Simulated review and exports**, then choose **Preview report** under Decision history. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
+
+### Reproduce the trained predictions
+
+The review UI uses the [multiscale gradient boosting detector](ml/CPU_MULTISCALE.md). It compares the displayed RGB images at A and B, then A and C. A flag means predicted visual change. Differences in crops, lighting, season and processing can affect results. Local forest loss labels are unavailable. The separately benchmarked Siamese U-Net weights are absent from this release.
+
+After staging all 102 sites, use a separate virtual environment for the pinned CPU dependencies. Keep the [approved archive](ml/DATASET_PERMISSIONS.md) and trusted local model files outside Git. From the repository root run
+
+```sh
+python -m pip install -r ml/requirements-cpu.txt rasterio==1.5.2
+python -m ml.cpu_multiscale train datasets/Forest-Change/Forest-Change-dataset.zip
+python -m scripts.predict_sites
+npm --prefix frontend run build
+```
+
+The trainer checks the archive hash, fits on 232 pairs and selects a threshold on 49 validation pairs. The release run reproduced 0.3069. The 53 test pairs stay separate. The scorer excludes pixels when either date has invalid Sentinel-2 scene classes anywhere in the largest 49 × 49 feature window. The 97 extra sites require the binary validity files produced by `scripts.stage_brazil`. The five primary sites are checked against their original RGB and SCL rasters.
+
+The build contains precomputed masks and a model index. Re-run prediction after staging any imagery changes. Vercel staging checks input hashes, evidence versions, scene IDs, mask bytes and recounted pixels. Only model results are published, never the joblib file. **Model details** offers a per-case JSON download with the exact counts, model and input digests, scene IDs and threshold. Historical API reviews and their benchmark exports remain separate. If the model index is missing or invalid, the queue stays open for manual review and only the RGB fallback is available.
+
+The three display groups use the original flags. Below 70% usable A/B coverage or 70% visibility of those flags at C, the site needs clearer imagery. Otherwise a nonempty mask gives **Change flagged**, and an empty mask leaves **Open review**. Neither case is automatically dismissed. Case order within a group follows the site index.
 
 ### Explore all 102 sites
 
 The map combines BR001–BR100 with Xingu and Tumucumaque. Select a numbered marker to zoom into nearby sites. A number counts sites in the current view. It has no effect on the source reports or the ranking. Use **Find a case** to jump to an ID. Each case has three dated observations, a decision history and HTML and JSON handovers.
 
-The original five scenarios retain their simulated reviews and metrics. The other 97 use measured RGB change counts from the July 2023, 2024 and 2025 Sentinel-2 previews. Their simulated report dates are one day after B. A zero initial mask leaves a case open. A positive mask with sufficient visibility can be ranked. These observations have no field labels or calibrated probability of forest loss. Protected-area and fire context are unavailable for these extra tiles.
+In the separate demo API, the original five scenarios retain their simulated reviews and metrics. The other 97 use measured RGB change counts from the July 2023, 2024 and 2025 Sentinel-2 previews. Their simulated report dates are one day after B. A zero initial mask leaves a case open. A positive mask with sufficient visibility can be ranked. These observations have no field labels or calibrated probability of forest loss. Protected-area and fire context are unavailable for these extra tiles.
 
 For the full build, first stage the five primary cases as below. Then use the complete Sentinel-2 archive with all 300 RGB, 10 m and SCL files. From the repository root run
 
@@ -90,13 +109,13 @@ python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 
 Use `--site BR051` to stage just one site or `--rgb-only` for the preview images alone. Vite serves the ignored `frontend/public/evidence/` directory and proxies `/api` to FastAPI on port 8000. Stage before building a local demo. Vite copies public files into the build, so check data permissions before sharing it.
 
-Select a date with the arrow keys. **Usable tile** and **Cloud cover** refer to that acquisition. The API reports seeded examples for A/B coverage, visible flagged pixels at C and persistence. Read the source and evidence version alongside those numbers.
+Select a date with the arrow keys. Expand **Image quality and RGB layers**. **Usable tile** and **Cloud cover** refer to that acquisition. The API reports seeded examples for A/B coverage, visible flagged pixels at C and persistence. Read the source and evidence version alongside those numbers.
 
 The cloud mask follows the [imagery classification policy](imagery/previews.py). The heatmap and outline use the [raw RGB difference baseline](ml/rgb_diff.py) against A, excluding unusable pixels on either date. The outline uses the detector’s default 0.5 threshold. A fire layer appears on C only when the existing [Global Forest Watch VIIRS sample](https://data.globalforestwatch.org/) for Pará in Q4 2026 includes points inside the tile from B through C. Missing detections in this limited sample cannot establish an absence of fire. Keep the underlying source terms and attribution with the imagery and fire data.
 
 ### Trace a change through all three dates
 
-Stage the previews with overlays enabled, then select **C · Follow-up**. The three-date RGB comparison follows only pixels flagged at B against A. Toggle the layers to locate pixels that still meet the threshold, those now below it and those that cannot be assessed at C. Changes first seen at C appear in the ordinary heatmap only.
+Stage the previews with overlays enabled, then select **C · Follow-up**. Expand **RGB baseline comparison**. The three-date RGB comparison follows only pixels flagged at B against A. Toggle the layers to locate pixels that still meet the threshold, those now below it and those that cannot be assessed at C. Changes first seen at C appear in the ordinary heatmap only.
 
 Coverage divides visible flags by all original flags. Persistence divides flags still above threshold by visible flags. If none are visible, persistence is unavailable. Below 70% usable A/B coverage or 70% visibility of the original flags, wait for clearer imagery. An empty initial mask with sufficient A/B coverage leaves the case open. For the original five scenarios these preview measurements remain separate from the simulated API scores. For the 97 additional sites the API verifies the raw counts and uses them in triage.
 
@@ -112,7 +131,7 @@ python -m scripts.check_review
 
 The check serves the production build and FastAPI together on a temporary loopback port. It uses a new SQLite database and blocks external map tiles. It checks queue placement, source alerts, acquisition metadata, priority and report identity across BR051, BR012, Xingu, BR021 (FG-02) and Tumucumaque. The check then saves two simulated reviews on BR021, reloads the page and compares the timeline with both API receipts and the original evidence. Only the site identifier is kept in the URL. On a phone-sized viewport, the walkthrough downloads both files and checks the case and decision IDs, action, reviewer, reason, notes, timestamp and evidence version against the screen. It also checks the FastAPI HTML response and runs `python -m backend.exports` against the disposable database, reading both CLI files back before cleanup. A mismatch between supplied API frames and the site index pauses review and export.
 
-For keyboard review, press **Tab** to reach search. Type a site ID and press **Enter** when a single case matches. Press **Tab** to reach the acquisition dates. Use arrow keys on acquisition dates, **Space** on layers, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
+For keyboard review, press **Tab** to reach search. Type a site ID and press **Enter** when a single case matches. Press **Tab** to reach the acquisition dates. Use arrow keys on dates and **Space** on layers. Use **Enter** to expand **Simulated review and exports**, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
 
 For a visual asset check, stage the previews **before** building and run `python -m scripts.check_review --require-images`. This checks decoded RGB images and aligned overlays at all 15 dates, including the clouded Xingu follow-up where change layers must be unavailable.
 
@@ -135,7 +154,7 @@ Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a
 1. On a new Vercel project, connect a private Blob store to Production and set a random `DEMETER_TEAM_KEY` as a sensitive variable. Keep keys and session files outside the repository.
 2. Only for an empty store, supply its `BLOB_READ_WRITE_TOKEN` in a trusted local environment and run `python -m backend.review_store`. This creates and verifies a fresh SQLite snapshot with overwrite disabled. Remove the token from the local environment afterwards.
    For an existing five-case store, run `python -m backend.review_store --expand /private/path/before-expansion.sqlite3` with the store token available. Use a new backup path outside the checkout. The migration checks SQLite integrity and decision history before its conditional write. A concurrent save requires a fresh attempt.
-3. Stage the [full archive](#explore-all-102-sites) and the approved previews and build the frontend as described above. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
+3. Stage the [full archive](#explore-all-102-sites) and the approved previews. [Generate the trained predictions](#reproduce-the-trained-predictions) before building the frontend. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
 4. Link the staging directory with `vercel link --cwd build/vercel-release` and run `vercel deploy --cwd build/vercel-release --prod`. Use a fresh staging directory on subsequent releases. Deploying only `frontend/` would omit the API.
 
 Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.txt` for all deployed cases. Check the five walkthrough cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.

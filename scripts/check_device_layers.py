@@ -166,6 +166,9 @@ def capture(page, origin, site, index, source, output):
         expect(rgb).to_have_attribute("src", prefix + frame["layers"]["image"])
         rgb.evaluate("node => node.decode()")
         expect(rgb).to_be_visible()
+        panel.locator(".image-tools summary").click()
+        if frame["role"] == "C":
+            panel.locator(".rgb-tools summary").click()
         for kind in ("cloud", "outline", "heatmap", "fire"):
             if kind not in frame["layers"]:
                 control = panel.get_by_role("checkbox", name=re.compile("^" + LABELS[kind]))

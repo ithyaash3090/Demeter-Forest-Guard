@@ -6,15 +6,15 @@ Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) for th
 
 1. Choose a pin or queue row. For keyboard review, Tab to the search field and type a site ID. Press Enter on a unique match or focus a queue row and press Enter. Tab moves to the acquisition controls.
 2. Confirm the case ID and evidence version. Expand **Source details** for satellite scene IDs. Compare the reported alert date with the acquisition dates. One case can contain several reports.
-3. Compare the same landmark in A, B and C. Use the arrow keys to switch dates and Space to toggle a layer. Hide the heatmap to check the original image. A bright patch identifies an RGB difference. It gives no probability of logging.
-4. Expand **Evidence quality and priority**. Check coverage before interpreting persistence. If 100 pixels were flagged and only 60 are visible in C, then 54 persistent pixels give 90% persistence but only 60% coverage. The case needs clearer imagery. An empty initial mask leaves the case open. The RGB preview counts and the seeded API metrics are separate examples.
-5. Read the priority breakdown. Missing context can reduce the available points. For example, 71 of 90 available points scales to 78.9 of 100. Missing visibility can block ranking altogether. Leave unavailable confidence unknown.
-6. Enter a reviewer, action and reason. Notes are optional. Save once, then verify the new history entry before changing sites. Switching sites can discard unsaved form values.
+3. Choose **View predicted change** to see B overlaid with orange flags. Switch to C and turn on **Show predicted change** to compare C against A. Only pixels originally flagged at B and still visible at C count toward persistence.
+4. Expand **Model details** to download counts and provenance. A flag can reflect seasonal colour change. The detector has no field-verified Brazilian accuracy or case confidence. An empty mask leaves the case open.
+5. **Image quality and RGB layers** contains Sentinel-2 classification measurements and the independent RGB baseline. Cloud cover and usable area describe the image. **RGB baseline comparison** uses a separate raw threshold.
+6. For practice, expand **Simulated review and exports**. Enter a reviewer, action and reason. Notes are optional. Save once, then verify the new history entry before changing sites. Switching sites can discard unsaved form values.
 7. Open **Preview report**. Compare HTML and JSON against the timeline, including prior entries, timestamps, reasons and evidence versions. Download both formats. Close and reopen the preview after another save to refresh the snapshot.
 
 ## Find a case without losing your place
 
-Type a site ID, label or title in **Find a case**. Use the filter beside search to narrow the matches by queue. Scroll within the results to see later cases. Rank numbers keep their original positions. If you see **Selection outside results**, your selected case and draft are still open. **Clear filters** restores the list and returns focus to the search field.
+Type a site ID, label or title in **Find a case**. Use the filter beside search to narrow the matches by queue. Scroll within the results to see later cases. The list groups cases by predictions and visibility. It assigns no priority numbers. If you see **Selection outside results**, your selected case and draft are still open. **Clear filters** restores the list and returns focus to the search field.
 
 On the map, zoom and pan to inspect a boundary. Rotating or resizing the screen preserves the view of the selected site. Choose **All sites** to fit the whole set again. Press Escape to close a report and return to **Preview report**.
 

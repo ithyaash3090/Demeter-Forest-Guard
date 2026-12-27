@@ -9,7 +9,9 @@ See also:
 
 ## 1. Model Overview
 
-Demeter - Forest Guard compares two change-detection approaches for paired imagery:
+The deployed reviewer uses the [multiscale CPU detector](CPU_MULTISCALE.md) trained on 232 Forest-Change pairs. Its 0.3069 validation threshold produced pooled F1 0.46717 on the same 49 validation pairs used for selection. This is a tuning result. The viewer displays precomputed pixel masks for A/B and A/C, with persistence restricted to visible B flags. [Reproduction and scope](../README.md#reproduce-the-trained-predictions).
+
+The separate frozen benchmark compares two change-detection approaches for paired imagery:
 
 | Model | Implementation | Role | Threshold (Val-only) |
 | --- | --- | --- | ---: |
@@ -43,7 +45,7 @@ Measured on an Intel Core i7-14700HX (Python 3.11.9, NumPy 2.4.6, PyTorch 2.6.0,
 
 - **No field-verified ground truth in Brazil:** The 100-site Brazil sample (300 observations) and the 845 NDVI candidate points have no field-verified loss labels or verified field outcomes.
 - **No cross-domain accuracy claim:** Held-out `Forest-Change` benchmark metrics cannot establish accuracy at Brazilian Sentinel-2 sites.
-- **Simulated triage queue:** Queue order, states, and prompts in the frontend are simulated for UI testing and do not establish field outcomes.
+- **Simulated triage queue:** The API retains simulated alert records and reviews. The reviewer groups sites from predicted masks and image coverage. Neither establishes field outcomes.
 
 ## 5. AI Assistance Disclosure
 

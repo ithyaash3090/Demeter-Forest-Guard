@@ -82,6 +82,11 @@ def main() -> None:
                 response = api.get(path, max_redirects=0)
                 assert response.ok and response.body() == (DIST / path[1:]).read_bytes(), path
                 print(f"PASS deployed bytes {path}")
+            results = DIST / "evidence/model-results.json"
+            if results.exists():
+                live = api.get("/evidence/model-results.json", max_redirects=0)
+                assert live.ok and live.body() == results.read_bytes(), "Deployed model results differ"
+                print("PASS model index matches the verified local run")
             login = api.post("/api/login", headers={"Origin": TEAM}, max_redirects=0,
                              form={"key": args.team_key_file.read_text(encoding="utf-8").strip()})
             if login.status != 303:

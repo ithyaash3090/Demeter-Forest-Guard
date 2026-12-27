@@ -76,6 +76,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
         filename = f"{frame['role']}-{frame['acquired']}.png"
         expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
         rgb.evaluate("image => image.decode()")
+        panel.locator(".image-tools summary").click()
         layers = ["Cloud mask"]
         if case_id == "para_hotspot_xingu" and frame["role"] == "C":
             expect(panel.get_by_text("No usable pixels", exact=False)).to_be_visible()
@@ -84,6 +85,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
         elif frame["role"] != "A":
             layers.extend(["Change outline", "Heatmap"])
         if frame["role"] == "C":
+            panel.locator(".rgb-tools summary").click()
             followup = panel.get_by_role("region", name="Three-date RGB comparison")
             expect(followup).to_be_visible()
             if case_id == "para_hotspot_xingu":
@@ -104,9 +106,33 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
             assert overlay.bounding_box() == rgb.bounding_box(), (case_id, frame["role"], label)
 
 
+def check_prediction(page: Page, case_id: str, expected: dict) -> None:
+    panel = page.get_by_role("region", name="Model prediction")
+    counts = expected["counts"]
+    expect(panel).to_contain_text(f"{counts['flagged']:,} of {counts['usable_ab']:,} pixels flagged")
+    panel.get_by_role("button", name="View predicted change").click()
+    mask = page.get_by_alt_text("Predicted change mask")
+    expect(mask).to_be_visible(timeout=15000)
+    mask.evaluate("img => img.decode()")
+    assert mask.bounding_box() == page.locator(".preview-stack img:not(.preview-overlay)").bounding_box()
+    panel.get_by_role("checkbox", name="Show predicted change").uncheck()
+    page.get_by_role("radio", name=re.compile("Follow-up")).check()
+    if counts["usable_ac"]:
+        expect(panel).to_contain_text(f"{counts['changed_ac']:,} of {counts['usable_ac']:,} pixels flagged")
+        panel.get_by_role("checkbox", name="Show predicted change").check()
+        expect(mask).to_be_visible(timeout=15000)
+        panel.get_by_role("checkbox", name="Show predicted change").uncheck()
+    else:
+        expect(panel).to_contain_text("No usable comparison")
+        expect(panel.get_by_role("checkbox")).to_have_count(0)
+    print(f"PASS {case_id} | model counts and masks")
+
+
 def check_sites(page: Page, require_images: bool, *, require_empty_history: bool = True) -> None:
     sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf-8"))
     expect(page.get_by_role("searchbox", name="Find a case")).to_be_visible()
+    run_file = DIST / "evidence/model-results.json"
+    run = json.loads(run_file.read_text(encoding="utf8")) if run_file.exists() and require_images else None
     for case_id, state in CASES.items():
         case = get_case(page, case_id)
         assert case["queue_state"] == state, case_id
@@ -118,8 +144,9 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             assert response.json()["decision_history"] == case["decisions"], case_id
         page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{re.escape(case_id)} ")).click()
         page.locator(".sources summary").click()
-        page.locator(".quality summary").click()
-        queue = page.get_by_role("region", name=QUEUES[state], exact=True)
+        expect(page.get_by_role("region", name="Investigation priority")).to_have_count(0)
+        expect(page.get_by_role("button", name="Save decision")).to_have_count(0)
+        queue = page.locator(".case-list")
         expect(queue.locator('[aria-pressed="true"]')).to_have_accessible_name(
             re.compile(rf"^{re.escape(case_id)} ")
         )
@@ -130,19 +157,17 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             entry = source.get_by_role("listitem").nth(index)
             expect(entry.locator("strong")).to_have_text(report["source_alert_id"])
             expect(entry.locator("time")).to_have_attribute("datetime", report["alert_date"])
-        priority = page.get_by_role("region", name="Investigation priority")
-        if state == "ranked":
-            expect(priority).to_contain_text(f"{case['priority_score']:g}/{case['priority_max']:g}")
-        else:
-            expect(priority).to_contain_text(f"Unranked · {QUEUES[state]}")
         site = sites[case_id]
         assert case["version"] == site["version"]
         acquisition = page.get_by_role("region", name="Image inspection")
         for index, (frame, expected) in enumerate(zip(case["frames"], site["frames"], strict=True)):
             assert all(frame[k] == expected[k] for k in ("role", "acquired", "stac_id")), case_id
             expect(acquisition.locator("time").nth(index)).to_have_attribute("datetime", frame["acquired"])
+        if run:
+            check_prediction(page, case_id, run["sites"][case_id])
         if require_images:
             check_images(page, case_id, case["frames"])
+        page.locator(".demo-review summary").click()
         page.get_by_role("button", name="Preview report").click()
         modal = page.get_by_role("dialog", name="Handover report")
         modal.get_by_role("button", name="JSON", exact=True).click()
@@ -152,7 +177,7 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
         assert report["case"]["frames"] == case["frames"]
         modal.get_by_role("button", name="Close report").click()
         expect(modal).to_have_count(0)
-        print(f"PASS {case_id} | {QUEUES[state]} | {len(case['alerts'])} source reports")
+        print(f"PASS {case_id} | API demo state {QUEUES[state]} | {len(case['alerts'])} source reports")
 
 
 
@@ -160,6 +185,7 @@ def check_reload(page: Page) -> dict:
     case_id = "BR021"
     queue_row = page.locator(".case-list").get_by_role("button", name=re.compile("^BR021 "))
     queue_row.click()
+    page.locator(".demo-review summary").click()
     before = get_case(page, case_id)
     review = page.get_by_role("region", name="Case review")
     expect(review).to_contain_text(case_id)
@@ -186,6 +212,7 @@ def check_reload(page: Page) -> dict:
         assert get_case(page, case_id)["decisions"] == receipts
 
     page.reload(wait_until="domcontentloaded")
+    page.locator(".demo-review summary").click()
     expect(queue_row).to_have_attribute("aria-pressed", "true")
     expect(entries).to_have_count(2)
     after = get_case(page, case_id)
@@ -327,16 +354,13 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     page.emulate_media(forced_colors="active", reduced_motion="reduce")
     page.goto("/", wait_until="domcontentloaded")
     expect(page.get_by_role("searchbox", name="Find a case")).to_be_visible()
-    for label in QUEUES.values():
-        group = page.get_by_role("region", name=label, exact=True)
-        expect(group.get_by_role("heading")).to_contain_text(label)
     key = page.keyboard.press
     key("Tab")
     expect(page.get_by_role("searchbox")).to_be_focused()
     page.keyboard.type("BR012")
     key("Enter")
     review = page.get_by_role("region", name="Case review")
-    expect(review).to_contain_text("BR012")
+    expect(page.locator(".demo-review summary")).to_be_visible()
     expect(page.locator(".case-list").get_by_role("button", name=re.compile("^BR012 "))).to_contain_text("Selected")
     expect(page.get_by_role("region", name="Case details")).to_be_focused()
     key("Tab")
@@ -344,11 +368,16 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     key("ArrowRight")
     expect(page.get_by_role("radio", name=re.compile("Comparison"))).to_be_checked()
     if require_images:
+        tab_to(page, page.locator(".image-tools summary"))
+        key("Enter")
         cloud = page.get_by_role("checkbox", name="Cloud mask", exact=True)
         expect(cloud).to_be_enabled()
         tab_to(page, cloud)
         key("Space")
         expect(page.get_by_alt_text("Cloud mask", exact=True)).to_be_visible()
+    tab_to(page, page.locator(".demo-review summary"))
+    key("Enter")
+    expect(review).to_contain_text("BR012")
     tab_to(page, review.get_by_label("Reviewer", exact=True))
     page.keyboard.type("Keyboard reviewer")
     key("Tab")
@@ -458,6 +487,7 @@ def main() -> None:
                 clean = browser.new_page(base_url=url)
                 clean.route("https://**", lambda route: route.abort())
                 clean.goto("/?case=BR021", wait_until="domcontentloaded")
+                clean.locator(".demo-review summary").click()
                 entries = clean.get_by_role("region", name="Decision history").get_by_role("listitem")
                 check_history(entries, case["decisions"])
                 assert get_case(clean, "BR021") == case
