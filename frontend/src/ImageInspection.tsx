@@ -1,11 +1,25 @@
 import { useEffect, useState } from "react";
 import { readSignal } from "./caseApi";
-import { dateLabel, type Observation, type Role } from "./sites";
+import { dateLabel, roles, type Observation, type Role } from "./sites";
 
 const labels = { A: "Baseline", B: "Comparison", C: "Follow-up" };
-const layers = {
+const baseLayers = {
   image: "Original imagery", cloud: "Cloud mask", outline: "Change outline",
   heatmap: "Heatmap", fire: "Fire detections",
+};
+const outcomes = {
+  persistent: "Still above threshold",
+  below: "Now below threshold",
+  obscured: "Unusable at C",
+};
+const layers = { ...baseLayers, ...outcomes };
+type Followup = {
+  total: number;
+  usable_ab: number;
+  flagged: number;
+  visible: number;
+  persistent: number;
+  state: "eligible" | "open_review" | "needs_clearer_imagery";
 };
 const descriptions = {
   A: "Use A as the baseline. Coverage for A and B counts pixels usable on both dates.",
@@ -19,6 +33,7 @@ type Preview = Observation & {
   cloud_fraction?: number;
   threshold?: number;
   fire_count?: number;
+  followup?: Followup;
 };
 
 function layerPath(path: unknown) {
@@ -30,6 +45,25 @@ function fraction(value: unknown) {
   if (value > 0 && value < 0.001) return "<0.1%";
   if (value > 0.999 && value < 1) return ">99.9%";
   return new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }).format(value);
+}
+
+// A C-only scene match is insufficient for a measurement spanning all three dates.
+function checkedFollowup(series: Preview[], frames: readonly Observation[], pixels: number) {
+  if (series.length !== 3 || frames.length !== 3 || !roles.every((role, i) =>
+    series[i]?.role === role && frames[i].role === role &&
+    series[i].acquired === frames[i].acquired && series[i].stac_id === frames[i].stac_id &&
+    layerPath(series[i].layers?.image) && (!i || frames[i - 1].acquired < frames[i].acquired))) return null;
+  const [, b, c] = series;
+  if (!c.followup) return null;
+  const { total, usable_ab, flagged, visible, persistent, state } = c.followup;
+  const counts = [total, usable_ab, flagged, visible, persistent];
+  if (total !== pixels || total <= 0 || counts.some((n, i) =>
+    !Number.isSafeInteger(n) || n < 0 || (i > 0 && n > counts[i - 1]))) return null;
+  if (usable_ab && (typeof b.threshold !== "number" || !(b.threshold >= 0 && b.threshold <= 1))) return null;
+  if (visible && c.threshold !== b.threshold) return null;
+  const held = usable_ab / total < 0.7 || (flagged > 0 && visible / flagged < 0.7);
+  if (state !== (held ? "needs_clearer_imagery" : flagged ? "eligible" : "open_review")) return null;
+  return { ...c.followup, threshold: b.threshold };
 }
 
 export function ImageInspection({ caseId, frames }: { caseId: string; frames: readonly Observation[] }) {
@@ -86,13 +120,16 @@ export function ImageInspection({ caseId, frames }: { caseId: string; frames: re
           <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry imagery</button>
         </div>
       )}
-      {preview && <PreviewLayers key={`${folder}/${role}/${attempt}`} folder={folder} preview={preview}
+      {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} folder={folder} preview={preview}
+        series={previews} frames={frames}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
   );
 }
 
-function PreviewLayers({ folder, preview, onRetry }: { folder: string; preview: Preview; onRetry: () => void }) {
+function PreviewLayers({ folder, preview, series, frames, onRetry }: {
+  folder: string; preview: Preview; series: Preview[]; frames: readonly Observation[]; onRetry: () => void;
+}) {
   const [enabled, setEnabled] = useState<Layer[]>(["image"]);
   const [failed, setFailed] = useState<Layer[]>([]);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -100,6 +137,22 @@ function PreviewLayers({ folder, preview, onRetry }: { folder: string; preview: 
   const noImage = failed.includes("image");
   const outline = enabled.includes("outline") && !failed.includes("outline");
   const heat = enabled.includes("heatmap") && !failed.includes("heatmap");
+  const inspect = preview.role === "C" && preview.followup && size && !noImage;
+  const result = inspect ? checkedFollowup(series, frames, size.width * size.height) : null;
+
+  function control(layer: Layer, count?: number) {
+    const disabled = noImage || !layerPath(preview.layers[layer]) || count === 0 ||
+      (layer !== "image" && !size) || failed.includes(layer);
+    return <label key={layer}>
+      <input type="checkbox" disabled={disabled} checked={!disabled && enabled.includes(layer)}
+        onChange={event => setEnabled(event.target.checked
+          ? [...enabled, layer] : enabled.filter(item => item !== layer))} />
+      {count !== undefined && <span className={`pixel-key ${layer}`} aria-hidden="true" />}
+      {layers[layer]}{" "}
+      {count !== undefined && <strong>{count.toLocaleString("en")}</strong>}
+      {disabled && count !== 0 && <small>Unavailable</small>}
+    </label>;
+  }
 
   return (
     <div className="inspection-body">
@@ -139,16 +192,7 @@ function PreviewLayers({ folder, preview, onRetry }: { folder: string; preview: 
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date. Wait for clearer imagery.</p>}
         <fieldset className="layer-controls">
           <legend>Layers</legend>
-          {available.map(layer => {
-            const disabled = noImage || !layerPath(preview.layers[layer]) ||
-              (layer !== "image" && !size) || failed.includes(layer);
-            return <label key={layer}>
-              <input type="checkbox" disabled={disabled} checked={!disabled && enabled.includes(layer)}
-                onChange={event => setEnabled(event.target.checked
-                  ? [...enabled, layer] : enabled.filter(item => item !== layer))} />
-              {layers[layer]}{disabled && <small>Unavailable</small>}
-            </label>;
-          })}
+          {(Object.keys(baseLayers) as Layer[]).map(layer => control(layer))}
         </fieldset>
         {enabled.includes("cloud") && <p>White marks cloud and cirrus.</p>}
         {heat && <p>Yellow to red shows increasing raw RGB difference from A on usable pixels.</p>}
@@ -164,6 +208,31 @@ function PreviewLayers({ folder, preview, onRetry }: { folder: string; preview: 
           </div>
         )}
       </div>
+      {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
+      {result && <section className="rgb-followup" aria-label="Three-date RGB comparison">
+        <h3>What happened to the flagged pixels?</h3>
+        <p>Raw RGB preview{result.usable_ab > 0 && ` · threshold ${result.threshold}`}. These counts are separate
+          from the simulated case and do not change its priority.</p>
+        <dl>
+          <div><dt>Usable on A and B</dt><dd>{fraction(result.usable_ab / result.total)}</dd></div>
+          <div><dt>Visible at C</dt><dd>{result.flagged
+            ? `${result.visible.toLocaleString("en")} of ${result.flagged.toLocaleString("en")} · ${fraction(result.visible / result.flagged)}`
+            : "Unavailable"}</dd></div>
+          <div><dt>Persistent among visible</dt><dd>{result.visible
+            ? fraction(result.persistent / result.visible) : "Unavailable"}</dd></div>
+        </dl>
+        {result.state === "needs_clearer_imagery" &&
+          <p className="coverage-warning">Wait for clearer imagery. {result.usable_ab / result.total < 0.7
+            ? "A and B share less than 70% usable coverage."
+            : "Fewer than 70% of the original flags are visible at C."}</p>}
+        {result.state === "open_review" && <p>No initial pixels crossed the threshold. Keep the alert open for review.</p>}
+        {result.flagged > 0 && <fieldset className="layer-controls">
+          <legend>Show original flags on C · pixels</legend>
+          {result.visible > 0 && control("persistent", result.persistent)}
+          {result.visible > 0 && control("below", result.visible - result.persistent)}
+          {control("obscured", result.flagged - result.visible)}
+        </fieldset>}
+      </section>}
     </div>
   );
 }
