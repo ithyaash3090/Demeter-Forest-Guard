@@ -135,6 +135,14 @@ jobs:
           npm test --if-present
           npm run --if-present build
 
+      - name: Verify five-case triage on a clean Linux browser
+        if: steps.node_detect.outputs.dir == 'frontend'
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium --only-shell
+          # Exercise real FastAPI and SQLite without private scenes or team credentials.
+          python -m scripts.check_review
+
   merge-to-main-check:
     name: Merge to Main CI Check
     needs:
