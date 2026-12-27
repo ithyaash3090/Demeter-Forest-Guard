@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Forest-Change · Detector error review</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f2f5f1; color: #152f28; font: 15px/1.5 system-ui,sans-serif; font-variant-numeric: tabular-nums }
+main, header div { max-width: 1120px; margin: auto; padding: 26px clamp(16px,4vw,42px) }
+header { background: #103d33; color: white; border-top: 5px solid #b8db8b }
+header p { color: #d4e6dc }
+small { text-transform: uppercase; font-weight: 700; letter-spacing: .13em; color: #b8db8b }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(26px,4vw,39px); letter-spacing: -.038em; margin: 7px 0 }
+h2 { font-size: 21px; letter-spacing: -.02em }
+section { margin-bottom: 26px }
+section > p, footer { color: #476057; margin: 5px 0 15px; max-width: 86ch }
+#summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 12px }
+article, .panel { background: white; border: 1px solid #d2dfd5; border-radius: 13px; overflow: hidden }
+article { padding: 16px 20px; font-size: 14px; color: #476057 }
+strong { display: block; font-size: 29px; color: #103d33; letter-spacing: -.025em }
+article:first-child strong, .loss { color: #a33e18 }
+.scroll { overflow: auto }
+table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 14px }
+th, td { text-align: right; border-bottom: 1px solid #e3ebe4; padding: 12px 15px }
+th:first-child, td:first-child { text-align: left }
+thead { background: #e8efe8; font-size: 13px }
+tbody tr:last-child > * { border: 0 }
+tbody tr:hover { background: #f5f9f3 }
+.gain { color: #126348 }
+.loss, .gain { font-weight: 650 }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding: 16px }
+label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; max-width: 100% }
+select, button { font: inherit; color: #103d33; background: white; border: 1px solid #a9bcb1; padding: 8px; border-radius: 7px; min-width: 0 }
+button { cursor: pointer; color: white; background: #18644c; border: 0; font-weight: 600; font-size: 14px; padding: 9px 16px }
+button:hover { background: #103d33 }
+.inspect { color: #155d50; background: transparent; padding: 2px 0; text-decoration: underline; text-underline-offset: 3px }
+.inspect:hover { color: #103d33; background: #edf6e8 }
+dialog { color: inherit; width: min(530px,94vw); border: 0; border-radius: 14px; padding: clamp(14px,3vw,24px) }
+dialog::backdrop { background: #05271f99 }
+dialog form { display: flex; justify-content: space-between; align-items: center; gap: 10px }
+dialog p { margin: 12px 0; color: #476057 }
+dialog th, dialog td { padding: 8px 4px; white-space: normal }
+dialog tbody th { font-weight: 400 }
+dialog td:last-child { font-weight: 650 }
+:focus-visible { outline: 3px solid #2576ae; outline-offset: 2px }
+#status { margin-left: auto; align-self: center; color: #476057 }
+summary { cursor: pointer; font-weight: 650 }
+details { padding: 16px; overflow-wrap: anywhere }
+details p { margin: 8px 0 }
+footer { font-size: 14px }
+@media (max-width: 720px) {
+  #groups thead, #pairs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  main table, main tbody, main tr { display: block }
+  main tr { padding: 8px 14px; border-bottom: 1px solid #d2dfd5 }
+  main tbody td, main tbody th { display: flex; justify-content: space-between; padding: 4px 0; border: none }
+  main tbody th { font-size: 16px; color: #18644c }
+  main td::before { content: attr(data-label); color: #476057; font-weight: 400 }
+  label { width: 100% }
+}
+@media print { .filters { display: none } .scroll,.panel { overflow: visible } th,td { padding: 5px; font-size: 10px } tr { break-inside: avoid } }
+</style>
+</head>
+<body>
+<header><div>
+  <small>Demeter &nbsp; / &nbsp; Forest-Change &nbsp; / &nbsp; CPU replay</small>
+  <h1>Where did the detectors miss change?</h1>
+  <p id="intro"></p>
+</div></header>
+<main>
+<noscript>Enable JavaScript to explore these results, or read release.md alongside this file.</noscript>
+<section id="summary" aria-label="Pooled CPU results"></section>
+<section>
+  <h2>How much does each group matter?</h2>
+  <p>Linked pairs may share photographs. The last column removes that entire group and recomputes the F1 gap from the remaining pixels. A positive gap favors U-Net.</p>
+  <div class="panel scroll" tabindex="0" role="region" aria-label="Group comparison">
+    <table id="groups" aria-label="Linked groups and leave-one-group-out results">
+      <thead><tr><th>Group</th><th>Pairs</th><th>RGB F1</th><th>U-Net F1</th><th>U-Net recall</th><th>Missed pixels</th><th>Gap without group</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+<section>
+  <h2>Inspect individual pairs</h2>
+  <p>Select a pair ID to compare both detectors. Counts below refer to U-Net. Zero overlap means every labelled change pixel was missed. A dash means the rate is undefined.</p>
+  <div class="panel">
+    <div class="filters">
+      <label>Linked group<select id="group"><option value="">All groups</option></select></label>
+      <label>Show<select id="filter"><option value="all">All pairs</option><option value="lower">U-Net F1 below RGB</option><option value="zero">Zero overlap</option></select></label>
+      <label>Sort by<select id="sort"><option value="fn">Most misses</option><option value="fp">Most false positives</option><option value="gap">Lowest F1 gap</option></select></label>
+      <button type="button" id="reset">Reset</button>
+      <span id="status" role="status"></span>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Pair comparison">
+      <table id="pairs" aria-label="Held-out pair errors">
+        <thead><tr><th>Pair ID</th><th>Group</th><th>RGB F1</th><th>U-Net F1</th><th>F1 gap</th><th>Misses</th><th>False positives</th><th>U-Net recall</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<footer>
+  <details class="panel">
+    <summary>Evidence and limitations</summary>
+    <p id="scope"></p>
+    <p>All pairs belong to the group-isolated test split. IDs retain their original archive prefixes. Gaps are U-Net minus RGB difference. Removing groups tests sensitivity to sample composition. It cannot establish a confidence interval or a probability for a new case.</p>
+    <p id="drift"></p>
+    <p>Dataset revision <code id="revision"></code></p>
+    <p>CPU report SHA-256 <code id="profile"></code></p>
+  </details>
+</footer>
+</main>
+<dialog id="comparison" aria-labelledby="pair-title">
+  <form method="dialog"><h2 id="pair-title"></h2><button>Close</button></form>
+  <p id="pair-context"></p>
+  <table id="breakdown" aria-label="Pixel counts and scores by detector">
+    <thead><tr><th>Measure</th><th>RGB</th><th>U-Net</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</dialog>
+<script id="payload" type="application/json">{{REVIEW_DATA}}</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId("payload").textContent);
+const {pooled, groups, pairs, zero_overlap_pairs, lower_f1_pairs} = data.review;
+const number = n => n.toLocaleString("en-US");
+const score = n => n == null ? "—" : n.toFixed(4);
+const percent = n => n == null ? "—" : (100*n).toFixed(1) + "%";
+const signed = n => n == null ? "—" : (n > 0 ? "+" : "") + score(n);
+const misses = pooled.unet.fn;
+const positives = misses + pooled.unet.tp;
+byId("intro").textContent = pairs.length + " held-out pairs in " + groups.length + " linked groups. " + data.scope;
+byId("scope").textContent = "These counts come from the CPU replay. The frozen evaluation is reported separately in release.md.";
+byId("drift").textContent = Object.entries(data.drift).map(([model, d]) =>
+  model + " CPU minus evaluation (pixels)  ·  TP " + d.tp + "  ·  FP " + d.fp + "  ·  TN " + d.tn + "  ·  FN " + d.fn
+).join(" / ");
+for (const key of ["revision", "profile"]) byId(key).textContent = data[key];
+for (const [label, value, note] of [
+  ["U-Net missed pixels", number(misses), "of " + number(positives) + " labelled change pixels"],
+  ["Pooled F1 gap", signed(pooled.f1_delta), "U-Net minus RGB difference"],
+  ["Lower U-Net F1", lower_f1_pairs + " / " + pairs.length, "pairs where RGB scored higher"],
+  ["Zero overlap", zero_overlap_pairs, "pairs with all change missed"]
+]) {
+  const card = document.createElement("article");
+  const metric = document.createElement("strong");
+  metric.textContent = value;
+  card.append(label, metric, note);
+  byId("summary").append(card);
+}
+function addRow(table, values, gapIndex, gap) {
+  const row = table.tBodies[0].insertRow();
+  values.forEach((value, index) => {
+    const cell = document.createElement(index ? "td" : "th");
+    if (index) cell.dataset.label = table.tHead.rows[0].cells[index].textContent;
+    else cell.scope = "row";
+    if (index === gapIndex && gap) cell.className = gap < 0 ? "loss" : "gain";
+    if (value instanceof Node) cell.append(value);
+    else cell.textContent = value;
+    row.append(cell);
+  });
+}
+const group = byId("group"), filter = byId("filter"), sort = byId("sort");
+function comparePair(p) {
+  byId("pair-title").textContent = p.pair_id;
+  byId("pair-context").textContent = p.group_id + " · " + number(p.unet.tp + p.unet.fn) +
+    " labelled change pixels · F1 gap " + signed(p.f1_delta);
+  const breakdown = byId("breakdown");
+  breakdown.tBodies[0].replaceChildren();
+  for (const [label, key, format] of [
+    ["Misses", "fn", number], ["False positives", "fp", number],
+    ["True positives", "tp", number], ["True negatives", "tn", number],
+    ["Recall", "recall", percent], ["Precision", "precision", percent],
+    ["False positive rate", "false_positive_rate", percent], ["IoU", "iou", score], ["F1", "f1", score]
+  ]) {
+    addRow(breakdown, [label, format(p.rgb[key]), format(p.unet[key])]);
+  }
+  byId("comparison").showModal();
+}
+for (const g of groups) {
+  const gap = g.without_group?.f1_delta;
+  group.add(new Option(g.group_id, g.group_id));
+  addRow(byId("groups"), [g.group_id, g.pair_count, score(g.rgb.f1), score(g.unet.f1),
+    percent(g.unet.recall), number(g.unet.fn), signed(gap)], 6, gap);
+}
+function render() {
+  const rows = pairs.filter(p => (!group.value || p.group_id === group.value) &&
+    (filter.value === "all" || (filter.value === "lower" ? p.f1_delta < 0 : p.zero_overlap)));
+  rows.sort((a, b) => sort.value === "gap"
+    ? (a.f1_delta ?? Infinity) - (b.f1_delta ?? Infinity)
+    : b.unet[sort.value] - a.unet[sort.value]);
+  byId("pairs").tBodies[0].replaceChildren();
+  byId("status").textContent = rows.length ? rows.length + " of " + pairs.length + " pairs" : "No matching pairs";
+  for (const p of rows) {
+    const inspect = document.createElement("button");
+    inspect.className = "inspect";
+    inspect.textContent = p.pair_id;
+    inspect.addEventListener("click", () => comparePair(p));
+    addRow(byId("pairs"), [inspect, p.group_id, score(p.rgb.f1), score(p.unet.f1), signed(p.f1_delta),
+      number(p.unet.fn), number(p.unet.fp), percent(p.unet.recall)], 4, p.f1_delta);
+  }
+}
+for (const control of [group, filter, sort]) control.addEventListener("change", render);
+byId("reset").addEventListener("click", () => {
+  for (const control of [group, filter, sort]) control.selectedIndex = 0;
+  render();
+});
+render();
+</script>
+</body>
+</html>

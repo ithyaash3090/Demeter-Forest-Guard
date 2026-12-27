@@ -173,7 +173,11 @@ python -m ml.release --checkpoint build/ml_benchmark/siamese_p3t4.pt --evaluatio
 
 The command verifies saved evidence without running inference or fitting new thresholds. It rebuilds the 25 linked groups, checks for image leakage, recomputes metrics from confusion counts, and checks CPU pair IDs, mask totals and timings. The CPU run recorded 12 more true positives and 47 more false positives for U-Net than the original evaluation. The cause is unresolved. The validator preserves these differences separately and blocks any other aggregate count changes.
 
-Omit `--out` for a read-only check. A successful check with `--out` creates `release.json` and `release.md` together in a new directory. A mismatch exits nonzero and leaves earlier reports intact. Latency varies by machine. Add `--max-p95-ms` with a positive limit to enforce a score-map timing budget on both models. Otherwise the report shows changes from the recorded p95 for review. Keep v1 unchanged when reviewing a new model or a new evaluation.
+Omit `--out` for a read-only check. A successful check with `--out` creates `release.json`, `release.md` and `errors.html` together in a new directory. A mismatch exits nonzero and leaves earlier reports intact. Latency varies by machine. Add `--max-p95-ms` with a positive limit to enforce a score-map timing budget on both models. Otherwise the report shows changes from the recorded p95 for review. Keep v1 unchanged when reviewing a new model or a new evaluation.
+
+Open `errors.html` offline to inspect the verified CPU replay. Filter by linked group, lower U-Net F1 or zero overlap, then select a pair ID to compare the two detectors. Pair IDs retain their archive prefixes even when the group-isolated loader assigns them to test. No images or weights are embedded.
+
+The report pools confusion counts before computing rates. **Gap without group** removes the entire named group, then subtracts RGB F1 from U-Net F1 on all remaining pairs. This shows how the result depends on which groups were sampled. A dash means a denominator or comparison is unavailable. The CPU results live under `cpu.error_review` in the JSON, separate from the frozen test metrics. See the [CPU error analysis](ml/CPU_BENCHMARK.md) for the recorded run.
 
 Run `python -m unittest discover -s tests -p test_ml_release.py -v` to exercise the release checks with synthetic inputs and no downloaded weights.
 

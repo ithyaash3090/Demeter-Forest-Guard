@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ml.calibration import PlattParameters
 from ml.config import default_ml_config
 from ml.dataset_loader import load_group_isolated_forest_change_manifest
+from ml.error_review import build_review, render_review, review_markdown
 from ml.evaluation import HeldOutComparisonReport, ModelEvaluationReport
 from ml.provenance import MODEL_VERSIONS, compute_file_sha256
 from ml.siamese_unet import (
@@ -349,6 +350,7 @@ def validate(
         p.model: check_profile(p, release.models[p.model], labels, max_p95_ms)
         for p in timings.profiles
     }
+    pairs = {profile.model: profile.pairs for profile in timings.profiles}
     rgb, unet = release.models[RGB].metrics, release.models[UNET].metrics
     return {
         "status": "verified",
@@ -358,6 +360,7 @@ def validate(
         },
         "cpu": {
             "report_sha256": hashlib.sha256(cpu_data).hexdigest(),
+            "error_review": build_review(pairs[RGB], pairs[UNET]),
             "timing_scope": timings.timing_scope,
             "batch_size": timings.batch_size,
             "warmup_pairs_per_model": timings.warmup_pairs_per_model,
@@ -417,11 +420,12 @@ def markdown(report: dict) -> str:
             f"Evaluation SHA-256 `{report['evaluation_sha256']}`",
         ]
     )
+    lines.extend(review_markdown(report["cpu"]["error_review"]))
     return "\n".join(lines) + "\n"
 
 
 def publish(report: dict, destination: Path) -> None:
-    """Publish both files together, preserving any previous release."""
+    """Publish the complete release together, preserving any previous release."""
     if destination.exists():
         raise FileExistsError(
             f"Choose a new output directory. Already exists: {destination}"
@@ -434,6 +438,7 @@ def publish(report: dict, destination: Path) -> None:
             json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
         (bundle / "release.md").write_text(markdown(report), encoding="utf-8")
+        (bundle / "errors.html").write_text(render_review(report), encoding="utf-8")
         bundle.rename(destination)
 
 
@@ -455,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out",
         type=Path,
-        help="New directory for release.json and release.md. Omit to check only.",
+        help="New directory for release.json, release.md and errors.html. Omit to check only.",
     )
     args = parser.parse_args(argv)
     try:
