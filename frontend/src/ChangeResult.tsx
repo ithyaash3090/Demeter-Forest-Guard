@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import type { Prediction, Run } from "./predictions";
+import { pairPriority, type Prediction, type Run } from "./predictions";
 import type { Role } from "./sites";
 
 const count = (n: number) => n.toLocaleString("en");
 
-export function ModelOverlay({ url, checksum, entry, failed }: {
-  url: string; checksum: string; entry: Prediction; failed: () => void;
+export function ModelOverlay({ url, checksum, entry, failed, alt = "Predicted change mask" }: {
+  url: string; checksum: string; entry: Prediction; failed: () => void; alt?: string;
 }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
@@ -33,7 +33,7 @@ export function ModelOverlay({ url, checksum, entry, failed }: {
     };
   }, [url, checksum, failed]);
 
-  return src ? <img className="preview-overlay" alt="Predicted change mask" src={src} onError={failed}
+  return src ? <img className="preview-overlay" alt={alt} src={src} onError={failed}
     onLoad={({ currentTarget: img }) => {
       if (img.naturalWidth !== entry.width || img.naturalHeight !== entry.height) failed();
       else img.style.visibility = "visible";
@@ -51,6 +51,8 @@ export function ChangeResult({ caseId, run, entry, role, show, toggle, compare, 
   const hectares = (n: number, support: number) => pixelArea === 100 && support > 0 ? n / 100 : null;
   const affected = hectares(changed, compared);
   const snapshot = {
+    priority_flagged_share: { ab: pairPriority(entry, "B"), ac: pairPriority(entry, "C") },
+    heatmap_sha256: entry.heatmaps,
     predicted_hectares: { ab: hectares(flagged, usable_ab), ac: hectares(changed_ac, usable_ac),
       persistent: hectares(persistent, visible) },
     case_id: caseId, evidence_version: entry.version, frames: entry.frames,

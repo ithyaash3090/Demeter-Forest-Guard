@@ -27,6 +27,7 @@ export interface Prediction {
   height: number;
   images: string[];
   masks: string[];
+  heatmaps: string[];
   counts: Counts;
 }
 
@@ -53,6 +54,7 @@ export function validPrediction(id: SiteId, entry: Prediction) {
   if (!entry || entry.version !== site.version || !Array.isArray(entry.frames) || entry.frames.length !== 3 ||
       !Array.isArray(entry.images) || entry.images.length !== 3 || !entry.images.every(sha) ||
       !Array.isArray(entry.masks) || entry.masks.length !== 2 || !entry.masks.every(sha) ||
+      !Array.isArray(entry.heatmaps) || entry.heatmaps.length !== 2 || !entry.heatmaps.every(sha) ||
       !integer(entry.width) || !integer(entry.height) || !entry.counts) return false;
   const { total, usable_ab, usable_ac, flagged, changed_ac, visible, persistent } = entry.counts;
   return [total, usable_ab, usable_ac, flagged, changed_ac, visible, persistent].every(integer) &&
@@ -99,6 +101,20 @@ export function usePredictions(attempt: number, enabled = true) {
   return enabled ? run : null;
 }
 
+// The network segments pixels. Priority is the share flagged in this pair,
+// never the probability of forest loss or a score copied from a practice alert.
+export function pairPriority(entry: Prediction | undefined, role: "B" | "C") {
+  if (!entry) return null;
+  const { usable_ab, usable_ac, flagged, changed_ac, total } = entry.counts;
+  const [changed, usable] = role === "B" ? [flagged, usable_ab] : [changed_ac, usable_ac];
+  if (!integer(usable) || usable === 0 || usable > total || !integer(changed) || changed > usable) return null;
+  return changed / usable;
+}
+
+function strongest(entry: Prediction) {
+  return Math.max(pairPriority(entry, "B") ?? 0, pairPriority(entry, "C") ?? 0);
+}
+
 export function disposition(entry?: Prediction): QueueState {
   if (!entry) return "open_review";
   const { total, usable_ab, flagged, visible } = entry.counts;
@@ -112,6 +128,9 @@ export function reviewGroups(groups: Record<QueueState, SiteId[]>, run: Run | nu
   const indexed = new Set(Object.values(groups).flat());
   for (const id of siteIds) {
     if (indexed.has(id)) result[disposition(run?.sites[id])].push(id);
+  }
+  if (run) {
+    result.ranked.sort((a, b) => strongest(run.sites[b]) - strongest(run.sites[a]));
   }
   return result;
 }

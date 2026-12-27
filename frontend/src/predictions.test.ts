@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import release from "../../ml/forest_change_v1.json";
-import { parseRun, type Run, disposition, type Prediction, reviewGroups, validPrediction } from "./predictions";
+import { parseRun, pairPriority, type Run, disposition, type Prediction, reviewGroups, validPrediction } from "./predictions";
 import { sites } from "./sites";
 
 const entry: Prediction = {
   frames: [...sites.BR021.frames], version: sites.BR021.version, width: 10, height: 10,
-  images: Array(3).fill("a".repeat(64)), masks: Array(2).fill("b".repeat(64)),
+  images: Array(3).fill("a".repeat(64)), masks: Array(2).fill("b".repeat(64)), heatmaps: Array(2).fill("c".repeat(64)),
   counts: { total: 100, usable_ab: 90, usable_ac: 80, flagged: 10, visible: 7, persistent: 6, changed_ac: 9 },
 };
 
@@ -40,4 +40,22 @@ it("requires the original checkpoint, Platt parameters and calibrated cutoff", (
     { threshold: 0.3 }, { threshold_on_calibrated: false }, { calibration: { ...frozen.parameters, slope: 1 } }]) {
     expect(() => parseRun({ ...run, ...patch } as Run)).toThrow();
   }
+});
+
+it("separates model change shares from persistence, confidence and missing coverage", () => {
+  expect(pairPriority(entry, "B")).toBe(10 / 90);
+  expect(pairPriority(entry, "C")).toBe(9 / 80);
+  expect(pairPriority(undefined, "B")).toBeNull();
+  for (const [usable_ac, expected] of [[0, null], [80, 0]] as const) {
+    expect(pairPriority({ ...entry, counts: { ...entry.counts, usable_ac, changed_ac: 0,
+      visible: 0, persistent: 0 } }, "C")).toBe(expected);
+  }
+});
+
+it("orders eligible alerts by the larger pair share and preserves quality holds", () => {
+  const run = { sites: { BR051: entry, BR021: { ...entry, counts: { ...entry.counts, changed_ac: 40 } },
+    BR012: { ...entry, counts: { ...entry.counts, usable_ab: 61, changed_ac: 65 } } } } as unknown as Run;
+  const queues = reviewGroups({ ranked: ["BR051", "BR012", "BR021"], open_review: [], needs_clearer_imagery: [] }, run);
+  expect(queues.ranked).toEqual(["BR021", "BR051"]);
+  expect(queues.needs_clearer_imagery).toEqual(["BR012"]);
 });
