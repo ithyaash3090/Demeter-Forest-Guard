@@ -29,12 +29,12 @@ afterEach(() => {
 it("starts with only the queue and map and requests no case or imagery", async () => {
   const requests = vi.spyOn(globalThis, "fetch");
   render(<App />);
-  await screen.findByRole("region", { name: "Ranked" });
+  await screen.findByRole("region", { name: "Open review" });
   expect(screen.getByRole("region", { name: "Site map" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Site" })).toBeNull();
   expect(screen.queryByText(/Plan field visits|Monitoring analytics|Follow-up reminders/)).toBeNull();
-  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases"]);
+  expect(requests.mock.calls.map(([url]) => url)).toEqual(["/api/cases", "/evidence/model-results.json"]);
 });
 
 it("keeps the queue and Leaflet markers in sync", async () => {
@@ -50,26 +50,26 @@ it("keeps the queue and Leaflet markers in sync", async () => {
   expect(screen.queryByRole("region", { name: "Case details" })).toBeNull();
 });
 
-it("separates held and open cases from ranked samples and updates their evidence", async () => {
+it("ignores simulated ranks when the detector is missing and updates dated imagery", async () => {
   const user = userEvent.setup();
   render(<App />);
   const group = (name: string) => within(screen.getByRole("region", { name }));
   await user.click(await screen.findByRole("button", { name: /BR051 Seasonal/ }));
   const detail = group("Case details");
-  await screen.findByRole("region", { name: "Ranked" });
-  expect(group("Ranked").getAllByRole("button")).toHaveLength(3);
+  await screen.findByRole("region", { name: "Open review" });
+  expect(group("Open review").getAllByRole("button")).toHaveLength(5);
   expect(detail.getByText("12 Jul 2023")).toBeTruthy();
   await user.click(detail.getByText(/Source details/));
-  expect(detail.getByText("Alert date · Unavailable")).toBeTruthy();
+  expect(detail.getByText("Demo alert date · Unavailable")).toBeTruthy();
   expect(detail.queryByText(/SEED-BR051/)).toBeNull();
 
-  await user.click(group("Needs clearer imagery").getByRole("button", { name: /Xingu/ }));
-  expect(detail.getByText("Needs clearer imagery")).toBeTruthy();
+  await user.click(group("Open review").getByRole("button", { name: /Xingu/ }));
+  expect(detail.getByText("Open review")).toBeTruthy();
   expect(detail.getByText("8 Dec 2026")).toBeTruthy();
   expect(detail.queryByText("12 Jul 2023")).toBeNull();
   await user.click(detail.getByText(/Source details/));
   expect(detail.getByText("S2B_22MDB_20261208_0_L2A")).toBeTruthy();
-  expect(detail.getByText("Alert date · Unavailable")).toBeTruthy();
+  expect(detail.getByText("Demo alert date · Unavailable")).toBeTruthy();
 
   await user.click(group("Open review").getByRole("button", { name: /Tumucumaque/ }));
   expect(detail.getByText("Open review")).toBeTruthy();
@@ -77,7 +77,7 @@ it("separates held and open cases from ranked samples and updates their evidence
   expect(detail.queryByText("S2B_22MDB_20261208_0_L2A")).toBeNull();
 });
 
-it("uses the API queue placement and keeps reported dates separate from imagery", async () => {
+it("keeps simulated placement out of the result and separates dates from imagery", async () => {
   const held = { case_id: "BR051", queue_state: "needs_clearer_imagery" };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     if (url === "/api/cases") {
@@ -93,8 +93,8 @@ it("uses the API queue placement and keeps reported dates separate from imagery"
   }));
   window.history.replaceState(null, "", "/?case=BR051");
   render(<App />);
-  const queue = within(await screen.findByRole("region", { name: "Needs clearer imagery" }));
-  expect(await queue.findByRole("button", { name: /BR051.*Needs clearer imagery/ })).toBeTruthy();
+  const queue = within(await screen.findByRole("region", { name: "Open review" }));
+  expect(await queue.findByRole("button", { name: /BR051.*Open review/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /BR051.*position/ })).toBeNull();
   const detail = within(screen.getByRole("region", { name: "Case details" }));
   await userEvent.click(detail.getByText(/Source details/));
@@ -159,11 +159,12 @@ it("recovers unavailable services independently without clearing the draft decis
   const retry = await screen.findByRole("button", { name: "Retry case" });
   expect(screen.queryByRole("button", { name: "Save decision" })).toBeNull();
   expect(screen.getByText(/Queues unavailable/)).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Ranked" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Open review" })).toBeNull();
   expect(screen.getByText("Queue status unavailable")).toBeTruthy();
   expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
+  await user.click(await screen.findByText("Simulated review and exports"));
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
   await user.type(reason, "Keep this draft");
   await user.click(screen.getByRole("button", { name: "Retry queues" }));

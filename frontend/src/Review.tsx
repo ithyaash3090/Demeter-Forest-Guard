@@ -61,8 +61,8 @@ export function Review({ record }: { record: CaseRecord }) {
   if (!rows) return <p role="status">Decision history unavailable. Reload before saving a review.</p>;
   return (
     <section className="review" aria-label="Case review">
-      <h3>Record a decision</h3>
-      <p>{record.case_id} · {record.source} · Evidence v{record.version}</p>
+      <h3>Record a demo decision</h3>
+      <p>{record.case_id} · Evidence v{record.version} · Reviews and exported queue scores are simulated.</p>
       <form onSubmit={submit} onChange={() => {
         if (status === "invalid" || status === "saved") setStatus("idle");
       }}>

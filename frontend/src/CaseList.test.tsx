@@ -15,12 +15,12 @@ function setup() {
   return { user: userEvent.setup(), select, search: screen.getByRole("searchbox") };
 }
 
-it("preserves the original position and selection when filtering", async () => {
+it("preserves the selection without inventing a rank when filtering", async () => {
   const { user, search, select } = setup();
   await user.type(search, "  FiElDs ");
   expect(screen.getByRole("status").textContent).toContain("1 of 5 cases");
   expect(screen.getByRole("status").textContent).toContain("Selection outside results");
-  const row = screen.getByRole("button", { name: /^BR051 .*position 3$/ });
+  const row = screen.getByRole("button", { name: /^BR051 .*Change flagged$/ });
   expect(select).not.toHaveBeenCalled();
   await user.click(row);
   expect(select).toHaveBeenCalledWith("BR051");

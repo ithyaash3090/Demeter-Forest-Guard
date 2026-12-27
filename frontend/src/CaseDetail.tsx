@@ -1,8 +1,8 @@
 import { Satellite } from "lucide-react";
-import { EvidenceMetrics } from "./EvidenceMetrics";
+import { reviewLabels, type Run } from "./predictions";
 import { SourceReports } from "./SourceReports";
 import type { CaseResult } from "./caseApi";
-import { type QueueState, queues, samples } from "./cases";
+import { type QueueState, samples } from "./cases";
 import { ImageInspection } from "./ImageInspection";
 import { reportFields } from "./report";
 import { Review } from "./Review";
@@ -13,11 +13,12 @@ import "./inspection.css";
 interface Props {
   selected: SiteId;
   placement: QueueState | null;
+  run?: Run | null;
   result: CaseResult;
   onRetry: () => void;
 }
 
-export function CaseDetail({ selected, placement, result, onRetry }: Props) {
+export function CaseDetail({ selected, placement, run, result, onRetry }: Props) {
   const record = result.status === "ready" ? result.record : undefined;
   const { title } = samples[selected];
   const site = sites[selected];
@@ -35,15 +36,15 @@ export function CaseDetail({ selected, placement, result, onRetry }: Props) {
         <h2>{title}</h2>
         {!title.includes(selected) && <span className="case-id">{selected}</span>}
         {report.queue_state
-          ? <span className={`status ${report.queue_state}`}>{queues[report.queue_state]}</span>
+          ? <span className={`status ${report.queue_state}`}>{reviewLabels[report.queue_state]}</span>
           : <span className="status open_review">Queue status unavailable</span>}
       </div>
       {!aligned && <p role="alert">Saved evidence differs from the image index for this site. Review and export are paused until the images match.</p>}
-      {aligned && <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} />}
+      {aligned && <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} run={run} />}
       <details className="sources" key={selected}>
         <summary><Satellite aria-hidden="true" size={16} />{site.source} · Source details</summary>
         <p>Case {report.case_id} · Evidence v{record?.version ?? report.version}</p>
-        <p>Alert date · {report.alert_date
+        <p>Demo alert date · {report.alert_date
           ? <time dateTime={report.alert_date}>{dateLabel(report.alert_date)}</time>
           : "Unavailable"}</p>
         {aligned && report.frames.map(({ role, stac_id }) => (
@@ -52,14 +53,13 @@ export function CaseDetail({ selected, placement, result, onRetry }: Props) {
         {record && <SourceReports result={result} />}
       </details>
       {!record && <SourceReports result={result} onRetry={onRetry} />}
-      {record && <details className="quality" key={`quality-${selected}`}>
-        <summary>Evidence quality and priority</summary>
-        <EvidenceMetrics record={record} />
-      </details>}
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}
-      {record?.frames && aligned && <Review key={`review-${record.case_id}`} record={record} />}
+      {record?.frames && aligned && <details className="demo-review" key={`review-${record.case_id}`}>
+        <summary>Simulated review and exports</summary>
+        <Review record={record} />
+      </details>}
     </section>
   );
 }

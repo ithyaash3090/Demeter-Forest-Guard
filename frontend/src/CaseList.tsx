@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight, Cloud, ScanEye, Search, SlidersHorizontal } from "lucide-react";
-import { type QueueState, queues, samples } from "./cases";
+import { ChevronRight, Cloud, ScanEye, ScanLine, Search, SlidersHorizontal } from "lucide-react";
+import { type QueueState, samples } from "./cases";
+import { reviewLabels as queues } from "./predictions";
 import { dateLabel, type SiteId, sites } from "./sites";
 
 interface Props {
@@ -33,8 +34,8 @@ export function CaseList({ selected, onSelect, groups }: Props) {
   const states = Object.keys(queues) as QueueState[];
   const total = states.reduce((sum, state) => sum + groups[state].length, 0);
   const results = states.map(state => {
-    const rows = groups[state].map((id, index) => ({
-      id, rank: index + 1, ...samples[id],
+    const rows = groups[state].map(id => ({
+      id, ...samples[id],
     })).filter(({ id, title, label }) =>
       (filter === "all" || filter === state) &&
       [id, title, label].some(value => value.toLowerCase().includes(term))
@@ -94,14 +95,14 @@ export function CaseList({ selected, onSelect, groups }: Props) {
           return (
             <section key={state} aria-label={queues[state]}>
               <h3>{queues[state]} <span className="count">{rows.length}</span></h3>
-              {rows.map(({ id, rank, title, label }) => {
+              {rows.map(({ id, title, label }) => {
                 const last = dateLabel(sites[id].frames[2].acquired);
                 return (
                   <button className="case-row" type="button" key={id}
-                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}${state === "ranked" ? ` position ${rank}` : ""}`}
+                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}`}
                     aria-pressed={selected === id} onClick={() => onSelect(id)}>
                     <span className={`symbol ${state}`} aria-hidden="true">
-                      {state === "ranked" ? rank :
+                      {state === "ranked" ? <ScanLine size={18} /> :
                         state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
                     </span>
                     <span>

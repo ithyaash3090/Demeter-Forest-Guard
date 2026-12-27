@@ -47,7 +47,7 @@ export function groupSites(map: Pick<LeafletMap, "project">, zoom: number) {
   return groups;
 }
 
-function Markers({ selected, onSelect, selectedReportCount }: Props) {
+function Markers({ selected, onSelect }: Props) {
   const map = useMap();
   const [zoom, setZoom] = useState(map.getZoom() ?? 4);
   // Stay subscribed while Viewport synchronously changes zoom on selection.
@@ -63,7 +63,7 @@ function Markers({ selected, onSelect, selectedReportCount }: Props) {
     if (group.length === 1) {
       return <Marker key={id} position={position(id)} title={`View site ${id}`}
         zIndexOffset={id === selected ? 1000 : 0}
-        icon={pin(id, id === selected, id === selected ? selectedReportCount : undefined)}
+        icon={pin(id, id === selected)}
         eventHandlers={{ click: () => onSelect(id) }} />;
     }
     const area = latLngBounds(group.map(position));
@@ -79,10 +79,9 @@ function Markers({ selected, onSelect, selectedReportCount }: Props) {
   });
 }
 
-function pin(id: SiteId, selected: boolean, reportCount?: number) {
+function pin(id: SiteId, selected: boolean) {
   const label = document.createElement("span");
-  label.textContent = reportCount && reportCount > 1
-    ? `${samples[id].label} · ${reportCount} reports` : samples[id].label;
+  label.textContent = samples[id].label;
   // Offset the neighbouring labels so each marker remains selectable at overview zoom.
   if (id === "BR012" || id === "tumucumaque_pa") label.className = "west";
   if (id === "para_hotspot_xingu") label.className = "east";
@@ -95,11 +94,10 @@ function pin(id: SiteId, selected: boolean, reportCount?: number) {
 
 interface Props {
   selected: SiteId | null;
-  selectedReportCount?: number;
   onSelect: (id: SiteId) => void;
 }
 
-export function SiteMap({ selected, onSelect, selectedReportCount }: Props) {
+export function SiteMap({ selected, onSelect }: Props) {
   const [missingTiles, setMissingTiles] = useState(false);
   // Refit even when the user pans away from the overview and selects it again.
   const [reset, setReset] = useState(0);
@@ -118,7 +116,7 @@ export function SiteMap({ selected, onSelect, selectedReportCount }: Props) {
         />
         <ZoomControl position="topleft" />
         <Viewport focus={selected} key={reset} />
-        <Markers selected={selected} onSelect={onSelect} selectedReportCount={selectedReportCount} />
+        <Markers selected={selected} onSelect={onSelect} />
       </MapContainer>
       {!selected && <button type="button" className="fit" onClick={() => setReset(value => value + 1)}>
         <Scan size={17} aria-hidden="true" /> All sites
