@@ -9,7 +9,7 @@ See also:
 
 ## 1. Model Overview
 
-The deployed reviewer uses the [multiscale CPU detector](CPU_MULTISCALE.md) trained on 232 Forest-Change pairs. Its 0.3069 validation threshold produced pooled F1 0.46717 on the same 49 validation pairs used for selection. This is a tuning result. The viewer displays precomputed pixel masks for A/B and A/C, with persistence restricted to visible B flags. [Reproduction and scope](../README.md#reproduce-the-trained-predictions).
+The hosted reviewer accepts only the original P3-T4 Siamese U-Net checkpoint and the validation fit pinned in [forest_change_v1.json](forest_change_v1.json). The viewer shows imagery alone when the verified run is unavailable. The [multiscale CPU experiment](CPU_MULTISCALE.md) is excluded from deployment. [Reproduction and scope](../README.md#reproduce-the-trained-predictions).
 
 The separate frozen benchmark compares two change-detection approaches for paired imagery:
 

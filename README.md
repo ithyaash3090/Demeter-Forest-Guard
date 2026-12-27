@@ -50,7 +50,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The map and review queue open together. Select a pin or queue row to inspect imagery and record a decision. **All sites** returns to the overview without clearing your filters. A link such as `/?case=BR051` opens a case directly. Choose **View predicted change** for the comparison overlay. Expand **Source details** for scene IDs and simulated alert reports. The Leaflet basemap uses online OpenStreetMap tiles. If the queue service fails, a site menu offers access to the local image index without assigning ranks.
+Open the local URL printed by Vite. The map and review queue open together. Select a pin or queue row to inspect imagery and record a decision. **All sites** returns to the overview without clearing your filters. A link such as `/?case=BR051` opens a case directly. With a verified model run, choose **View predicted change** for the comparison overlay. Expand **Source details** for scene IDs and simulated alert reports. The Leaflet basemap uses online OpenStreetMap tiles. If the queue service fails, a site menu offers access to the local image index without assigning ranks.
 
 The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The API supplies simulated alerts for review practice. The display groups indexed sites using the detector masks, without seeded priority points. They do not establish field outcomes.
 
@@ -64,22 +64,23 @@ Open **Simulated review and exports**, then choose **Preview report** under Deci
 
 ### Reproduce the trained predictions
 
-The review UI uses the [multiscale gradient boosting detector](ml/CPU_MULTISCALE.md). It compares the displayed RGB images at A and B, then A and C. A flag means predicted visual change. Differences in crops, lighting, season and processing can affect results. Local forest loss labels are unavailable. The separately benchmarked Siamese U-Net weights are absent from this release.
+The hosted viewer shows dated Sentinel-2 imagery and the site queue. Simulated decisions and the independent RGB comparison stay in the local practice interface. When no verified prediction run is staged, the website shows imagery only. An unavailable prediction does not establish that a site is unchanged.
 
-After staging all 102 sites, use a separate virtual environment for the pinned CPU dependencies. Keep the [approved archive](ml/DATASET_PERMISSIONS.md) and trusted local model files outside Git. From the repository root run
+The only accepted weights are the original P3-T4 Siamese U-Net with shared ResNet-34 encoder. [The release record](ml/forest_change_v1.json) pins the SHA-256 digest, validation-only Platt parameters and calibrated cutoff of 0.17. The weights stayed on the training machine. A different checkpoint, including a retrained model, fails verification before deserialization.
+
+Stage the 102 sites first. With a trusted copy of the original file in the ignored location, run these commands in the imagery environment with the backend dependencies installed.
 
 ```sh
-python -m pip install -r ml/requirements-cpu.txt rasterio==1.5.2
-python -m ml.cpu_multiscale train datasets/Forest-Change/Forest-Change-dataset.zip
-python -m scripts.predict_sites
+python -m pip install torch==2.9.1 torchvision==0.24.1
+python -m scripts.predict_sites --checkpoint build/ml_benchmark/siamese_p3t4.pt
 npm --prefix frontend run build
 ```
 
-The trainer checks the archive hash, fits on 232 pairs and selects a threshold on 49 validation pairs. The release run reproduced 0.3069. The 53 test pairs stay separate. The scorer excludes pixels when either date has invalid Sentinel-2 scene classes anywhere in the largest 49 × 49 feature window. The 97 extra sites require the binary validity files produced by `scripts.stage_brazil`. The five primary sites are checked against their original RGB and SCL rasters.
+The scorer follows the CPU benchmark input layout and scaling. Each image pair uses A as its baseline. Only pixels usable on both dates contribute. The 97 extra sites require binary validity files from `scripts.stage_brazil`. The five primary sites are checked against their original RGB and SCL rasters. These sites have no verified local accuracy or case confidence.
 
-The build contains precomputed masks and a model index. Re-run prediction after staging any imagery changes. Vercel staging checks input hashes, evidence versions, scene IDs, mask bytes and recounted pixels. Only model results are published, never the joblib file. **Model details** offers a per-case JSON download with the exact counts, model and input digests, scene IDs and threshold. Historical API reviews and their benchmark exports remain separate. If the model index is missing or invalid, the queue stays open for manual review and only the RGB fallback is available.
+For an imagery-only release, build from a clean staging directory containing the RGB evidence without `model-results.json` or model overlays. A failed scoring command must never be used as evidence of a successful run. Vercel staging rejects substitute model indexes, changed inputs, different scenes and inconsistent masks or counts. It never uploads weights. Restage, rebuild and redeploy when the original checkpoint becomes available.
 
-The three display groups use the original flags. Below 70% usable A/B coverage or 70% visibility of those flags at C, the site needs clearer imagery. Otherwise a nonempty mask gives **Change flagged**, and an empty mask leaves **Open review**. Neither case is automatically dismissed. Case order within a group follows the site index.
+When verified masks are available, the three display groups use the original flags. Below 70% usable A/B coverage or 70% visibility of those flags at C, the site needs clearer imagery. Otherwise a nonempty mask gives **Change flagged**, and an empty mask leaves **Open review**. Neither case is automatically dismissed. Case order within a group follows the site index.
 
 ### Explore all 102 sites
 

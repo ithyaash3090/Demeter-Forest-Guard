@@ -1,8 +1,12 @@
 # Forest Guard reviewer guide
 
-Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) for the shared demo. Use fictional reviewer names and simulated decisions. Anyone with team access can see the history. Rehearse against the disposable local database when you need an empty timeline.
+## Hosted imagery
 
-## Review a case
+Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login). Choose a site from the map or search the review queue. Select A, B or C to compare the dated satellite images. The imagery-only view has no model output. Missing predictions cannot rule out forest change. The hosted viewer accepts only the original P3-T4 Siamese U-Net release.
+
+## Local practice
+
+Use fictional reviewer names and simulated decisions in the disposable local database. Steps 3 and 4 require a verified Siamese U-Net run.
 
 1. Choose a pin or queue row. For keyboard review, Tab to the search field and type a site ID. Press Enter on a unique match or focus a queue row and press Enter. Tab moves to the acquisition controls.
 2. Confirm the case ID and evidence version. Expand **Source details** for satellite scene IDs. Compare the reported alert date with the acquisition dates. One case can contain several reports.
