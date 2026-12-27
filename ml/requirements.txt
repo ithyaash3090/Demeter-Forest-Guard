@@ -1,6 +1,6 @@
 # Pinned ML and evaluation dependencies for Demeter - Forest Guard
 numpy==2.5.5
-pillow==12.1.0
+pillow==12.2.0
 PyYAML==6.0.3
 rasterio==1.5.2
 requests==2.34.2
