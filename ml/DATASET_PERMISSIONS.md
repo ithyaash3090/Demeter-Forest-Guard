@@ -1,6 +1,6 @@
 # ML Dataset Permissions & Scope Audit (`P1-T1`)
 
-This document records the Phase 1 Task 1 (`P1-T1`) audit of dataset licenses, split boundaries, and permitted use for the machine-learning and calibration track of **Demeter - Forest Guard**. See [README.md](../README.md#evidence-and-limits) and [ROADMAP.md](../ROADMAP.md) for team context.
+This document records the Phase 1 Task 1 (`P1-T1`) audit of dataset licenses, split boundaries, and permitted use for the machine-learning and calibration track of **Demeter - Forest Guard**. See [MODEL_CARD.md](MODEL_CARD.md), [CPU_BENCHMARK.md](CPU_BENCHMARK.md), [README.md](../README.md#evidence-and-limits), and [ROADMAP.md](../ROADMAP.md) for team context.
 
 ## 1. `Forest-Change` (`JimmyBrocko/Forest-Change`)
 
