@@ -71,8 +71,9 @@ export function App() {
               {siteIds.map(id => <option key={id} value={id}>{siteLabel(id)}</option>)}
             </select>
           </label>
+          {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
+          <a className="visit-link" href="?visits" target="_blank" rel="noopener">Plan field visits ↗</a>
         </div>
-        {selected && <a className="skip-to-case" href="#case-evidence">Skip to case evidence</a>}
         {sample && (
           <div className="service-note">
             <span role="status">{offline

@@ -259,3 +259,11 @@ The proposed **investigation priority** gives up to 30 points for change strengt
 - **Evaluation.** Use [Forest-Change](https://huggingface.co/datasets/JimmyBrocko/Forest-Change) only if its terms permit the intended use. Keep [JL1-CD-Trees](https://huggingface.co/datasets/JimmyBrocko/JL1-CD-Trees) separate because its labels cover broader changes. Benchmark results cannot establish accuracy at the Brazilian sites. See [ml/MODEL_CARD.md](ml/MODEL_CARD.md), [ml/DATASET_PERMISSIONS.md](ml/DATASET_PERMISSIONS.md), and [ml/CPU_BENCHMARK.md](ml/CPU_BENCHMARK.md) for model specs, CPU runtime metrics, and license boundaries.
 
 The team used ChatGPT and Codex to help with research, planning, documentation, frontend development and tests.
+
+## Field visit planner
+
+Choose **Plan field visits** in the review toolbar to open the planner in a separate tab. Clear the five example sites and enter the officer's starting latitude and longitude in decimal degrees. Select indexed sites in the intended original order. The Escalated filter uses the latest decision from the queue snapshot when the tab opens. Reload to refresh decisions. Reloading resets the plan. The five example sites and office coordinates illustrate planning and do not imply actual escalations.
+
+The planner calculates one-way Haversine distances in kilometres. It improves both a nearest-neighbour path and the selected order with open-path 2-opt, keeping the best result including the original. These estimates exclude roads, access constraints and the return trip. The route is a heuristic and may not be globally shortest. Leaflet requests OpenStreetMap tiles for the displayed area. Planning, GPX generation and printing run locally and work without tiles.
+
+Switch map views to compare paths. Print and GPX always use the optimized order, starting at Forest Office. The GPX 1.1 file contains standalone waypoints and an ordered route. Run the planner tests from frontend/ with `npm test -- visits.test.ts VisitPlanner.test.tsx`.

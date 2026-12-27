@@ -29,6 +29,7 @@ export function indexedGroups(payload: unknown): Groups {
 
 export function useQueues(attempt = 0) {
   const [groups, setGroups] = useState<Groups | null>(null);
+  const [escalated, setEscalated] = useState<SiteId[]>([]);
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
@@ -43,8 +44,14 @@ export function useQueues(attempt = 0) {
           return;
         }
         if (!response.ok) throw new Error("Queues unavailable");
-        const result = indexedGroups(await response.json());
-        if (!controller.signal.aborted) setGroups(result);
+        const payload = await response.json();
+        const result = indexedGroups(payload);
+        if (!controller.signal.aborted) {
+          setGroups(result);
+          setEscalated(queueNames.flatMap(state => result[state].filter(id =>
+            payload[state].some((row: { case_id: string; latest_decision?: { action: string } }) =>
+              row.case_id === id && row.latest_decision?.action === "escalate"))));
+        }
       } catch {
         if (!controller.signal.aborted) setOffline(true);
       }
@@ -52,5 +59,5 @@ export function useQueues(attempt = 0) {
     return () => controller.abort();
   }, [attempt]);
 
-  return { groups: groups ?? fixtures, sample: !groups, offline };
+  return { groups: groups ?? fixtures, sample: !groups, offline, escalated };
 }
