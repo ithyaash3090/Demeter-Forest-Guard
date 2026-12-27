@@ -2,7 +2,7 @@
 
 ## Hosted imagery
 
-Use the [team sign-in](https://demeter-forest-guard.vercel.app/api/login). Choose a site from the map or search the review queue. Select A, B or C to compare the dated satellite images. The imagery-only view has no model output. Missing predictions cannot rule out forest change. The hosted viewer accepts only the original P3-T4 Siamese U-Net release.
+Use the [team sign-in](https://demeter-forestguard.vercel.app/api/login). Choose a site from the map or search the review queue. Select A, B or C to compare the dated satellite images. The [live demo](https://demeter-forestguard.vercel.app/) includes Siamese U-Net predictions for 102 sites. The imagery-only fallback has no model output. Missing predictions cannot rule out forest change. The hosted viewer accepts only the original P3-T4 Siamese U-Net release.
 
 ## Local practice
 
@@ -77,7 +77,7 @@ Still pending. Open the team sign-in from a second physical device. Record the d
 
 ## Frontend release check
 
-The [team demo](https://demeter-forest-guard.vercel.app/) passed frontend verification on 27 December 2026. The deployed script and stylesheet matched the production build at `40472f1` including the field-review updates. The queue contained all 102 indexed sites exactly once. A fresh signed-in Chromium session at 390 × 844 verified the five case placements, acquisition dates, aligned layers and report previews. A separate browser session simulated a 503 response and retained site navigation without showing placeholder ranks or enabling saves. Physical phone testing remains separate.
+The [previous team demo](https://demeter-forest-guard.vercel.app/) passed frontend verification on 27 December 2026. The deployed script and stylesheet matched the production build at `40472f1` including the field-review updates. The queue contained all 102 indexed sites exactly once. A fresh signed-in Chromium session at 390 × 844 verified the five case placements, acquisition dates, aligned layers and report previews. A separate browser session simulated a 503 response and retained site navigation without showing placeholder ranks or enabling saves. Physical phone testing remains separate.
 
 To repeat the read-only check, build the frontend with the committed lockfile, install Playwright and Chromium, and run the following from the repository root. Keep the key file outside the repository.
 

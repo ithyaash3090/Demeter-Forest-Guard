@@ -1,5 +1,7 @@
 # Demeter - Forest Guard
 
+**[Open the live demo](https://demeter-forestguard.vercel.app/)** · 102 Sentinel-2 sites · [Team sign-in](https://demeter-forestguard.vercel.app/api/login)
+
 [Local forest-loss research desk and reproducibility guide](FOREST_REVIEW.md) · [Brazil release tracker](https://github.com/ithyaash3090/Demeter-Forest-Guard/issues/166)
 
 **Forest-cover alert triage** · HyperLearningTech Winter Hackathon ’26
@@ -155,7 +157,7 @@ With the five-site previews staged before the build and Chromium installed, run 
 
 The production index stores the deployment time, environment and Git revision in the `demeter-deployment` meta tag. Build the frontend from a clean checkout of the revision being published before running `python -m scripts.stage_vercel build/new-release`. The staged Vercel build stamps the page once, so reloads and API restarts preserve the same time.
 
-Open the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
+Open the [team sign-in](https://demeter-forestguard.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
 Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for demo traffic. Each write transfers the complete SQLite file.
 
@@ -176,7 +178,7 @@ The optional coverage check opens each case, compares the three image dates and 
 Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.txt` for all deployed cases. Check the five walkthrough cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
-python -m scripts.check_review --url https://demeter-forest-guard.vercel.app --storage-state /path/to/session.json
+python -m scripts.check_review --url https://demeter-forestguard.vercel.app --storage-state /path/to/session.json
 ```
 
 Use the [five-site device check](imagery/DEVICE_CHECK.md) for per-layer screenshots, file comparisons and an independent physical-device review.

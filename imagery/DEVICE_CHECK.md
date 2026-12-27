@@ -24,7 +24,7 @@ For an independent check of the public PNGs, run the following without a
 session. This compares decoded RGBA pixels, including transparency.
 
 ```sh
-python -m scripts.check_device_layers https://demeter-forest-guard.vercel.app build/public-check --public-only
+python -m scripts.check_device_layers https://demeter-forestguard.vercel.app build/public-check --public-only
 ```
 
 If a local image differs from the release, repeat with a fresh destination

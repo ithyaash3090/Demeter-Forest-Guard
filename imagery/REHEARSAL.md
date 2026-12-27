@@ -4,7 +4,7 @@ Install the [browser prerequisites](../README.md) and run the following commands
 
 ```powershell
 python -m scripts.record_walkthrough --rehearse
-python -m scripts.imagery_rehearsal https://demeter-forest-guard.vercel.app build/host-rehearsal --login
+python -m scripts.imagery_rehearsal https://demeter-forestguard.vercel.app build/host-rehearsal --login
 ```
 
 The first command uses a disposable local database. The second prompts privately for the team key and permits only same-origin reads after sign-in. No browser state is written. For an already running local production build use the loopback origin and omit the login flag.
