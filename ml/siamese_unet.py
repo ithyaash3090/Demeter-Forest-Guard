@@ -5,15 +5,16 @@ Key guardrails enforced by this module:
   training or evaluation run starts (e.g. ``JL1-CD-Trees`` is blocked by default).
 - Outputs are uncalibrated raw change scores (``score_type="raw_change_score"``,
   ``confidence_available=False``). Probability calibration and final threshold
-  selection belong to the validation-only calibration step.
+  selection for calibrated scores belong to the validation-only calibration step.
 - The module can be imported safely in environments without PyTorch so CI and
   the mandatory RGB difference fallback remain operational.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal, Sequence
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -22,8 +23,8 @@ from ml.provenance import InferenceProvenance, build_inference_provenance
 
 try:
     import torch
-    import torch.nn as nn
     import torch.nn.functional as F
+    from torch import nn
 
     TORCH_AVAILABLE = True
 except ImportError:  # pragma: no cover - exercised in torch-free CI environments
@@ -56,9 +57,135 @@ class BinaryChangeMetrics(BaseModel):
     false_positive_rate: float = Field(ge=0.0, le=1.0)
 
 
+RAW_GRID = [i / 100 for i in range(1, 101)]
+
+
+class GroupHistogram(BaseModel):
+    """Counts indexed by the number of raw thresholds passed (inclusive)."""
+
+    positive: list[int]
+    negative: list[int]
+    pairs: int = 0
+
+    def metrics(self, index: int) -> BinaryChangeMetrics:
+        cut = index + 1
+        return metrics_from_counts(
+            sum(self.positive[cut:]),
+            sum(self.negative[cut:]),
+            sum(self.negative[:cut]),
+            sum(self.positive[:cut]),
+        )
+
+
+class ValidationFold(BaseModel):
+    held_out: str
+    raw_threshold: float
+    metrics: BinaryChangeMetrics
+
+
+class GroupValidation(BaseModel):
+    histograms: dict[str, GroupHistogram]
+    folds: list[ValidationFold]
+    mean_f1: float
+    worst_f1: float
+    mean_fpr: float
+    pooled_oof: BinaryChangeMetrics
+
+    def rank(self) -> tuple[float, float, float]:
+        return self.mean_f1, self.worst_f1, -self.mean_fpr
+
+
+class SelectorComparison(BaseModel):
+    baseline_epoch: int
+    baseline_raw_threshold: float
+    candidate_epoch: int
+    candidate_raw_threshold: float
+    candidate_pooled: BinaryChangeMetrics
+    selected: Literal["pooled", "group_oof"]
+    raw_grid: list[float]
+
+
+def _pool(metrics: Sequence[BinaryChangeMetrics]) -> BinaryChangeMetrics:
+    return metrics_from_counts(
+        sum(m.tp for m in metrics),
+        sum(m.fp for m in metrics),
+        sum(m.tn for m in metrics),
+        sum(m.fn for m in metrics),
+    )
+
+
+def _fit_raw_threshold(groups: Sequence[GroupHistogram], grid: list[float]):
+    """Maximize pooled F1, then minimize FPR, then prefer the higher cutoff."""
+
+    def candidate(index: int):
+        pooled = _pool([group.metrics(index) for group in groups])
+        return grid[index], pooled
+
+    return max(
+        map(candidate, range(len(grid))),
+        key=lambda row: (row[1].f1, -row[1].false_positive_rate, row[0]),
+    )
+
+
+def score_validation_groups(
+    groups: dict[str, GroupHistogram], grid: list[float]
+) -> GroupValidation:
+    if len(groups) != 5 or any(not name or h.pairs < 1 for name, h in groups.items()):
+        raise ValueError("Expected five nonempty validation groups")
+    if not grid or grid != sorted(set(grid)) or any(not 0 <= t <= 1 for t in grid):
+        raise ValueError("Expected increasing raw thresholds in [0, 1]")
+    for h in groups.values():
+        for bins in (h.positive, h.negative):
+            if len(bins) != len(grid) + 1 or min(bins) < 0:
+                raise ValueError("Invalid score histogram")
+    folds = []
+    for held_out in sorted(groups):
+        fit = [h for name, h in groups.items() if name != held_out]
+        threshold, _ = _fit_raw_threshold(fit, grid)
+        folds.append(
+            ValidationFold(
+                held_out=held_out,
+                raw_threshold=threshold,
+                metrics=groups[held_out].metrics(grid.index(threshold)),
+            )
+        )
+    scores = [fold.metrics for fold in folds]
+    return GroupValidation(
+        histograms=groups,
+        folds=folds,
+        mean_f1=sum(m.f1 for m in scores) / len(scores),
+        worst_f1=min(m.f1 for m in scores),
+        mean_fpr=sum(m.false_positive_rate for m in scores) / len(scores),
+        pooled_oof=_pool(scores),
+    )
+
+
+def _cache_batch(groups, batch, probs, truth, grid):
+    ids = batch.get("group_id") if isinstance(batch, dict) else None
+    if not isinstance(ids, (list, tuple)) or len(ids) != len(probs):
+        raise ValueError("Supply one validation group_id per image pair")
+    edges = probs.new_tensor(grid)
+    bins = torch.bucketize(probs.contiguous(), edges, right=True).cpu()
+    truth = truth.cpu()
+    size = len(grid) + 1
+    for name, indices, labels in zip(ids, bins, truth):
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Missing validation group_id")
+        hist = groups.setdefault(
+            name, GroupHistogram(positive=[0] * size, negative=[0] * size)
+        )
+        hist.pairs += 1
+        for counts, mask in ((hist.positive, labels), (hist.negative, ~labels)):
+            added = torch.bincount(indices[mask], minlength=size).tolist()
+            for i, count in enumerate(added):
+                counts[i] += count
+
+
 class TrainingConfig(BaseModel):
     """Hyperparameters for Siamese U-Net training and evaluation."""
 
+    selector: Literal["pooled", "group_oof"] = "pooled"
+    validation_only: bool = False
     epochs: int = Field(default=1, ge=1)
     learning_rate: float = Field(default=1e-4, gt=0.0)
     weight_decay: float = Field(default=1e-4, ge=0.0)
@@ -78,6 +205,7 @@ class EpochMetrics(BaseModel):
     train_loss: float = Field(ge=0.0)
     val_loss: float = Field(ge=0.0)
     val_metrics: BinaryChangeMetrics
+    group_validation: GroupValidation | None = None
 
 
 class PipelineResult(BaseModel):
@@ -97,6 +225,7 @@ class PipelineResult(BaseModel):
     shared_weights: bool = True
     fallback_used: bool = False
     fallback_reason: str | None = None
+    comparison: SelectorComparison | None = None
     history: list[EpochMetrics] = Field(default_factory=list)
     best_epoch: int | None = Field(default=None, ge=1)
     eval_metrics: BinaryChangeMetrics | None = None
@@ -432,6 +561,7 @@ if TORCH_AVAILABLE:
         device: str,
         *,
         decision_threshold: float = 0.5,
+        group_cache: dict[str, GroupHistogram] | None = None,
     ) -> tuple[float, BinaryChangeMetrics]:
         """Evaluate model loss and pixel-level confusion metrics on a loader."""
         if not (0.0 <= decision_threshold <= 1.0):
@@ -452,6 +582,8 @@ if TORCH_AVAILABLE:
             probs = torch.sigmoid(logits)
             preds = probs >= decision_threshold
             truth = mask >= 0.5
+            if group_cache is not None:
+                _cache_batch(group_cache, batch, probs, truth, RAW_GRID)
             tp += int((preds & truth).sum().item())
             fp += int((preds & ~truth).sum().item())
             fn += int((~preds & truth).sum().item())
@@ -473,6 +605,40 @@ def _select_best_state_rank(metrics: BinaryChangeMetrics) -> tuple[float, float,
     return (metrics.f1, metrics.iou, -metrics.false_positive_rate)
 
 
+def compare_selectors(
+    history: list[EpochMetrics], baseline_threshold: float
+) -> SelectorComparison:
+    """Both epoch rankings use the same validation pass. Exact ties keep the first epoch."""
+    if not history or any(row.group_validation is None for row in history):
+        raise ValueError("Group validation is required for every epoch")
+
+    def composition(row):
+        return {
+            name: (h.pairs, sum(h.positive), sum(h.negative))
+            for name, h in row.group_validation.histograms.items()
+        }
+
+    expected = composition(history[0])
+    if any(composition(row) != expected for row in history):
+        raise ValueError("Validation groups or label counts changed across epochs")
+    baseline = max(history, key=lambda row: _select_best_state_rank(row.val_metrics))
+    candidate = max(history, key=lambda row: row.group_validation.rank())
+    grid = RAW_GRID
+    cutoff, pooled = _fit_raw_threshold(
+        list(candidate.group_validation.histograms.values()), grid
+    )
+    improved = candidate.group_validation.mean_f1 > baseline.group_validation.mean_f1
+    return SelectorComparison(
+        baseline_epoch=baseline.epoch,
+        baseline_raw_threshold=baseline_threshold,
+        candidate_epoch=candidate.epoch,
+        candidate_raw_threshold=cutoff,
+        candidate_pooled=pooled,
+        selected="group_oof" if improved else "pooled",
+        raw_grid=grid,
+    )
+
+
 def run_training_pipeline(
     train_loader: Any,
     val_loader: Any,
@@ -490,6 +656,8 @@ def run_training_pipeline(
     """
     cfg = ml_config or default_ml_config()
     tcfg = train_config or TrainingConfig()
+    if tcfg.validation_only:
+        test_loader = None
     target_dataset = dataset_id or cfg.primary_split.dataset_id
 
     ensure_dataset_permitted(cfg, target_dataset, purpose="training")
@@ -558,21 +726,32 @@ def run_training_pipeline(
     best_rank: tuple[float, float, float] | None = None
     best_state: dict[str, torch.Tensor] | None = None
 
+    candidate_state = None
+    candidate_rank = None
     for epoch in range(1, tcfg.epochs + 1):
         train_loss = train_one_epoch(model, train_loader, optimizer, criterion, device)
+        cache = {} if tcfg.selector == "group_oof" else None
         val_loss, val_metrics = evaluate_model(
             model,
             val_loader,
             criterion,
             device,
             decision_threshold=tcfg.decision_threshold,
+            group_cache=cache,
         )
+        grouped = score_validation_groups(cache, RAW_GRID) if cache is not None else None
+        if grouped and (candidate_rank is None or grouped.rank() > candidate_rank):
+            candidate_rank = grouped.rank()
+            candidate_state = {
+                k: v.detach().cpu().clone() for k, v in model.state_dict().items()
+            }
         history.append(
             EpochMetrics(
                 epoch=epoch,
                 train_loss=train_loss,
                 val_loss=val_loss,
                 val_metrics=val_metrics,
+                group_validation=grouped,
             )
         )
         rank = _select_best_state_rank(val_metrics)
@@ -582,6 +761,17 @@ def run_training_pipeline(
             best_state = {
                 k: v.detach().cpu().clone() for k, v in model.state_dict().items()
             }
+
+    comparison = None
+    threshold = tcfg.decision_threshold
+    source = "baseline_heuristic"
+    if tcfg.selector == "group_oof":
+        comparison = compare_selectors(history, threshold)
+        if comparison.selected == "group_oof":
+            best_epoch = comparison.candidate_epoch
+            best_state = candidate_state
+            threshold = comparison.candidate_raw_threshold
+            source = "validation_only"
 
     if best_state is not None:
         model.load_state_dict(best_state)
@@ -595,7 +785,8 @@ def run_training_pipeline(
                 "model_name": "siamese_unet_resnet34",
                 "dataset_id": target_dataset,
                 "best_epoch": best_epoch,
-                "decision_threshold": tcfg.decision_threshold,
+                "decision_threshold": threshold,
+                "threshold_selected_on": source,
                 "score_type": "raw_change_score",
                 "confidence_available": False,
                 "state_dict": best_state,
@@ -611,17 +802,19 @@ def run_training_pipeline(
             test_loader,
             criterion,
             device,
-            decision_threshold=tcfg.decision_threshold,
+            decision_threshold=threshold,
         )
 
     provenance = build_inference_provenance(
         model_name="siamese_unet_resnet34",
         encoder=cfg.model.encoder,
         checkpoint_path=saved_checkpoint,
-        decision_threshold=tcfg.decision_threshold,
-        threshold_selected_on="baseline_heuristic",
-        calibration_method=cfg.calibration.calibration_method,
-        calibration_fitted_on=cfg.calibration.calibration_fitted_on,
+        decision_threshold=threshold,
+        threshold_selected_on=source,
+        threshold_selection_criterion="pooled raw F1" if source == "validation_only" else None,
+        threshold_reference_split="val" if source == "validation_only" else None,
+        calibration_method="none",
+        calibration_fitted_on="none",
         score_type="raw_change_score",
         confidence_available=False,
         dataset_id=target_dataset,
@@ -633,12 +826,13 @@ def run_training_pipeline(
         dataset_id=target_dataset,
         score_type="raw_change_score",
         confidence_available=False,
-        decision_threshold=tcfg.decision_threshold,
-        threshold_selected_on="baseline_heuristic",
+        decision_threshold=threshold,
+        threshold_selected_on=source,
         device=device,
         shared_weights=True,
         fallback_used=False,
         history=history,
+        comparison=comparison,
         best_epoch=best_epoch,
         eval_metrics=eval_metrics,
         checkpoint_path=saved_checkpoint,

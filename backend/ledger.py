@@ -9,7 +9,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .db import get_case_detail, utc_now_iso
-from .exports import _REFERENCE, build_case_export, render_case_handover_html
+from .exports import (
+    _REFERENCE,
+    build_case_export,
+    render_case_handover_html,
+    safe_export_stem,
+)
 from .models import (
     CaseDetailResponse,
     CaseLedgerIntegrityResponse,
@@ -302,8 +307,9 @@ def build_five_case_handover_bundle(
         )
 
         if target_dir is not None:
-            (target_dir / f"{case.case_id}.json").write_bytes(json_bytes)
-            (target_dir / f"{case.case_id}.html").write_bytes(html_bytes)
+            stem = safe_export_stem(case.case_id)
+            (target_dir / f"{stem}.json").write_bytes(json_bytes)
+            (target_dir / f"{stem}.html").write_bytes(html_bytes)
 
     bundle = HandoverManifestBundleResponse(
         contract_version=API_CONTRACT_VERSION,

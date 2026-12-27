@@ -10,7 +10,7 @@ import httpx
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-TEAM = "https://demeter-forest-guard-pranav.vercel.app"
+TEAM = "https://demeter-forest-guard.vercel.app"
 
 
 def check(client: httpx.Client):

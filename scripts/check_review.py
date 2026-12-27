@@ -106,7 +106,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
 
 def check_sites(page: Page, require_images: bool, *, require_empty_history: bool = True) -> None:
     sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf-8"))
-    expect(page.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
+    expect(page.get_by_role("searchbox", name="Find a case")).to_be_visible()
     for case_id, state in CASES.items():
         case = get_case(page, case_id)
         assert case["queue_state"] == state, case_id
@@ -116,7 +116,9 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             response = page.request.get(f"/api/cases/{case_id}/export")
             expect(response).to_be_ok()
             assert response.json()["decision_history"] == case["decisions"], case_id
-        page.get_by_role("combobox", name="Site").select_option(case_id)
+        page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{re.escape(case_id)} ")).click()
+        page.locator(".sources summary").click()
+        page.locator(".quality summary").click()
         queue = page.get_by_role("region", name=QUEUES[state], exact=True)
         expect(queue.locator('[aria-pressed="true"]')).to_have_accessible_name(
             re.compile(rf"^{re.escape(case_id)} ")
@@ -156,8 +158,8 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
 
 def check_reload(page: Page) -> dict:
     case_id = "BR021"
-    selector = page.get_by_role("combobox", name="Site")
-    selector.select_option(case_id)
+    queue_row = page.locator(".case-list").get_by_role("button", name=re.compile("^BR021 "))
+    queue_row.click()
     before = get_case(page, case_id)
     review = page.get_by_role("region", name="Case review")
     expect(review).to_contain_text(case_id)
@@ -184,7 +186,7 @@ def check_reload(page: Page) -> dict:
         assert get_case(page, case_id)["decisions"] == receipts
 
     page.reload(wait_until="domcontentloaded")
-    expect(selector).to_have_value(case_id)
+    expect(queue_row).to_have_attribute("aria-pressed", "true")
     expect(entries).to_have_count(2)
     after = get_case(page, case_id)
     assert after["decisions"] == receipts
@@ -207,7 +209,7 @@ def check_reload(page: Page) -> dict:
 
 def check_history(entries: Locator, rows: list[dict], *, server_html: bool = False) -> None:
     """Check saved values in order, including empty notes, whitespace and HTML-like text."""
-    labels = {"monitor": "Monitor", "request_imagery": "Request clearer imagery"}
+    labels = {"dismiss": "Dismiss", "monitor": "Monitor", "request_imagery": "Request clearer imagery"}
     expect(entries).to_have_count(len(rows))
     for index, row in enumerate(rows):
         entry = entries.nth(index)
@@ -323,23 +325,19 @@ def tab_to(page: Page, target: Locator) -> None:
 def check_keyboard(page: Page, require_images: bool) -> None:
     page.set_viewport_size({"width": 320, "height": 750})
     page.emulate_media(forced_colors="active", reduced_motion="reduce")
-    page.goto("/?case=BR051", wait_until="domcontentloaded")
-    expect(page.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
+    page.goto("/", wait_until="domcontentloaded")
+    expect(page.get_by_role("searchbox", name="Find a case")).to_be_visible()
     for label in QUEUES.values():
         group = page.get_by_role("region", name=label, exact=True)
         expect(group.get_by_role("heading")).to_contain_text(label)
     key = page.keyboard.press
     key("Tab")
-    selector = page.get_by_role("combobox", name="Site")
-    expect(selector).to_be_focused()
-    key("ArrowDown")
-    expect(selector).to_have_value("BR012")
+    expect(page.get_by_role("searchbox")).to_be_focused()
+    page.keyboard.type("BR012")
+    key("Enter")
     review = page.get_by_role("region", name="Case review")
     expect(review).to_contain_text("BR012")
-    expect(page.get_by_role("button", name=re.compile("^BR012 "))).to_contain_text("Selected")
-    key("Tab")
-    expect(page.get_by_role("link", name="Skip to case evidence")).to_be_focused()
-    key("Enter")
+    expect(page.locator(".case-list").get_by_role("button", name=re.compile("^BR012 "))).to_contain_text("Selected")
     expect(page.get_by_role("region", name="Case details")).to_be_focused()
     key("Tab")
     expect(page.get_by_role("radio", name=re.compile("Baseline"))).to_be_focused()
@@ -386,7 +384,7 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     print("PASS keyboard only | site, evidence, save, download and focus restoration at 320px")
 
 
-def check_hosted(browser: Browser, url: str, storage_state: Path | None) -> None:
+def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) -> None:
     with browser.new_context(
         base_url=url,
         storage_state=storage_state,
@@ -409,7 +407,7 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | None) -> None
         page.on("pageerror", lambda error: errors.append(str(error)))
         response = page.goto("/", wait_until="domcontentloaded")
         assert response and response.ok, "The hosted frontend did not return a successful response"
-        expect(page.get_by_role("heading", name="Forest alert review")).to_be_visible()
+        expect(page.get_by_role("heading", name="Review queue")).to_be_visible()
         check_sites(page, require_images=True, require_empty_history=False)
         assert not errors, errors
         print("PASS hosted UI | five cases, report previews and aligned imagery layers at phone width")

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import math
+import re
 from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+SAFE_CASE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 QueueState = Literal["ranked", "needs_clearer_imagery", "open_review"]
 ImageryState = Literal["eligible", "needs_clearer_imagery", "open_review"]
@@ -26,6 +30,20 @@ class GridSpec(BaseModel):
     def validate_positive_dimensions(cls, value: list[int]) -> list[int]:
         if value[0] <= 0 or value[1] <= 0:
             raise ValueError("Grid dimensions must be positive")
+        return value
+
+    @field_validator("transform")
+    @classmethod
+    def validate_finite_transform(cls, value: list[float]) -> list[float]:
+        if not all(math.isfinite(item) for item in value):
+            raise ValueError("Grid transform values must be finite numbers")
+        return value
+
+    @field_validator("pixel_size_m")
+    @classmethod
+    def validate_finite_pixel_size(cls, value: float | None) -> float | None:
+        if value is not None and (not math.isfinite(value) or value <= 0):
+            raise ValueError("pixel_size_m must be a positive finite number")
         return value
 
 
@@ -120,6 +138,11 @@ class DecisionCreateRequest(BaseModel):
         if not cleaned:
             raise ValueError("Field must not be blank")
         return cleaned
+
+    @field_validator("notes")
+    @classmethod
+    def normalize_notes(cls, value: str) -> str:
+        return value.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
 class EvidenceSnapshotRecord(BaseModel):
@@ -370,6 +393,22 @@ class CaseIngestRequest(BaseModel):
             raise ValueError("Case fields must not be blank")
         return cleaned
 
+    @field_validator("case_id")
+    @classmethod
+    def validate_safe_case_id(cls, value: str) -> str:
+        if ".." in value or not SAFE_CASE_ID_RE.fullmatch(value):
+            raise ValueError(
+                "case_id must be 1-128 characters of [A-Za-z0-9._-] without '..'"
+            )
+        return value
+
+    @field_validator("latitude", "longitude", "hectares", "model_score", "calibrated_confidence")
+    @classmethod
+    def validate_finite_optional_floats(cls, value: float | None) -> float | None:
+        if value is not None and not math.isfinite(value):
+            raise ValueError("Numeric case fields must be finite")
+        return value
+
 
 class FiveCaseStatusItem(BaseModel):
     """Readiness report row for GET /api/pipeline/five-cases."""
@@ -468,3 +507,223 @@ class HandoverManifestBundleResponse(BaseModel):
     benchmark_sha256: str
     all_verified: bool
     cases: list[FiveCaseManifestEntry]
+
+
+class RouteRegressionCheck(BaseModel):
+    """Single API route verification result from clean-DB independent regression QA."""
+
+    route: str
+    method: str
+    status_code: int
+    passed: bool
+    detail: str
+
+
+class CleanDbQaReport(BaseModel):
+    """Aggregate clean-DB route coverage report returned by GET /api/pipeline/qa-report."""
+
+    contract_version: str
+    seed_defaults: bool
+    total_routes: int = Field(ge=0)
+    covered_routes: int = Field(ge=0)
+    route_coverage_pct: float = Field(ge=0.0, le=100.0)
+    passed_checks: int = Field(ge=0)
+    failed_checks: int = Field(ge=0)
+    all_passed: bool
+    checks: list[RouteRegressionCheck]
+
+
+class ClusteringStressMetrics(BaseModel):
+    """Permutation-invariance and same-date flood metrics from DBSCAN stress testing."""
+
+    alert_count: int = Field(ge=0)
+    cluster_count: int = Field(ge=0)
+    singleton_count: int = Field(ge=0)
+    duplicate_flood_isolated: bool
+    permutation_invariant: bool
+    duration_ms: float = Field(ge=0.0)
+
+
+class RankingStressReport(BaseModel):
+    """Extended-site queue and ranking stability report returned by GET /api/pipeline/stress-report."""
+
+    five_cases_passed_first: bool
+    extra_sites_ingested: int = Field(ge=0)
+    total_cases_after_expansion: int = Field(ge=0)
+    ranked_order_deterministic: bool
+    primary_five_preserved: bool
+    queue_counts: dict[str, int]
+    clustering: ClusteringStressMetrics
+    duration_ms: float = Field(ge=0.0)
+    all_passed: bool
+
+
+class SignedDecisionReceipt(BaseModel):
+    """Immutable per-decision cryptographic receipt written on decision commit."""
+
+    receipt_id: int = Field(ge=1)
+    decision_id: int = Field(ge=1)
+    case_id: str
+    evidence_version: int = Field(ge=1)
+    payload_sha256: str
+    previous_chain_sha256: str
+    chain_sha256: str
+    signature_scheme: Literal["sha256-chain", "hmac-sha256"]
+    receipt_hmac_sha256: str | None = None
+    issued_at: str
+
+
+class CaseReceiptAuditResponse(BaseModel):
+    """Verification report across every decision receipt and immutability trigger for a case."""
+
+    case_id: str
+    decision_count: int = Field(ge=0)
+    receipt_count: int = Field(ge=0)
+    missing_receipt_ids: list[int] = Field(default_factory=list)
+    tampered_receipt_ids: list[int] = Field(default_factory=list)
+    receipt_triggers_verified: bool
+    chain_head_sha256: str
+    hmac_verified: bool | None = None
+    all_verified: bool
+    receipts: list[SignedDecisionReceipt] = Field(default_factory=list)
+
+
+class SyncCheckpointRequest(BaseModel):
+    """Request payload for POST /api/pipeline/checkpoints."""
+
+    target_store: str = Field(min_length=1)
+    verified_by: str = Field(min_length=1)
+
+    @field_validator("target_store", "verified_by")
+    @classmethod
+    def reject_blank_checkpoint_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Checkpoint fields must not be blank")
+        return cleaned
+
+
+class SyncCheckpointRecord(BaseModel):
+    """Immutable replication checkpoint watermark recorded in SQLite."""
+
+    checkpoint_id: int = Field(ge=1)
+    target_store: str
+    db_sha256: str
+    case_count: int = Field(ge=0)
+    decision_count: int = Field(ge=0)
+    head_chain_sha256: str
+    verified_by: str
+    created_at: str
+
+
+class SyncCheckpointListResponse(BaseModel):
+    """Recorded sync checkpoints returned by GET /api/pipeline/checkpoints."""
+
+    total_checkpoints: int = Field(ge=0)
+    checkpoints: list[SyncCheckpointRecord] = Field(default_factory=list)
+
+
+class DependencySpecStatus(BaseModel):
+    """Version check result for a single locked backend package requirement."""
+
+    package: str
+    requirement_spec: str
+    locked_version: str
+    installed_version: str | None = None
+    within_bounds: bool
+
+
+class StartupPreflightReport(BaseModel):
+    """Reproducible backend dependency, startup, and hygiene verification report."""
+
+    contract_version: str
+    python_version: str
+    requirements_sha256: str
+    lock_sha256: str
+    dependencies_locked: bool
+    dependencies_within_bounds: bool
+    cold_boot_ms: float = Field(ge=0.0)
+    seeded_case_count: int = Field(ge=0)
+    schema_triggers_verified: bool
+    backend_ast_clean: bool
+    dependencies: list[DependencySpecStatus] = Field(default_factory=list)
+    hygiene_warnings: list[str] = Field(default_factory=list)
+    all_passed: bool
+
+
+class RehearsalCaseCheck(BaseModel):
+    """Verification outcome for one walkthrough case during demo rehearsal probing."""
+
+    case_id: str
+    queue_state: QueueState
+    frame_count: int = Field(ge=0)
+    alert_count: int = Field(ge=0)
+    export_status_code: int
+    passed: bool
+
+
+class RehearsalStabilityReport(BaseModel):
+    """Deterministic demo DB reset and live stability report returned by GET /api/pipeline/rehearsal-readiness."""
+
+    contract_version: str
+    seed_digest_sha256: str
+    deterministic_reset_verified: bool
+    reset_after_rehearsal_clean: bool
+    total_seeded_cases: int = Field(ge=0)
+    rehearsal_requests_sent: int = Field(ge=0)
+    failed_requests: int = Field(ge=0)
+    max_latency_ms: float = Field(ge=0.0)
+    walkthrough_cases: list[RehearsalCaseCheck] = Field(default_factory=list)
+    all_passed: bool
+
+
+class SubmissionCheckItem(BaseModel):
+    """Individual metadata, link, deployment, or attribution audit verification."""
+
+    check_id: str
+    category: str
+    passed: bool
+    detail: str
+
+
+class SubmissionAuditReport(BaseModel):
+    """Project submission compliance report returned by GET /api/pipeline/submission-audit."""
+
+    team_name: str
+    problem_id: str
+    category: str
+    team_lead: str
+    repo_url: str
+    metadata_sha256: str
+    total_checks: int = Field(ge=0)
+    passed_checks: int = Field(ge=0)
+    failed_checks: int = Field(ge=0)
+    relative_links_checked: int = Field(ge=0)
+    broken_links: list[str] = Field(default_factory=list)
+    checks: list[SubmissionCheckItem] = Field(default_factory=list)
+    all_passed: bool
+
+
+class ReleaseGateCheck(BaseModel):
+    """Single cross-phase backend verification gate in the final release sign-off."""
+
+    gate_id: str
+    phase: str
+    passed: bool
+    detail: str
+
+
+class FinalReleaseSignoffReport(BaseModel):
+    """Final release readiness & 28-task sign-off report returned by GET /api/pipeline/release-signoff."""
+
+    release_tag: str
+    contract_version: str
+    openapi_sha256: str
+    phases_completed_for_lead: int = Field(ge=0, le=7)
+    planned_tasks_per_member: int = Field(ge=0)
+    trigger_count: int = Field(ge=0)
+    total_gates: int = Field(ge=0)
+    passed_gates: int = Field(ge=0)
+    failed_gates: int = Field(ge=0)
+    all_signed_off: bool
+    gates: list[ReleaseGateCheck] = Field(default_factory=list)

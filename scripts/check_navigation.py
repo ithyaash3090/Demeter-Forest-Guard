@@ -9,8 +9,12 @@ from scripts.check_review import serve
 
 
 def check_navigation(page: Page) -> None:
-    page.goto("/?case=all", wait_until="domcontentloaded")
-    expect(page.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
+    page.goto("/", wait_until="domcontentloaded")
+    expect(page.get_by_role("searchbox")).to_be_visible()
+    expect(page.get_by_role("region", name="Site map")).to_be_in_viewport()
+    expect(page.get_by_role("heading", name="Review queue")).to_be_in_viewport()
+    expect(page.locator(".case-row")).to_have_count(102)
+    expect(page.locator(".detail, .analytics-toggle, .visit-link, .cluster-guide")).to_have_count(0)
     details = page.get_by_role("region", name="Case details")
     for case_id in ("BR012", "BR021", "BR021"):
         row = page.locator(".case-row").filter(has_text=case_id)

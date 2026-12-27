@@ -1,4 +1,4 @@
-.image-inspection { margin: 20px 0; }
+.image-inspection { margin: 16px 0; container-type: inline-size; }
 .image-inspection fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .image-inspection legend { padding: 0 0 10px; font-weight: 620; font-size: 14px; }
 .image-inspection label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
@@ -35,8 +35,19 @@
 @media (max-width: 1040px) {
   .dates label { font-size: 13px; padding: 9px; }
 }
-@media (max-width: 940px) and (min-width: 781px), (max-width: 600px) {
+@container (max-width: 580px) {
   .inspection-body { grid-template-columns: 1fr; gap: 16px; }
-  .dates { grid-template-columns: 1fr; }
-  .dates time { display: inline; margin-left: 8px; }
+  .dates { gap: 4px; }
+  .dates label { position: relative; text-align: center; justify-content: center; font-size: 12px; padding: 10px 2px; }
+  .dates input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .dates label:focus-within { outline: 2px solid #2574b6; outline-offset: 1px; }
+  .dates label:has(:checked) { box-shadow: inset 0 -3px var(--pine); font-weight: 700; }
+  .dates time { font-size: 11px; }
+}
+@container (max-width: 310px) {
+  .dates label { font-size: 11px; }
+}
+@media (forced-colors: active) {
+  .dates label:has(:checked) { border: 2px solid Highlight; }
+  .dates label:focus-within { outline-color: Highlight; }
 }

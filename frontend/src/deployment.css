@@ -1,0 +1,61 @@
+.deployment { position: relative; font-size: 12px; white-space: nowrap; }
+.deployment button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  min-height: 34px;
+  border: 1px solid #ffffff36;
+  border-radius: 20px;
+  background: transparent;
+  color: #f0f8f2;
+  transition: background-color .18s ease;
+}
+.deployment button:hover, .deployment button[aria-expanded="true"] { background: #ffffff18; }
+.deployment button:focus-visible { outline-color: #c4ea86; }
+.deployment button svg:first-child { color: #c4ea86; }
+.deployment button[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.deployment time { font-variant-numeric: tabular-nums; }
+.deployment section {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 1100;
+  width: min(250px, calc(100vw - 32px));
+  padding: 16px;
+  color: var(--pine);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #092f2524;
+}
+.deployment strong { display: block; font-size: 14px; margin-bottom: 5px; }
+.deployment dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.deployment dd { margin: 0; text-align: right; font-weight: 600; }
+.deployment dt, .deployment small { color: var(--muted); }
+.deployment small { font-size: 11px; }
+@media (max-width: 680px) {
+  .masthead:has(.deployment) .product, .deployment button span { display: none; }
+  .masthead:has(.deployment) { gap: 8px; }
+}
+@media (max-width: 430px) {
+  .masthead:has(.deployment) { flex-wrap: wrap; height: auto; padding-block: 9px; row-gap: 3px; }
+  .masthead:has(.deployment) .brand { font-size: 18px; gap: 4px; }
+  .masthead:has(.deployment) .brand svg { width: 22px; }
+  .masthead:has(.deployment) .sample { font-size: 11px; padding: 5px 6px; }
+  .masthead:has(.deployment) .sample svg { display: none; }
+  .deployment { margin-left: auto; }
+  .deployment button { min-height: 32px; padding-inline: 6px; gap: 4px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deployment button { transition: none; }
+}
+@media (max-width: 345px) {
+  .masthead:has(.deployment) { padding-inline: 10px; gap: 5px; }
+}

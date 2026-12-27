@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -40,6 +41,17 @@ ACTION_LABELS = {
     "request_imagery": "Request clearer imagery",
     "dismiss": "Dismiss",
 }
+
+
+_SAFE_STEM_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def safe_export_stem(case_id: str) -> str:
+    """Return a path- and header-safe filename stem for a case handover export."""
+    cleaned = _SAFE_STEM_RE.sub("_", case_id.strip()).strip("._")
+    if not cleaned or ".." in cleaned:
+        raise ValueError(f"Unsafe export case identifier: {case_id!r}")
+    return cleaned
 
 
 def utc_export_timestamp() -> str:
@@ -294,14 +306,20 @@ def write_handover_files(
     exported_at: str | None = None,
 ) -> dict[str, Path]:
     """Write deterministic JSON and HTML handover artifacts for a case into output_dir."""
-    target_dir = Path(output_dir)
+    target_dir = Path(output_dir).resolve()
     target_dir.mkdir(parents=True, exist_ok=True)
+    stem = safe_export_stem(case.case_id)
+    if stem != case.case_id:
+        raise ValueError(f"Case identifier cannot be safely written as filename: {case.case_id!r}")
     payload = build_case_export(case, exported_at=exported_at)
 
-    json_path = target_dir / f"{case.case_id}-handover.json"
-    html_path = target_dir / f"{case.case_id}-handover.html"
-    json_path.write_text(payload.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    html_path.write_text(render_case_handover_html(payload), encoding="utf-8")
+    json_path = (target_dir / f"{stem}-handover.json").resolve()
+    html_path = (target_dir / f"{stem}-handover.html").resolve()
+    if target_dir not in json_path.parents or target_dir not in html_path.parents:
+        raise ValueError("Export output path escaped target directory")
+
+    json_path.write_bytes((payload.model_dump_json(indent=2) + "\n").encode("utf-8"))
+    html_path.write_bytes(render_case_handover_html(payload).encode("utf-8"))
     return {"json": json_path, "html": html_path}
 
 

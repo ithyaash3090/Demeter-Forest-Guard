@@ -141,9 +141,155 @@ BEGIN
     SELECT RAISE(ABORT, 'handover_manifests table is append-only; deletes are not permitted');
 END;
 
+CREATE TABLE IF NOT EXISTS decision_receipts (
+    receipt_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    decision_id INTEGER NOT NULL UNIQUE REFERENCES decisions(decision_id) ON DELETE CASCADE,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    evidence_version INTEGER NOT NULL,
+    payload_sha256 TEXT NOT NULL,
+    previous_chain_sha256 TEXT NOT NULL,
+    chain_sha256 TEXT NOT NULL,
+    signature_scheme TEXT NOT NULL,
+    receipt_hmac_sha256 TEXT,
+    issued_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_receipt_update
+BEFORE UPDATE ON decision_receipts
+BEGIN
+    SELECT RAISE(ABORT, 'decision_receipts table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_receipt_delete
+BEFORE DELETE ON decision_receipts
+BEGIN
+    SELECT RAISE(ABORT, 'decision_receipts table is immutable; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS sync_checkpoints (
+    checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    target_store TEXT NOT NULL,
+    db_sha256 TEXT NOT NULL,
+    case_count INTEGER NOT NULL,
+    decision_count INTEGER NOT NULL,
+    head_chain_sha256 TEXT NOT NULL,
+    verified_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_checkpoint_update
+BEFORE UPDATE ON sync_checkpoints
+BEGIN
+    SELECT RAISE(ABORT, 'sync_checkpoints table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_checkpoint_delete
+BEFORE DELETE ON sync_checkpoints
+BEGIN
+    SELECT RAISE(ABORT, 'sync_checkpoints table is append-only; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS runtime_boot_audits (
+    boot_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_version TEXT NOT NULL,
+    lock_sha256 TEXT NOT NULL,
+    schema_trigger_count INTEGER NOT NULL,
+    seeded_case_count INTEGER NOT NULL,
+    boot_latency_ms REAL NOT NULL,
+    verified_clean INTEGER NOT NULL CHECK (verified_clean IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_boot_audit_update
+BEFORE UPDATE ON runtime_boot_audits
+BEGIN
+    SELECT RAISE(ABORT, 'runtime_boot_audits table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_boot_audit_delete
+BEFORE DELETE ON runtime_boot_audits
+BEGIN
+    SELECT RAISE(ABORT, 'runtime_boot_audits table is immutable; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS rehearsal_resets (
+    reset_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    db_path TEXT NOT NULL,
+    seed_digest_sha256 TEXT NOT NULL,
+    case_count INTEGER NOT NULL,
+    five_case_ready INTEGER NOT NULL CHECK (five_case_ready IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_rehearsal_reset_update
+BEFORE UPDATE ON rehearsal_resets
+BEGIN
+    SELECT RAISE(ABORT, 'rehearsal_resets table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_rehearsal_reset_delete
+BEFORE DELETE ON rehearsal_resets
+BEGIN
+    SELECT RAISE(ABORT, 'rehearsal_resets table is immutable; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS submission_audits (
+    audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_name TEXT NOT NULL,
+    problem_id TEXT NOT NULL,
+    category TEXT NOT NULL,
+    metadata_sha256 TEXT NOT NULL,
+    checks_passed INTEGER NOT NULL,
+    total_checks INTEGER NOT NULL,
+    all_passed INTEGER NOT NULL CHECK (all_passed IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_submission_audit_update
+BEFORE UPDATE ON submission_audits
+BEGIN
+    SELECT RAISE(ABORT, 'submission_audits table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_submission_audit_delete
+BEFORE DELETE ON submission_audits
+BEGIN
+    SELECT RAISE(ABORT, 'submission_audits table is immutable; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS release_signoffs (
+    signoff_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    release_tag TEXT NOT NULL,
+    contract_version TEXT NOT NULL,
+    openapi_sha256 TEXT NOT NULL,
+    trigger_count INTEGER NOT NULL,
+    gates_passed INTEGER NOT NULL,
+    total_gates INTEGER NOT NULL,
+    signed_off INTEGER NOT NULL CHECK (signed_off IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_release_signoff_update
+BEFORE UPDATE ON release_signoffs
+BEGIN
+    SELECT RAISE(ABORT, 'release_signoffs table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_release_signoff_delete
+BEFORE DELETE ON release_signoffs
+BEGIN
+    SELECT RAISE(ABORT, 'release_signoffs table is immutable; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
 CREATE INDEX IF NOT EXISTS idx_decisions_case_id ON decisions (case_id, decision_id ASC);
 CREATE INDEX IF NOT EXISTS idx_snapshots_case_id ON evidence_snapshots (case_id, evidence_version ASC);
 CREATE INDEX IF NOT EXISTS idx_handover_manifests_case_id ON handover_manifests (case_id, manifest_id ASC);
+CREATE INDEX IF NOT EXISTS idx_decision_receipts_case_id ON decision_receipts (case_id, receipt_id ASC);
+CREATE INDEX IF NOT EXISTS idx_sync_checkpoints_store ON sync_checkpoints (target_store, checkpoint_id DESC);
+CREATE INDEX IF NOT EXISTS idx_runtime_boot_audits_ts ON runtime_boot_audits (recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rehearsal_resets_ts ON rehearsal_resets (recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_submission_audits_ts ON submission_audits (recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_release_signoffs_ts ON release_signoffs (recorded_at DESC);

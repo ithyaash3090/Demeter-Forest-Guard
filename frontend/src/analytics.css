@@ -1,0 +1,61 @@
+.analytics-toggle, .analytics button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 9px 12px;
+  background: white;
+  color: var(--pine);
+}
+.toolbar label { margin-left: auto; }
+.analytics-toggle { padding: 12px; }
+.analytics {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(14px, 2vw, 28px);
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.analytics-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.analytics-head h2, .analytics-head h3 { margin: 0 auto 0 0; }
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 16px;
+  margin: 20px 0 24px;
+}
+.analytics-grid > div { background: #f3f7f3; border-radius: 12px; padding: 16px; }
+.analytics-grid h3 { margin: 0 0 12px; }
+.analytics-grid button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 1fr 28px;
+  width: 100%;
+  padding: 7px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+}
+.analytics td button { padding: 4px 8px; border: none; text-decoration: underline; }
+.analytics-grid strong { text-align: right; }
+.analytics-grid button[aria-pressed=true] { background: var(--pine); color: white; }
+.track, .track span { display: block; height: 9px; border-radius: 6px; background: #dae5dd; }
+.track span { background: #348661; }
+.analytics-grid > div:last-child .track span { background: #ce8a2d; }
+.progress-total { font-size: 32px; letter-spacing: -1px; }
+.analytics progress { width: 100%; accent-color: var(--pine); margin-top: 12px; }
+.analytics-scroll { overflow: auto; max-height: 360px; margin-top: 14px; }
+.analytics table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.analytics th, .analytics td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.analytics th { position: sticky; top: 0; background: #ecf2ec; }
+.analytics-toggle, .analytics .download { background: var(--pine); color: white; }
+.analytics button:hover, .analytics-toggle:hover { background: #22644e; color: white; }
+@media (max-width: 900px) {
+  .toolbar { flex-wrap: wrap; }
+  .toolbar label { margin-left: 0; }
+}

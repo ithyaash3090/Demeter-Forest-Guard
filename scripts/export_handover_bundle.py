@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from backend.db import get_connection, init_db, seed_default_cases
+from backend.exports import safe_export_stem
 from backend.ledger import build_five_case_handover_bundle
 from backend.models import HandoverManifestBundleResponse
 from scripts.verify_handover import checked_reference, inspect_file
@@ -26,8 +27,9 @@ def verify_materialized_bundle(
     failures: dict[str, list[str]] = {}
     reference = checked_reference(ROOT)
     for entry in bundle.cases:
-        json_path = output_dir / f"{entry.case_id}.json"
-        html_path = output_dir / f"{entry.case_id}.html"
+        stem = safe_export_stem(entry.case_id)
+        json_path = output_dir / f"{stem}.json"
+        html_path = output_dir / f"{stem}.html"
         entry_errors: list[str] = []
         if not json_path.is_file():
             entry_errors.append("missing.json")

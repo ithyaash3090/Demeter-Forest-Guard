@@ -35,7 +35,8 @@ def expected_scene(path):
     with rasterio.open(rgb) as src, rasterio.open(scl) as classes:
         if src.bounds != classes.bounds or src.crs != classes.crs or not src.crs:
             raise ValueError("Source rasters have different footprints")
-        values = classes.read(1, out_shape=src.shape, resampling=rasterio.enums.Resampling.nearest)
+        values = classes.read(1, out_shape=src.shape, masked=True,
+                              resampling=rasterio.enums.Resampling.nearest).filled(0)
         if values.min() < 0 or values.max() > 11:
             raise ValueError("Unknown scene class")
         counts = np.bincount(values.ravel(), minlength=12)
@@ -43,7 +44,9 @@ def expected_scene(path):
         cloud = int(counts[8:11].sum())
         area = "Unavailable"
         code = src.crs.to_epsg() or 0
-        if (32601 <= code <= 32660 or 32701 <= code <= 32760) and src.res == (10, 10) and src.transform.is_rectilinear:
+        t = src.transform
+        north_up_10m = (t.a, t.b, t.d, t.e) == (10, 0, 0, -10)
+        if (32601 <= code <= 32660 or 32701 <= code <= 32760) and north_up_10m:
             area = f"{usable * abs(src.transform.determinant) / 10000:.2f} ha"
         return {"Usable tile": percent(usable, values.size),
                 "Cloud cover": percent(cloud, values.size), "Usable area": area}
