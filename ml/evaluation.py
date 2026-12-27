@@ -1003,6 +1003,23 @@ def _rgb_diff_pair_scores(before: Any, after: Any) -> Any:
     return scores
 
 
+class GroupedValidation:
+    def __init__(self, dataset):
+        self.dataset = dataset
+
+    def __len__(self):
+        return len(self.dataset)
+
+    def __getitem__(self, index):
+        before, after, mask = self.dataset[index]
+        return {
+            "before": before,
+            "after": after,
+            "mask": mask,
+            "group_id": self.dataset.pairs[index].group_id,
+        }
+
+
 def _make_pair_byte_reader(manifest: DatasetSplitManifest):
     """Return a context-aware pair byte reader for zip or extracted folder manifests."""
     source = Path(manifest.source_path)
@@ -1106,6 +1123,8 @@ def evaluate_forest_change_benchmark(
     F1, and false-positive rate once on ``test`` for ``rgb_diff_baseline`` and
     optional ``siamese_unet_resnet34``.
     """
+    if train_config is not None and train_config.validation_only:
+        raise ValueError("Held-out evaluation disabled. Use scripts.compare_selectors for validation only.")
     cfg = ml_config or default_ml_config()
     if manifest is None:
         if source_path is None:
@@ -1226,6 +1245,8 @@ def evaluate_forest_change_benchmark(
                 ensure_dataset_permitted(cfg, manifest.dataset_id, purpose="training")
                 train_ds = _ManifestPairDataset(manifest.splits["train"], read_bytes)
                 val_ds = _ManifestPairDataset(manifest.splits["val"], read_bytes)
+                if tcfg.selector == "group_oof":
+                    val_ds = GroupedValidation(val_ds)
                 train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
                 val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
                 if resolved_ckpt is not None:
