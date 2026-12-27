@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type Ref, useEffect, useRef, useState } from "react";
 import type { CaseRecord } from "./caseApi";
 import { type Action, actions, historyFor, saveDecision } from "./decisions";
 import { Handover } from "./Handover";
@@ -26,7 +26,7 @@ const messages = {
   versionMismatch: "Saved against a newer evidence version. Reload and review the new evidence.",
 };
 
-export function Review({ record }: { record: CaseRecord }) {
+export function Review({ record, decisionRef }: { record: CaseRecord; decisionRef?: Ref<HTMLDetailsElement> }) {
   const savedHistory = useRef<HTMLHeadingElement>(null);
   const [rows, setRows] = useState(() => historyFor(record));
   const [status, setStatus] = useState<Status>("idle");
@@ -74,7 +74,7 @@ export function Review({ record }: { record: CaseRecord }) {
   if (!rows) return <p role="status">Decision history unavailable. Reload before saving a review.</p>;
   return (
     <section className="review" aria-label="Case review">
-      <details className="add-decision">
+      <details className="add-decision" ref={decisionRef}>
         <summary>Add a decision</summary>
         <form onSubmit={submit} onChange={() => {
           if (status === "invalid" || status === "saved") setStatus("idle");

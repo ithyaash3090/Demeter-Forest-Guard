@@ -125,6 +125,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, default=Path("build/ml_benchmark/siamese_p3t4.pt"))
     parser.add_argument("--datasets", type=Path, default=Path("datasets"))
-    args = parser.parse_args()
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
     generate(args.checkpoint, args.datasets, args.output)

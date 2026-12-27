@@ -2,8 +2,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { CaseList } from "./CaseList";
+import { sites } from "./sites";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function setup() {
   const select = vi.fn();
@@ -46,4 +50,29 @@ it("opens only a unique search match with Enter", async () => {
   expect(select).not.toHaveBeenCalled();
   await user.type(search, "51{Enter}");
   expect(select).toHaveBeenCalledWith("BR051");
+});
+
+it("only displays a follow-up thumbnail for the indexed site and acquisition", async () => {
+  vi.stubGlobal("IntersectionObserver", class {
+    notify: (entries: { isIntersecting: boolean }[]) => void;
+    constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+      this.notify = notify;
+    }
+    observe() {
+      this.notify([{ isIntersecting: true }]);
+    }
+    disconnect() {}
+  });
+  const frame = { ...sites.BR051.frames[2], layers: { image: "followup.png" } };
+  vi.stubGlobal("fetch", async (url: string) => Response.json({
+    case_id: url.includes("BR051") ? "BR051" : "BR012",
+    frames: [null, null, frame],
+  }));
+  const { container } = render(<CaseList selected={null} onSelect={vi.fn()} groups={{
+    ranked: ["BR051", "BR012"], open_review: [], needs_clearer_imagery: [],
+  }} />);
+  await screen.findByLabelText("Preview unavailable");
+  const previews = container.querySelectorAll(".thumbnail img");
+  expect(previews).toHaveLength(1);
+  expect(previews[0].getAttribute("src")).toBe("/evidence/BR051/followup.png");
 });

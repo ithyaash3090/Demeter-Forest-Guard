@@ -51,7 +51,7 @@
 .gallery-card { min-width: 0; overflow-wrap: anywhere; position: relative; display: grid; cursor: pointer; gap: 6px; padding: 8px; text-align: left; background: white; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
 .gallery-card input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; margin: 0; }
 .gallery-card:where(:focus-within) { outline: 2px solid #2574b6; outline-offset: 2px; }
-.gallery-card.active { border-color: var(--pine); background: #edf6ed; }
+.gallery-card.active::after { content: ""; position: absolute; inset: auto 12% 0; height: 4px; background: var(--pine); }
 .gallery-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #102820; }
 .gallery-card strong { display: block; color: var(--pine); font-size: 13px; }
 .gallery-card small, .gallery-card time { display: block; color: var(--muted); }
@@ -103,7 +103,7 @@
 .image-inspection, .detail .review, .detail .sources {
   background: white;
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 8px;
   box-shadow: var(--shadow);
   padding: clamp(12px, 1.45vw, 22px);
 }
@@ -112,11 +112,11 @@
 .date-gallery { margin-top: 0; }
 .gallery-card { background: #f8fafb; gap: 10px; }
 .gallery-card:hover { border-color: #7cbcaf; }
-.gallery-card.active { background: #ebfaf5; border-color: #009478; box-shadow: inset 0 0 0 1px #009478; }
+.gallery-card.active { background: #edf5e6; border-color: var(--pine); box-shadow: inset 0 0 0 1px var(--pine); }
 .gallery-card strong { color: var(--ink); font-size: 14px; }
 .gallery-card time { font-size: 13px; margin: 4px 0; }
 .heatmap-actions { padding: 12px 0; margin-top: 6px; border-bottom: 1px solid var(--line); }
-.heatmap-jump:not(:disabled) { background: #e4f5f1; color: var(--pine); }
+.heatmap-jump:not(:disabled) { background: #e9f2e4; color: var(--pine); }
 .heatmap-jump:not(:disabled):hover, .heatmap-jump[aria-pressed="true"] { background: var(--pine); color: white; }
 .comparison-values strong { font-size: 21px; letter-spacing: -.5px; }
 .change-result button:hover, .review button:not(:disabled):hover, .handover .download:hover { background: #084c46; }

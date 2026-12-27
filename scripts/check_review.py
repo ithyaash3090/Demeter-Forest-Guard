@@ -376,6 +376,8 @@ def check_keyboard(page: Page, require_images: bool) -> None:
     expect(page.locator(".case-list").get_by_role("button", name=re.compile("^BR012 "))).to_contain_text("Selected")
     expect(page.get_by_role("region", name="Case details")).to_be_focused()
     key("Tab")
+    expect(page.get_by_role("button", name="Record decision")).to_be_focused()
+    key("Tab")
     expect(page.get_by_role("radio", name=re.compile("Baseline"))).to_be_focused()
     key("ArrowRight")
     expect(page.get_by_role("radio", name=re.compile("Comparison"))).to_be_checked()

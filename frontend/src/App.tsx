@@ -1,4 +1,4 @@
-import { ArrowLeft, Satellite, Layers } from "lucide-react";
+import { ArrowLeft, Satellite, Layers, MapPin } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Benchmark } from "./Benchmark";
 import { ImageInspection } from "./ImageInspection";
@@ -67,6 +67,11 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
     setSelected(id);
   }
 
+  const map = (
+    <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length}
+      groups={selected ? groups : filters.matches} filtered={!selected && filters.filtered} labels={run ? reviewLabels : queues} />
+  );
+
   return (
     <>
       <header className="masthead">
@@ -108,8 +113,15 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
           </aside>
         )}
         {(!gallery || selected) && <div className="canvas" ref={canvas}>
-          <SiteMap selected={selected} onSelect={select} selectedReportCount={record?.alerts.length}
-            groups={selected ? groups : filters.matches} filtered={!selected && filters.filtered} labels={run ? reviewLabels : queues} />
+          {selected ? (
+            <details className="location">
+              <summary>
+                <MapPin size={16} aria-hidden="true" /> Site map
+                <span>{sites[selected].latitude.toFixed(4)}°, {sites[selected].longitude.toFixed(4)}°</span>
+              </summary>
+              {map}
+            </details>
+          ) : map}
           {!selected && <Benchmark />}
           {selected && !practice && (
             <section id="case-evidence" className="detail" tabIndex={-1} aria-label="Case details">

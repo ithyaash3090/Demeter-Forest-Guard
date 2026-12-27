@@ -1,10 +1,12 @@
-import { Satellite } from "lucide-react";
+import { useRef } from "react";
+import { ClipboardPen, Satellite } from "lucide-react";
 import { reviewLabels, type Run } from "./predictions";
 import { SourceReports } from "./SourceReports";
 import type { CaseResult } from "./caseApi";
 import { type QueueState, samples } from "./cases";
 import { ImageInspection } from "./ImageInspection";
 import { reportFields } from "./report";
+import { historyFor } from "./decisions";
 import { Review } from "./Review";
 import { dateLabel, type SiteId, sites } from "./sites";
 
@@ -20,6 +22,7 @@ interface Props {
 }
 
 export function CaseDetail({ selected, placement, labels = reviewLabels, run, result, onRetry }: Props) {
+  const decision = useRef<HTMLDetailsElement>(null);
   const record = result.status === "ready" ? result.record : undefined;
   const { title } = samples[selected];
   const site = sites[selected];
@@ -39,10 +42,20 @@ export function CaseDetail({ selected, placement, labels = reviewLabels, run, re
         {report.queue_state
           ? <span className={`status ${report.queue_state}`}>{labels[report.queue_state]}</span>
           : <span className="status open_review">Queue status unavailable</span>}
+        {aligned && record?.frames && historyFor(record) && (
+          <button type="button" className="review-jump" onClick={() => {
+            if (!decision.current) return;
+            decision.current.open = true;
+            decision.current.querySelector("input")?.focus({ preventScroll: true });
+            decision.current.scrollIntoView?.({ block: "start" });
+          }}>
+            <ClipboardPen size={16} aria-hidden="true" /> Record decision
+          </button>
+        )}
       </div>
       {!aligned && <p role="alert">Saved evidence differs from the image index for this site. Review and export are paused until the images match.</p>}
       {aligned && <ImageInspection key={`inspection-${selected}`} caseId={selected} frames={report.frames} run={run} />}
-      {record?.frames && aligned && <Review key={`review-${record.case_id}`} record={record} />}
+      {record?.frames && aligned && <Review decisionRef={decision} key={`review-${record.case_id}`} record={record} />}
       <details className="sources" key={selected}>
         <summary><Satellite aria-hidden="true" size={16} />Alert history · Source details</summary>
         <p>Case {report.case_id} · Evidence v{record?.version ?? report.version}</p>

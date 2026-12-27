@@ -43,6 +43,7 @@ it("keeps the queue and Leaflet markers in sync", async () => {
   const row = await screen.findByRole("button", { name: /BR021 Grove perimeter/ });
   await user.click(row);
   expect(row.getAttribute("aria-pressed")).toBe("true");
+  await user.click(screen.getByText("Site map"));
   await user.click(screen.getByTitle("View site BR012"));
   expect(location.search).toBe("?case=BR012");
   expect(row.getAttribute("aria-pressed")).toBe("false");
@@ -164,7 +165,8 @@ it("recovers unavailable services independently without clearing the draft decis
   expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
-  await user.click(await screen.findByText("Add a decision"));
+  await user.click(await screen.findByRole("button", { name: "Record decision" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Reviewer"));
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
   expect(screen.queryByText("Practice score")).toBeNull();
   expect(screen.getByRole("button", { name: "Download HTML" })).toBeTruthy();
