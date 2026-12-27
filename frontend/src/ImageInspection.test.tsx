@@ -7,22 +7,6 @@ import { type Observation, sites } from "./sites";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("exports aligned acquisition quality without inferring any change in the hosted imagery view", async () => {
-  const { frames } = sites.BR051;
-  vi.stubGlobal("fetch", async () => Response.json({ case_id: "BR051",
-    frames: frames.map(f => ({ ...f, layers: { image: `${f.role}.png` },
-      cloud_fraction: f.role === "C" ? 1 : 0, usable_fraction: f.role === "C" ? 0 : 1 })) }));
-  render(<ImageInspection caseId="BR051" frames={frames} practice={false} run={null} />);
-  fireEvent.load(await screen.findByAltText("Baseline satellite RGB preview"));
-  const report = screen.getByRole("navigation", { name: "Imagery report" });
-  const read = (ext: string) => decodeURIComponent(report.querySelector(`a[download$=".${ext}"]`)?.getAttribute("href")?.split(",")[1] ?? "");
-  const snapshot = JSON.parse(read("json"));
-  expect(snapshot.prediction).toBeNull();
-  expect(snapshot.frames[2]).toMatchObject({ ...frames[2], usable_fraction: 0, cloud_fraction: 1, usable_hectares: null });
-  expect(read("html")).toContain("Cloud cover 100%");
-  expect(screen.queryByText("Investigation priority")).toBeNull();
-});
-
 async function inspectFollowup(overrides = {}, baseline = "A") {
   const frames: Observation[] = [
     { role: "A", acquired: "2023-01-01", stac_id: "A" },

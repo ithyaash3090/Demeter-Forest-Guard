@@ -128,10 +128,7 @@ p { color: var(--muted); line-height: 1.55; margin-top: 8px; }
 .case-id { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .detail details { border-top: 1px solid var(--line); }
 .detail details[open] { padding-bottom: 14px; }
-.review .demo-review { border: 0; }
-.queue-results .order-note { font-size: 12px; margin: 0 14px 6px; }
-.case-row .queue-score { margin-left: auto; display: block; font-size: 15px; font-weight: 650; color: var(--pine); font-variant-numeric: tabular-nums; }
-.queue-score small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.detail .demo-review .review { margin-top: 0; }
 .detail summary { padding: 14px 0; cursor: pointer; color: #2d654c; font-weight: 580; font-size: 14px; }
 .detail summary svg { vertical-align: middle; margin: 0 6px 0 4px; }
 details code { overflow-wrap: anywhere; }

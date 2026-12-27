@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChangeResult, ModelOverlay } from "./ChangeResult";
 import type { Run } from "./predictions";
 import { readSignal } from "./caseApi";
-import { dateLabel, roles, type Observation, type Role, type SiteId, sites } from "./sites";
+import { dateLabel, roles, type Observation, type Role, type SiteId } from "./sites";
 
 const labels = { A: "Baseline", B: "Comparison", C: "Follow-up" };
 const baseLayers = {
@@ -36,35 +36,6 @@ type Preview = Observation & {
 
 function layerPath(path: unknown) {
   return typeof path === "string" && /^[a-z0-9_-]+\.png$/i.test(path) ? path : null;
-}
-
-function ImageryReport({ caseId, series }: { caseId: SiteId; series: Preview[] }) {
-  const site = sites[caseId];
-  if (series.length !== 3 || !site.frames.every((f, i) => f.role === series[i]?.role &&
-    f.acquired === series[i].acquired && f.stac_id === series[i].stac_id &&
-    layerPath(series[i].layers?.image))) return null;
-  const frames = site.frames.map((frame, i) => {
-    const { cloud_fraction, usable_fraction, usable_hectares } = series[i];
-    return { ...frame, cloud_fraction: fraction(cloud_fraction) === "Unavailable" ? null : cloud_fraction,
-      usable_fraction: fraction(usable_fraction) === "Unavailable" ? null : usable_fraction,
-      usable_hectares: typeof usable_hectares === "number" && Number.isFinite(usable_hectares) &&
-        usable_hectares >= 0 ? usable_hectares : null };
-  });
-  const scope = "Satellite imagery only. Siamese U-Net predictions unavailable. Forest change remains unassessed.";
-  const report = { ...site, frames, prediction: null, confidence_available: false, scope };
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-    <title>Demeter · ${caseId}</title><style>body{font:16px/1.6 system-ui;color:#113f32;max-width:44rem;margin:auto;padding:5%;overflow-wrap:anywhere}
-    section{border-top:1px solid #dbe3dd}h2{font-size:18px;margin-bottom:4px}</style>
-    <h1>Demeter · ${caseId}</h1><p>Sentinel-2 L2A · Evidence v${site.version} · ${site.latitude}, ${site.longitude}</p>
-    <p>${scope}</p>${frames.map(f => `<section><h2>${f.role} · ${labels[f.role]} · ${f.acquired}</h2>
-    <code>${f.stac_id.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</code>
-    <p>Cloud cover ${fraction(f.cloud_fraction)} · Usable tile ${fraction(f.usable_fraction)} · Usable area ${f.usable_hectares == null ? "unavailable" : `${f.usable_hectares.toFixed(2)} ha`}</p></section>`).join("")}
-    <small>Contains modified Copernicus Sentinel data</small></html>`;
-  return <nav className="model-files" aria-label="Imagery report">
-    <span>Imagery report</span>
-    <a download={`Demeter-${caseId}-imagery.html`} href={`data:text/html;charset=utf-8,${encodeURIComponent(html)}`}>HTML</a>
-    <a download={`Demeter-${caseId}-imagery.json`} href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(report, null, 2))}`}>JSON</a>
-  </nav>;
 }
 
 function fraction(value: unknown) {
@@ -135,24 +106,15 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
     <section className="image-inspection" aria-label="Image inspection">
       <fieldset className="dates">
         <legend>Acquisition date</legend>
-        {frames.map((entry, i) => {
-          const item = previews?.[i];
-          const thumb = item && entry.role === item.role && entry.acquired === item.acquired &&
-            entry.stac_id === item.stac_id && layerPath(item.layers?.image);
-          return (
-            <label key={entry.role}>
-              {thumb &&
-                <img alt="" className="date-preview" src={`${folder}/${thumb}`}
-                  onError={event => { event.currentTarget.hidden = true; }} />}
-              <input type="radio" name={`acquisition-${caseId}`} value={entry.role}
-                checked={role === entry.role} onChange={() => { setShowPrediction(false); setRole(entry.role); }} />
-              <span>{entry.role} · {labels[entry.role]}
-                <time dateTime={entry.acquired}>{dateLabel(entry.acquired)}</time>
-                {thumb && <small>Cloud {fraction(item.cloud_fraction)}</small>}
-              </span>
-            </label>
-          );
-        })}
+        {frames.map(entry => (
+          <label key={entry.role}>
+            <input type="radio" name={`acquisition-${caseId}`} value={entry.role}
+              checked={role === entry.role} onChange={() => { setShowPrediction(false); setRole(entry.role); }} />
+            <span>{entry.role} · {labels[entry.role]}
+              <time dateTime={entry.acquired}>{dateLabel(entry.acquired)}</time>
+            </span>
+          </label>
+        ))}
       </fieldset>
       {previews === null && <p role="status">Loading imagery…</p>}
       {previews !== null && !preview && (
@@ -162,9 +124,7 @@ export function ImageInspection({ caseId, frames, run, practice = true }: { prac
         </div>
       )}
       {preview && previews && <PreviewLayers key={`${folder}/${role}/${attempt}`} caseId={caseId} folder={folder} preview={preview}
-        practice={practice} series={previews} frames={frames} run={matchesInputs ? run : null}
-        startWithMask={showPrediction || Boolean(matchesInputs && entry.screening &&
-          (role === "B" ? entry.counts.usable_ab : role === "C" && entry.counts.usable_ac))}
+        practice={practice} series={previews} frames={frames} run={matchesInputs ? run : null} startWithMask={showPrediction}
         compare={() => { setShowPrediction(true); setRole("B"); }}
         onRetry={() => setAttempt(n => n + 1)} />}
     </section>
@@ -186,7 +146,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
   const noImage = failed.includes("image");
   const outline = enabled.includes("outline") && !failed.includes("outline");
   const heat = enabled.includes("heatmap") && !failed.includes("heatmap");
-  const inspect = preview.role === "C" && preview.followup && size && !noImage;
+  const inspect = practice && preview.role === "C" && preview.followup && size && !noImage;
   const result = inspect ? checkedFollowup(series, frames, size.width * size.height) : null;
 
   function control(layer: Layer, count?: number) {
@@ -238,18 +198,16 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
         )}
         <figcaption>Contains modified Copernicus Sentinel data · {preview.acquired.slice(0, 4)}</figcaption>
       </figure>
-      <div className="analysis-panel">
+      <div>
         {!noImage && size && (matched && entry && run
-          ? <ChangeResult caseId={caseId} entry={entry} run={run} series={series} role={preview.role} show={show} compare={compare}
+          ? <ChangeResult caseId={caseId} entry={entry} run={run} role={preview.role} show={show} compare={compare}
               toggle={value => { setEnabled(["image"]); setMaskError(false); setShow(value); }} />
-          : practice ? <p role="status">No verified model result. RGB comparison only.</p>
-            : <div className="finding open_review">
-              <div><strong>{labels[preview.role]} · {dateLabel(preview.acquired)}</strong></div>
-              <p role="status">No Siamese U-Net prediction for this site.</p>
-              <p>{preview.role === "A" ? "Select B or C to compare colours against this baseline." : "Use the RGB layers to inspect colour differences from A."}</p>
-            </div>)}
+          : <p role="status">{practice ? "No verified model result. RGB comparison only." : "Satellite imagery only. Siamese U-Net predictions unavailable."}</p>)}
         {maskError && <p role="alert">Could not verify this model mask.</p>}
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date.</p>}
+        {practice && <details className="image-tools">
+        <summary>Image quality and RGB layers</summary>
+        <p>Sentinel-2 scene classification for this date</p>
         <dl className="scene-quality">
           <div><dt>Usable tile</dt><dd>{fraction(preview.usable_fraction)}</dd></div>
           <div><dt>Cloud cover</dt><dd>{fraction(preview.cloud_fraction)}</dd></div>
@@ -257,12 +215,8 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
             ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
         </dl>
-        {!practice && !noImage && size && !matched && <ImageryReport caseId={caseId} series={series} />}
-        <details className="image-tools">
-        <summary>Image quality and RGB layers</summary>
-        <p>Cloud masks use Sentinel-2 scene classes. RGB differences show colour changes only.</p>
         <fieldset className="layer-controls">
-          <legend>Satellite imagery and RGB differences</legend>
+          <legend>Reference layers</legend>
           {(Object.keys(baseLayers) as Layer[])
             .filter(layer => layer !== "fire" || preview.layers.fire)
             .filter(layer => preview.role !== "A" || (layer !== "outline" && layer !== "heatmap"))
@@ -281,7 +235,7 @@ function PreviewLayers({ practice, caseId, folder, preview, series, frames, onRe
             <button type="button" onClick={onRetry}>Reload imagery</button>
           </div>
         )}
-        </details>
+        </details>}
       </div>
       {inspect && !result && <p role="status">Three-date counts could not be verified. Restage the previews.</p>}
       {result && <details className="rgb-tools"><summary>RGB baseline comparison</summary>

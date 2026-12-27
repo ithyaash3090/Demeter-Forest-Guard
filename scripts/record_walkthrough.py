@@ -64,7 +64,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
 
     def image(role: str) -> None:
         inspection.locator(f'input[value="{role}"]').check()
-        rgb = inspection.locator(".preview-stack img:not(.preview-overlay)")
+        rgb = inspection.locator("img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         rgb.evaluate("img => img.decode()")
         show(detail)
@@ -76,7 +76,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
         show(detail)
 
     def decision(action: str, reason: str, reviewer: str = "Demo reviewer") -> None:
-        if not review.get_by_label("Reviewer", exact=True).is_visible():
+        if not review.is_visible():
             detail.locator(".demo-review summary").click()
         show(review)
         review.get_by_label("Reviewer", exact=True).fill(reviewer)

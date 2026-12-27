@@ -71,7 +71,7 @@ def check_images(page: Page, case_id: str, frames: list[dict]) -> None:
     for index, frame in enumerate(frames):
         choice = panel.get_by_role("radio").nth(index)
         choice.check()
-        rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
+        rgb = panel.locator("img:not(.preview-overlay)")
         expect(rgb).to_be_visible()
         filename = f"{frame['role']}-{frame['acquired']}.png"
         expect(rgb).to_have_attribute("src", f"/evidence/{case_id}/{filename}")
@@ -110,26 +110,6 @@ def check_prediction(page: Page, case_id: str, expected: dict) -> None:
     panel = page.get_by_role("region", name="Model prediction")
     counts = expected["counts"]
     expect(panel).to_contain_text(f"{counts['flagged']:,} of {counts['usable_ab']:,} pixels flagged")
-    if "screening" in expected:
-        score = expected["screening"]["priority"]
-        expect(panel).to_contain_text("Unranked" if score is None else f"{score:.1f} / 100")
-        if expected.get("pixel_area_m2") == 100:
-            expect(panel).to_contain_text(f"{counts['flagged'] / 100:,.2f} ha")
-        expect(page.locator(".date-preview")).to_have_count(3)
-        snapshot = None
-        for extension in ("json", "html"):
-            with page.expect_download() as event:
-                panel.locator(f'a[download$=".{extension}"]').click()
-            data = event.value.path().read_text(encoding="utf8")
-            if extension == "json":
-                snapshot = json.loads(data)
-                assert snapshot["case_id"] == case_id and snapshot["screening"] == expected["screening"]
-                assert snapshot["counts"]["flagged"] == counts["flagged"]
-                assert snapshot["confidence_available"] is False
-                assert snapshot["persistence"] == (counts["persistent"] / counts["visible"] if counts["visible"] else None)
-            else:
-                assert snapshot and case_id in data and snapshot["interpretation"] in data
-                assert "Cloud cover" in data and len(snapshot["image_quality"]) == 3
     panel.get_by_role("button", name="View predicted change").click()
     mask = page.get_by_alt_text("Predicted change mask")
     expect(mask).to_be_visible(timeout=15000)
@@ -187,7 +167,7 @@ def check_sites(page: Page, require_images: bool, *, require_empty_history: bool
             check_prediction(page, case_id, run["sites"][case_id])
         if require_images:
             check_images(page, case_id, case["frames"])
-        expect(page.get_by_role("region", name="Decision history")).to_be_visible()
+        page.locator(".demo-review summary").click()
         page.get_by_role("button", name="Preview report").click()
         modal = page.get_by_role("dialog", name="Handover report")
         modal.get_by_role("button", name="JSON", exact=True).click()
@@ -457,62 +437,25 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
         response = page.goto("/", wait_until="domcontentloaded")
         assert response and response.ok, "The hosted frontend did not return a successful response"
         expect(page.get_by_role("heading", name="Review queue")).to_be_visible()
-        benchmark = page.get_by_role("region", name="Model performance")
-        summary = benchmark.locator("summary")
-        expect(summary).to_be_visible()
-        for value in ("97.23%", "34.58%", "23.97%", "28.31%", "53 test pairs"):
-            expect(summary).to_contain_text(value)
-        summary.click()
-        with page.expect_download() as download:
-            benchmark.get_by_role("link", name="Download test results").click()
-        saved = json.loads(download.value.path().read_text(encoding="utf8"))
-        frozen = json.loads((ROOT / "ml/forest_change_v1.json").read_text(encoding="utf8"))
-        model = frozen["models"]["siamese_unet_resnet34"]
-        assert saved["checkpoint_sha256"] == model["checkpoint_sha256"]
-        assert saved["split_counts"] == frozen["split_counts"]
-        assert all(saved["metrics"][k] == v for k, v in model["metrics"].items())
-        summary.click()
-        print("PASS held-out benchmark and original test results download")
         run_path = DIST / "evidence/model-results.json"
         run = json.loads(run_path.read_text(encoding="utf8")) if run_path.exists() else None
         sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf8"))
         for case_id in CASES:
             page.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
             panel = page.get_by_role("region", name="Image inspection")
-            expect(panel.locator(".date-preview")).to_have_count(3)
             if run:
                 check_prediction(page, case_id, run["sites"][case_id])
-            else:
-                for ext in ("html", "json"):
-                    with page.expect_download() as event:
-                        panel.locator(f'a[download$="-imagery.{ext}"]').click()
-                    content = event.value.path().read_text(encoding="utf8")
-                    if ext == "json":
-                        report = json.loads(content)
-                        assert report["case_id"] == case_id and report["prediction"] is None
-                        assert len(report["frames"]) == 3
-                        for actual, expected in zip(report["frames"], sites[case_id]["frames"], strict=True):
-                            assert all(actual[k] == v for k, v in expected.items())
-                    else:
-                        assert case_id in content and "Forest change remains unassessed" in content
             for index, frame in enumerate(sites[case_id]["frames"]):
                 panel.get_by_role("radio").nth(index).check()
-                rgb = panel.locator(".preview-stack img:not(.preview-overlay)")
+                rgb = panel.locator("img:not(.preview-overlay)")
                 path = f"/evidence/{case_id}/{frame['role']}-{frame['acquired']}.png"
                 expect(rgb).to_have_attribute("src", path)
                 expect(rgb).to_be_visible()
                 rgb.evaluate("image => image.decode()")
-                expect(page.locator(".demo-review, .sources")).to_have_count(0)
+                expect(page.locator(".demo-review, .image-tools, .rgb-tools, .sources")).to_have_count(0)
                 if not run:
-                    expect(panel.get_by_text("No Siamese U-Net prediction for this site.")).to_be_visible()
+                    expect(panel.get_by_text("Satellite imagery only", exact=False)).to_be_visible()
                     expect(panel.locator(".change-result, .preview-overlay")).to_have_count(0)
-                if case_id == "BR012" and index == 1:
-                    panel.locator(".image-tools summary").click()
-                    heat = panel.get_by_role("checkbox", name="Heatmap")
-                    heat.check()
-                    expect(panel.get_by_alt_text("Heatmap", exact=True)).to_be_visible()
-                    heat.uncheck()
-                    panel.locator(".image-tools summary").click()
             print(f"PASS {case_id} | three dated images and no simulated results")
         assert not errors, errors
         print("PASS hosted UI | five cases with original satellite imagery at phone width")
