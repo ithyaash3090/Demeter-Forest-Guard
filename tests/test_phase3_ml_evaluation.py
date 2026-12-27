@@ -360,6 +360,19 @@ class HeldOutEvaluationCoreTests(unittest.TestCase):
             with self.assertRaises(SplitIsolationError):
                 evaluation_cli_main(manifest_args)
 
+            # Verify CLI writes JSON output cleanly when evaluate_forest_change_benchmark succeeds
+            with mock.patch(
+                "ml.evaluation.evaluate_forest_change_benchmark",
+                return_value=report,
+            ):
+                exit_code = evaluation_cli_main(manifest_args)
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(json_out.is_file())
+            written = HeldOutComparisonReport.model_validate_json(
+                json_out.read_text(encoding="utf-8")
+            )
+            self.assertEqual(written, report)
+
     def test_rejects_leaking_manifest_before_evaluation(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             zip_path = Path(tmpdir) / "fc_leak.zip"
