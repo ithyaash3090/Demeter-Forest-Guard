@@ -135,7 +135,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P5-T3: Hosted Deployment** | `[P5-T3]` Deploy FastAPI + SQLite service and verify persistent storage across restarts. | `[P5-T3]` Deploy production frontend and verify end-to-end flows in a clean browser session. | `[P5-T3]` Verify published metrics, source citations (Copernicus, GFW, Forest-Change) and limits. | `[P5-T3]` Verify every hosted imagery layer, mask, outline and heatmap on a second device. |
 | **P5-T4: 10 AM Demo Sign-Off** | `[P5-T4]` Run automated acceptance test suite for clustering, gating, scoring and exports. | `[P5-T4]` Record baseline 5-minute demo walkthrough covering all five evaluation cases. | `[P5-T4]` Audit demo materials to confirm only measured benchmark results are cited. | `[P5-T4]` Sign off on visual fidelity and alignment of all five hosted cases. |
 
-- [ ] Phase 5 PRs completed: Ithyaash (0/4) · Pranav (4/4, hosted saves and exports verified) · Dwaragesh (0/4) · Bavan (0/4)
+- [ ] Phase 5 PRs completed: Ithyaash (4/4, acceptance suite & restart persistence verified) · Pranav (4/4, hosted saves and exports verified) · Dwaragesh (0/4) · Bavan (0/4)
 
 ---
 
@@ -182,7 +182,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 ### Evidence and scoring
 
 - [ ] **Bavan and Ithyaash** verify that A precedes B and B precedes C. Reject misaligned grids. Keep alert dates separate from image acquisition dates. Leave hectares blank without a reliable ground scale.
-- [ ] **Ithyaash** groups neighbours within 500 m over 14 days using DBSCAN, retains isolated alerts and counts distinct report dates. Duplicate pins on one date must not inflate priority.
+- [x] **Ithyaash** groups neighbours within 500 m over 14 days using DBSCAN, retains isolated alerts and counts distinct report dates. Duplicate pins on one date must not inflate priority.
 - [ ] **Bavan and Ithyaash** check usable pixels across A and B for the whole tile, then across A and C for the initially flagged pixels. Hold the case if either coverage is unknown or below 70%. An empty initial mask leaves the alert open for review.
 - [ ] **Ithyaash and Pranav** show how missing context affects the score. For example, if protected-area status is unknown, show **71/90** as **78.9/100** and flag the missing input. Unknown coverage still blocks ranking.
 
