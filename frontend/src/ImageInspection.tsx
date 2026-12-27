@@ -30,6 +30,7 @@ type Layer = keyof typeof layers;
 type Preview = Observation & {
   layers: Partial<Record<Layer, string>>;
   usable_fraction?: number;
+  usable_hectares?: number | null;
   cloud_fraction?: number;
   threshold?: number;
   fire_count?: number;
@@ -188,6 +189,9 @@ function PreviewLayers({ caseId, folder, preview, series, frames, onRetry }: {
         <dl className="scene-quality">
           <div><dt>Usable tile</dt><dd>{fraction(preview.usable_fraction)}</dd></div>
           <div><dt>Cloud cover</dt><dd>{fraction(preview.cloud_fraction)}</dd></div>
+          <div><dt>Usable area</dt><dd>{typeof preview.usable_hectares === "number" &&
+            Number.isFinite(preview.usable_hectares) && preview.usable_hectares >= 0
+            ? `${preview.usable_hectares.toFixed(2)} ha` : "Unavailable"}</dd></div>
         </dl>
         {preview.usable_fraction === 0 && <p role="status">No usable pixels on this date. Wait for clearer imagery.</p>}
         <fieldset className="layer-controls">
