@@ -1,4 +1,4 @@
-"""Private Vercel Blob persistence for the small shared demo database."""
+"""Private Vercel Blob persistence for the shared demo database."""
 
 import os
 import re
@@ -52,12 +52,14 @@ class ReviewStore:
 
 
 async def initialize() -> None:
+    from backend.archive import add_archive
     from backend.db import get_connection, init_db, seed_default_cases
 
     with TemporaryDirectory() as folder:
         path = init_db(Path(folder) / "review.sqlite3")
         with get_connection(path) as db:
             seed_default_cases(db)
+            add_archive(db)
         async with httpx.AsyncClient(timeout=30) as client:
             store = ReviewStore(client)
             await store.write(path.read_bytes(), etag=None)
@@ -67,7 +69,50 @@ async def initialize() -> None:
             print(f"Verified {len(data)} SQLite bytes in private storage.")
 
 
+def expand_snapshot(snapshot: bytes, path: Path) -> int:
+    """Migrate a scratch copy and verify every existing decision before publication."""
+    from backend.archive import add_archive
+    from backend.db import get_connection, init_db
+
+    path.write_bytes(snapshot)
+    init_db(path)
+    with get_connection(path) as db:
+        history = db.execute("SELECT * FROM decisions ORDER BY decision_id").fetchall()
+        ids = {row[0] for row in db.execute("SELECT case_id FROM cases")}
+        if not {"BR051", "BR012", "BR021", "para_hotspot_xingu", "tumucumaque_pa"} <= ids:
+            raise ValueError("Expected the existing team review database")
+        added = add_archive(db)
+        if history != db.execute("SELECT * FROM decisions ORDER BY decision_id").fetchall():
+            raise RuntimeError("Review history changed")
+        if db.execute("PRAGMA foreign_key_check").fetchone() or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise RuntimeError("Database consistency check failed")
+    return added
+
+
+async def expand(backup: Path) -> None:
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "expanded.sqlite3"
+        async with httpx.AsyncClient(timeout=60) as client:
+            store = ReviewStore(client)
+            original, etag = await store.read()
+            added = expand_snapshot(original, path)
+            if not added:
+                print("Archive already present.")
+                return
+            with backup.open("xb") as output:
+                output.write(original)
+            await store.write(path.read_bytes(), etag=etag)
+            published, _ = await store.read()
+            if expand_snapshot(published, path) != 0:
+                raise RuntimeError("Incomplete archive after publication")
+            print(f"Verified {added} added sites and SQLite integrity.")
+
+
 if __name__ == "__main__":
+    import argparse
     import asyncio
 
-    asyncio.run(initialize())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expand", type=Path, metavar="BACKUP", help="Expand existing store after saving a new private backup")
+    args = parser.parse_args()
+    asyncio.run(expand(args.expand) if args.expand else initialize())

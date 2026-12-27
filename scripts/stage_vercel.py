@@ -20,6 +20,11 @@ def stage(target: Path) -> None:
             (public / "assets").mkdir(exist_ok=True)
             shutil.copy(asset, public / "assets")
     sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf-8"))
+    additional = json.loads((ROOT / "frontend/src/additional.json").read_text(encoding="utf-8"))
+    counts = json.loads((ROOT / "backend/rgb_counts.json").read_text(encoding="utf-8"))
+    sites.update(additional)
+    if len(sites) != 102 or additional.keys() != counts.keys():
+        raise ValueError("Incomplete site catalogue")
     for site, meta in sites.items():
         source = dist / "evidence" / site
         dest = public / "evidence" / site
@@ -30,6 +35,17 @@ def stage(target: Path) -> None:
         for frame, expected in zip(manifest["frames"], meta["frames"], strict=True):
             if any(frame[key] != expected[key] for key in ("role", "acquired", "stac_id")):
                 raise ValueError(f"Unexpected imagery for {site}")
+            if not {"cloud", "image"} <= frame["layers"].keys():
+                raise ValueError(f"Missing image or cloud mask for {site}")
+            if site in additional:
+                valid = f"{frame['role']}-{frame['acquired']}-valid.png"
+                shutil.copy(source / valid, dest)
+                if frame["role"] != "A" and not {"outline", "heatmap"} <= frame["layers"].keys():
+                    raise ValueError(f"Missing change layers for {site}")
+                if frame["role"] == "C":
+                    measured = {k: v for k, v in counts[site].items() if k not in ("epsg", "left", "top")}
+                    if frame.get("followup") != measured:
+                        raise ValueError(f"Restage the measured evidence for {site}")
             # The hosted demo publishes only Sentinel-2 derivatives.
             frame["layers"].pop("fire", None)
             frame.pop("fire_count", None)
@@ -42,9 +58,9 @@ def stage(target: Path) -> None:
                 shutil.copy(source / filename, dest)
         (dest / "previews.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     for pattern in (
-        "backend/*.py", "backend/schema.sql", "backend/forest_change_benchmark.json",
+        "backend/*.py", "backend/schema.sql", "backend/forest_change_benchmark.json", "backend/rgb_counts.json",
         "ml/*.py", "ml/default_config.json", "imagery/__init__.py", "imagery/demo.py",
-        "imagery/evidence.py", "frontend/src/sites.json", "api/index.py",
+        "imagery/evidence.py", "frontend/src/sites.json", "frontend/src/additional.json", "api/index.py",
     ):
         for src in ROOT.glob(pattern):
             dst = target / src.relative_to(ROOT)
@@ -53,7 +69,7 @@ def stage(target: Path) -> None:
     shutil.copy(ROOT / "backend/requirements.txt", target / "requirements.txt")
     config = {
         "framework": None, "buildCommand": "", "outputDirectory": "public",
-        "functions": {"api/index.py": {"includeFiles": "{backend/**,ml/**,imagery/**,frontend/src/sites.json}"}},
+        "functions": {"api/index.py": {"includeFiles": "{backend/**,ml/**,imagery/**,frontend/src/*.json}"}},
         "rewrites": [{"source": "/api/(.*)", "destination": "/api/index"}],
     }
     (target / "vercel.json").write_text(json.dumps(config, indent=2), encoding="utf-8")

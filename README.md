@@ -62,6 +62,22 @@ Server handovers include a separate `benchmark` section from the [Phase 3 held-o
 
 Choose **Preview report** under Decision history. Switch between HTML and JSON to inspect and download the same saved snapshot. Reopen the preview to refresh it. The UI requests `GET /api/cases/{id}/export` and checks the case, source, evidence revision and saved decisions against the review. Only HTTP 501 enables a clearly labelled browser snapshot from a fresh case GET. An unavailable or inconsistent history blocks download. Draft form entries stay out of both files.
 
+### Explore all 102 sites
+
+The map combines BR001–BR100 with Xingu and Tumucumaque. Select a numbered marker to zoom into nearby sites. A number counts sites in the current view. It has no effect on the source reports or the ranking. Use **Find a case** to jump to an ID. Each case has three dated observations, a decision history and HTML and JSON handovers.
+
+The original five scenarios retain their simulated reviews and metrics. The other 97 use measured RGB change counts from the July 2023, 2024 and 2025 Sentinel-2 previews. Their simulated report dates are one day after B. A zero initial mask leaves a case open. A positive mask with sufficient visibility can be ranked. These observations have no field labels or calibrated probability of forest loss. Protected-area and fire context are unavailable for these extra tiles.
+
+For the full build, first stage the five primary cases as below. Then use the complete Sentinel-2 archive with all 300 RGB, 10 m and SCL files. From the repository root run
+
+```sh
+python -m scripts.stage_brazil /path/to/full/datasets/Sentinel-2
+npm --prefix frontend run build
+python -m scripts.serve_review
+```
+
+In another terminal run `python -m scripts.check_catalogue` to match all 102 JSON exports with 306 dated images and decode their overlays. The archive command regenerates [acquisition metadata](frontend/src/additional.json) and [raw counts](backend/rgb_counts.json). Keep the scenes and rendered assets outside Git. The five-site walkthrough remains a focused subset of the full catalogue.
+
 ### Compare three dates locally
 
 Install the Python requirements from the repository root and prepare the [local datasets](#local-dataset-setup-for-all-teammates). The installer supplies Xingu and Tumucumaque. For BR051, BR012 and BR021, use the [July downloader](imagery/JULY.md) or an existing Sentinel-2 sample with its manifest, previews and classification files under `datasets/Sentinel-2`. Run the following commands from the root before starting Vite in a second terminal.
@@ -82,7 +98,7 @@ The cloud mask follows the [imagery classification policy](imagery/previews.py).
 
 Stage the previews with overlays enabled, then select **C · Follow-up**. The three-date RGB comparison follows only pixels flagged at B against A. Toggle the layers to locate pixels that still meet the threshold, those now below it and those that cannot be assessed at C. Changes first seen at C appear in the ordinary heatmap only.
 
-Coverage divides visible flags by all original flags. Persistence divides flags still above threshold by visible flags. If none are visible, persistence is unavailable. Below 70% usable A/B coverage or 70% visibility of the original flags, wait for clearer imagery. An empty initial mask with sufficient A/B coverage leaves the case open. These raw preview measurements do not change the simulated API score, queue or exported evidence.
+Coverage divides visible flags by all original flags. Persistence divides flags still above threshold by visible flags. If none are visible, persistence is unavailable. Below 70% usable A/B coverage or 70% visibility of the original flags, wait for clearer imagery. An empty initial mask with sufficient A/B coverage leaves the case open. For the original five scenarios these preview measurements remain separate from the simulated API scores. For the 97 additional sites the API verifies the raw counts and uses them in triage.
 
 ### Five-case browser check
 
@@ -112,14 +128,15 @@ With the five-site previews staged before the build and Chromium installed, run 
 
 Open the [team sign-in](https://demeter-forest-guard-pranav.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
-Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for the small five-site demo.
+Each request reads the private `review.sqlite3` snapshot from Vercel Blob into a temporary directory. A save returns 201 only after a conditional upload succeeds. A concurrent change returns 409. Reload before retrying. If storage is unavailable, check history after recovery before resubmitting. This whole-file approach is intended for demo traffic. Each write transfers the complete SQLite file.
 
 1. On a new Vercel project, connect a private Blob store to Production and set a random `DEMETER_TEAM_KEY` as a sensitive variable. Keep keys and session files outside the repository.
 2. Only for an empty store, supply its `BLOB_READ_WRITE_TOKEN` in a trusted local environment and run `python -m backend.review_store`. This creates and verifies a fresh SQLite snapshot with overwrite disabled. Remove the token from the local environment afterwards.
-3. Stage the approved previews and build the frontend as described above. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
+   For an existing five-case store, run `python -m backend.review_store --expand /private/path/before-expansion.sqlite3` with the store token available. Use a new backup path outside the checkout. The migration checks SQLite integrity and decision history before its conditional write. A concurrent save requires a fresh attempt.
+3. Stage the [full archive](#explore-all-102-sites) and the approved previews and build the frontend as described above. From the repository root, run `python -m scripts.stage_vercel build/vercel-release` with an empty destination. The staging script includes the API, compiled UI and indexed Sentinel-2 derivatives. It omits fire detections, raw scenes, credentials and local databases.
 4. Link the staging directory with `vercel link --cwd build/vercel-release` and run `vercel deploy --cwd build/vercel-release --prod`. Use a fresh staging directory on subsequent releases. Deploying only `frontend/` would omit the API.
 
-Check the deployed frontend, all five cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
+Run `python -m scripts.check_catalogue --team-key-file /private/path/team-login.txt` for all deployed cases. Check the five walkthrough cases, image layers and report previews in a clean phone-sized Chromium context with an authenticated Playwright session.
 
 ```sh
 python -m scripts.check_review --url https://demeter-forest-guard-pranav.vercel.app --storage-state /path/to/session.json
