@@ -17,6 +17,8 @@ from .clustering import AlertPoint, group_alerts_dbscan
 from .evidence import COVERAGE_THRESHOLD, evaluate_raw_counts
 from .models import (
     CaseDetailResponse,
+    CasePredictionCreateRequest,
+    CasePredictionRecord,
     CasesListResponse,
     CaseSummary,
     CoverageBreakdown,
@@ -31,6 +33,8 @@ from .models import (
     OverlaySet,
     PriorityBreakdownItem,
     QueueState,
+    ReviewerFeedbackRecord,
+    ReviewerFeedbackRequest,
     SourceAlertRecord,
 )
 from .receipts import issue_decision_receipt
@@ -983,3 +987,195 @@ def get_decision_audit_history(
         decisions=decisions,
         evidence_snapshots=snapshots,
     )
+
+
+def ingest_observation_idempotently(
+    conn: sqlite3.Connection,
+    payload: dict,
+) -> tuple[CaseDetailResponse, bool]:
+    """Ingest a versioned observation safely without touching decisions.
+
+    Returns (detail, idempotent_replay). Re-importing an identical payload at the same
+    version returns cleanly with idempotent_replay=True; changing evidence at an equal
+    or older version raises DecisionConflictError.
+    """
+    case_id = str(payload["case_id"])
+    incoming_version = int(payload.get("version", 1))
+    existing = conn.execute(
+        "SELECT evidence_version, source_id, alert_date, flagged_pixels, visible_pixels, persistent_pixels FROM cases WHERE case_id = ?",
+        (case_id,),
+    ).fetchone()
+    if existing is not None:
+        current_version = int(existing["evidence_version"])
+        if incoming_version < current_version:
+            raise DecisionConflictError(
+                f"Stale observation version {incoming_version} for '{case_id}'; current version is {current_version}."
+            )
+        if incoming_version == current_version:
+            metrics = payload.get("metrics", {})
+            same_identity = (
+                existing["source_id"] == payload.get("source_id")
+                and str(existing["alert_date"]) == str(payload.get("alert_date"))
+                and existing["flagged_pixels"] == metrics.get("flagged")
+                and existing["visible_pixels"] == metrics.get("visible")
+                and existing["persistent_pixels"] == metrics.get("persistent")
+            )
+            if same_identity:
+                detail = get_case_detail(conn, case_id)
+                assert detail is not None
+                return detail, True
+            raise DecisionConflictError(
+                f"Evidence version {incoming_version} already exists for '{case_id}' with different observation data."
+            )
+
+    upsert_case(conn, payload)
+    detail = get_case_detail(conn, case_id)
+    if detail is None:
+        raise RuntimeError(f"Failed to reload ingested case '{case_id}'")
+    return detail, False
+
+
+def record_case_prediction(
+    conn: sqlite3.Connection,
+    case_id: str,
+    payload: CasePredictionCreateRequest,
+) -> CasePredictionRecord | None:
+    """Append a model prediction record separately from case observation snapshots."""
+    case_row = conn.execute(
+        "SELECT evidence_version FROM cases WHERE case_id = ?",
+        (case_id,),
+    ).fetchone()
+    if case_row is None:
+        return None
+    current_version = int(case_row["evidence_version"])
+    if payload.evidence_version != current_version:
+        raise DecisionConflictError(
+            f"Prediction evidence_version {payload.evidence_version} does not match current case version {current_version}."
+        )
+    conf_available = bool(payload.confidence_available and payload.calibrated_confidence is not None)
+    calibrated = payload.calibrated_confidence if conf_available else None
+    recorded_at = utc_now_iso()
+    cursor = conn.execute(
+        """
+        INSERT INTO model_predictions (
+            case_id, evidence_version, model_name, model_version, raw_score,
+            calibrated_confidence, confidence_available, provenance_id, recorded_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            case_id,
+            payload.evidence_version,
+            payload.model_name.strip(),
+            payload.model_version.strip(),
+            payload.raw_score,
+            calibrated,
+            1 if conf_available else 0,
+            payload.provenance_id.strip(),
+            recorded_at,
+        ),
+    )
+    return CasePredictionRecord(
+        prediction_id=int(cursor.lastrowid),
+        case_id=case_id,
+        evidence_version=payload.evidence_version,
+        model_name=payload.model_name.strip(),
+        model_version=payload.model_version.strip(),
+        raw_score=payload.raw_score,
+        calibrated_confidence=calibrated,
+        confidence_available=conf_available,
+        provenance_id=payload.provenance_id.strip(),
+        recorded_at=recorded_at,
+    )
+
+
+def list_case_predictions(conn: sqlite3.Connection, case_id: str) -> list[CasePredictionRecord]:
+    """List append-only model predictions linked to a case."""
+    rows = conn.execute(
+        """
+        SELECT prediction_id, case_id, evidence_version, model_name, model_version,
+               raw_score, calibrated_confidence, confidence_available, provenance_id, recorded_at
+        FROM model_predictions
+        WHERE case_id = ?
+        ORDER BY prediction_id ASC
+        """,
+        (case_id,),
+    ).fetchall()
+    return [
+        CasePredictionRecord(
+            prediction_id=int(r["prediction_id"]),
+            case_id=r["case_id"],
+            evidence_version=int(r["evidence_version"]),
+            model_name=r["model_name"],
+            model_version=r["model_version"],
+            raw_score=float(r["raw_score"]),
+            calibrated_confidence=r["calibrated_confidence"],
+            confidence_available=bool(r["confidence_available"]),
+            provenance_id=r["provenance_id"],
+            recorded_at=r["recorded_at"],
+        )
+        for r in rows
+    ]
+
+
+def record_reviewer_feedback(
+    conn: sqlite3.Connection,
+    case_id: str,
+    payload: ReviewerFeedbackRequest,
+) -> ReviewerFeedbackRecord | None:
+    """Persist human impression feedback strictly marked not_training_label=True."""
+    case_row = conn.execute(
+        "SELECT evidence_version FROM cases WHERE case_id = ?",
+        (case_id,),
+    ).fetchone()
+    if case_row is None:
+        return None
+    version = payload.evidence_version or int(case_row["evidence_version"])
+    reviewer = payload.reviewer.strip()
+    if not reviewer:
+        raise ValueError("Reviewer name must not be blank.")
+    notes = payload.notes.strip()
+    created_at = utc_now_iso()
+    cursor = conn.execute(
+        """
+        INSERT INTO reviewer_feedback (
+            case_id, evidence_version, reviewer, classification, notes, not_training_label, created_at
+        ) VALUES (?, ?, ?, ?, ?, 1, ?)
+        """,
+        (case_id, version, reviewer, payload.classification, notes, created_at),
+    )
+    return ReviewerFeedbackRecord(
+        feedback_id=int(cursor.lastrowid),
+        case_id=case_id,
+        evidence_version=version,
+        reviewer=reviewer,
+        classification=payload.classification,
+        notes=notes,
+        not_training_label=True,
+        created_at=created_at,
+    )
+
+
+def list_reviewer_feedback(conn: sqlite3.Connection, case_id: str) -> list[ReviewerFeedbackRecord]:
+    """Return reviewer corrections recorded separately from training labels."""
+    rows = conn.execute(
+        """
+        SELECT feedback_id, case_id, evidence_version, reviewer, classification, notes, not_training_label, created_at
+        FROM reviewer_feedback
+        WHERE case_id = ?
+        ORDER BY feedback_id ASC
+        """,
+        (case_id,),
+    ).fetchall()
+    return [
+        ReviewerFeedbackRecord(
+            feedback_id=int(r["feedback_id"]),
+            case_id=r["case_id"],
+            evidence_version=int(r["evidence_version"]),
+            reviewer=r["reviewer"],
+            classification=r["classification"],
+            notes=r["notes"],
+            not_training_label=bool(r["not_training_label"]),
+            created_at=r["created_at"],
+        )
+        for r in rows
+    ]
