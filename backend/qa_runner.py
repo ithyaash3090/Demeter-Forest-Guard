@@ -365,6 +365,18 @@ def run_clean_db_route_regression(*, seed_defaults: bool = False) -> CleanDbQaRe
                     )
                 )
 
+            if "/api/pipeline/rehearsal-readiness" in openapi_paths:
+                reh_resp = client.get("/api/pipeline/rehearsal-readiness", params={"rounds": 1})
+                checks.append(
+                    _record(
+                        "/api/pipeline/rehearsal-readiness",
+                        "GET",
+                        reh_resp.status_code,
+                        reh_resp.status_code == 200 and reh_resp.json().get("all_passed") is True,
+                        "Deterministic demo DB reset and 5-case rehearsal stability passed",
+                    )
+                )
+
     covered_routes = {c.route for c in checks}
     expected_routes = set(FROZEN_API_ROUTES.keys())
     coverage_pct = (

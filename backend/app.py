@@ -44,6 +44,7 @@ from .models import (
     FrozenApiContractResponse,
     HandoverManifestBundleResponse,
     RankingStressReport,
+    RehearsalStabilityReport,
     RuntimeDiagnosticsResponse,
     SourceAlertRecord,
     StartupPreflightReport,
@@ -58,6 +59,7 @@ from .receipts import (
     record_sync_checkpoint,
     verify_case_receipt_chain,
 )
+from .rehearsal import run_rehearsal_stability_probe
 from .schema_freeze import API_CONTRACT_VERSION, get_frozen_contract_summary
 from .stress_test import run_ranking_stability_stress_test
 
@@ -331,6 +333,15 @@ def create_app(
         db = _ensure_initialized(app)
         with get_connection(db) as conn:
             return run_reproducible_startup_check(record_conn=conn)
+
+    @app.get(
+        "/api/pipeline/rehearsal-readiness",
+        response_model=RehearsalStabilityReport,
+        tags=["pipeline"],
+        summary="Verify deterministic demo DB reset and 5-case live walkthrough stability",
+    )
+    def get_rehearsal_readiness(rounds: int = Query(default=2, ge=1, le=5)) -> RehearsalStabilityReport:
+        return run_rehearsal_stability_probe(rounds=rounds)
 
     @app.get(
         "/api/cases/{case_id}/receipts",

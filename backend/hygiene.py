@@ -36,6 +36,8 @@ REQUIRED_BOOT_TRIGGERS: tuple[str, ...] = (
     "prevent_checkpoint_delete",
     "prevent_boot_audit_update",
     "prevent_boot_audit_delete",
+    "prevent_rehearsal_reset_update",
+    "prevent_rehearsal_reset_delete",
 )
 
 

@@ -32,6 +32,7 @@ FROZEN_API_ROUTES: dict[str, tuple[str, ...]] = {
     "/api/pipeline/stress-report": ("GET",),
     "/api/pipeline/checkpoints": ("GET", "POST"),
     "/api/pipeline/startup-audit": ("GET",),
+    "/api/pipeline/rehearsal-readiness": ("GET",),
 }
 
 FROZEN_REQUIRED_MODELS: tuple[str, ...] = (
@@ -64,6 +65,8 @@ FROZEN_REQUIRED_MODELS: tuple[str, ...] = (
     "ImageryMetrics",
     "PriorityBreakdownItem",
     "RankingStressReport",
+    "RehearsalCaseCheck",
+    "RehearsalStabilityReport",
     "RouteRegressionCheck",
     "RuntimeDiagnosticsResponse",
     "SignedDecisionReceipt",

@@ -212,6 +212,27 @@ BEGIN
     SELECT RAISE(ABORT, 'runtime_boot_audits table is immutable; deletes are not permitted');
 END;
 
+CREATE TABLE IF NOT EXISTS rehearsal_resets (
+    reset_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    db_path TEXT NOT NULL,
+    seed_digest_sha256 TEXT NOT NULL,
+    case_count INTEGER NOT NULL,
+    five_case_ready INTEGER NOT NULL CHECK (five_case_ready IN (0, 1)),
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_rehearsal_reset_update
+BEFORE UPDATE ON rehearsal_resets
+BEGIN
+    SELECT RAISE(ABORT, 'rehearsal_resets table is immutable; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_rehearsal_reset_delete
+BEFORE DELETE ON rehearsal_resets
+BEGIN
+    SELECT RAISE(ABORT, 'rehearsal_resets table is immutable; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
@@ -221,3 +242,4 @@ CREATE INDEX IF NOT EXISTS idx_handover_manifests_case_id ON handover_manifests 
 CREATE INDEX IF NOT EXISTS idx_decision_receipts_case_id ON decision_receipts (case_id, receipt_id ASC);
 CREATE INDEX IF NOT EXISTS idx_sync_checkpoints_store ON sync_checkpoints (target_store, checkpoint_id DESC);
 CREATE INDEX IF NOT EXISTS idx_runtime_boot_audits_ts ON runtime_boot_audits (recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rehearsal_resets_ts ON rehearsal_resets (recorded_at DESC);

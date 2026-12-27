@@ -649,3 +649,29 @@ class StartupPreflightReport(BaseModel):
     dependencies: list[DependencySpecStatus] = Field(default_factory=list)
     hygiene_warnings: list[str] = Field(default_factory=list)
     all_passed: bool
+
+
+class RehearsalCaseCheck(BaseModel):
+    """Verification outcome for one walkthrough case during demo rehearsal probing."""
+
+    case_id: str
+    queue_state: QueueState
+    frame_count: int = Field(ge=0)
+    alert_count: int = Field(ge=0)
+    export_status_code: int
+    passed: bool
+
+
+class RehearsalStabilityReport(BaseModel):
+    """Deterministic demo DB reset and live stability report returned by GET /api/pipeline/rehearsal-readiness."""
+
+    contract_version: str
+    seed_digest_sha256: str
+    deterministic_reset_verified: bool
+    reset_after_rehearsal_clean: bool
+    total_seeded_cases: int = Field(ge=0)
+    rehearsal_requests_sent: int = Field(ge=0)
+    failed_requests: int = Field(ge=0)
+    max_latency_ms: float = Field(ge=0.0)
+    walkthrough_cases: list[RehearsalCaseCheck] = Field(default_factory=list)
+    all_passed: bool
