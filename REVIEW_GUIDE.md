@@ -70,3 +70,15 @@ The Windows checks use Chromium, Firefox and WebKit. Phone and tablet profiles e
 ### Physical device sign-off
 
 Still pending. Open the team sign-in from a second physical device. Record the device, OS, browser, date and deployed revision. Check all five IDs, each acquisition and overlay alignment in both orientations. Confirm the Xingu hold and Tumucumaque open review. Reopen BR021 and compare its existing timeline with both downloads. Avoid creating extra reviews in the shared demo. Record any clipping, missing assets or mismatches before signing off.
+
+## Frontend release check
+
+The [team demo](https://demeter-forest-guard.vercel.app/) passed frontend verification on 27 December 2026. The deployed script and stylesheet matched the production build at `40472f1` including the field-review updates. The queue contained all 102 indexed sites exactly once. A fresh signed-in Chromium session at 390 × 844 verified the five case placements, acquisition dates, aligned layers and report previews. A separate browser session simulated a 503 response and retained site navigation without showing placeholder ranks or enabling saves. Physical phone testing remains separate.
+
+To repeat the read-only check, build the frontend with the committed lockfile, install Playwright and Chromium, and run the following from the repository root. Keep the key file outside the repository.
+
+```sh
+python -m scripts.check_release_ui --team-key-file /path/to/team-key.txt
+```
+
+The timed local rehearsal used a disposable database. The 300.16-second rehearsal recording from #109 showed all five chapters, both simulated BR021 decisions and both export formats. The twelve sampled frames and offline downloads were checked with the [submission audit](scripts/audit_demo.py). Rehearsal SHA-256 is `88119707a319ab4e01af10417aab04b8432fadd494f0363d1d776acd18124e7b`. Re-record and repeat the audit if the demo changes. Team submission and release tagging remain with the lead.

@@ -1,4 +1,6 @@
+import io
 import json
+from contextlib import redirect_stdout
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,7 +51,12 @@ class PrivacyReportTests(unittest.TestCase):
             original = Path(folder) / "handover.json"
             output = Path(folder) / "public"
             original.write_text(json.dumps(self.source), encoding="utf-8")
-            publish(original, output)
+            # Redirected Windows CLI output can use CP1252 even for UTF-8 reports.
+            with io.TextIOWrapper(io.BytesIO(), encoding="cp1252") as console:
+                with redirect_stdout(console):
+                    publish(original, output)
+                console.seek(0)
+                self.assertIn("Created public summary", console.read())
             self.assertTrue((output / "summary.html").is_file())
             self.assertTrue((output / "summary.json").is_file())
             with self.assertRaises(FileExistsError):

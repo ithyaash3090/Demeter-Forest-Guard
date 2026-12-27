@@ -119,8 +119,8 @@ def publish(source, destination, profile="public"):
     (destination / "summary.json").write_text(encoded + "\n", encoding="utf-8")
     (destination / "summary.html").write_text(page, encoding="utf-8")
     location = "rounded to 0.1 degree" if "approximate_degrees" in report else "removed"
-    print(f"Original handover → {report['profile']} summary")
-    print(f"Coordinates → {location}. Reviewer names → report-local aliases.")
+    print(f"Created {report['profile']} summary from original handover.")
+    print(f"Coordinates {location}. Reviewer names replaced with report-local aliases.")
     print("Removed case IDs, source details, dates, reasons, notes and unlisted metadata.")
     print(f"Kept {len(report['decisions'])} decisions. Review both files before sharing.")
 

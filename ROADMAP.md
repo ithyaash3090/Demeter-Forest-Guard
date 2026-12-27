@@ -163,7 +163,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P7-T3: Submission Audit** | `[P7-T3]` Verify `README.md`, `ROADMAP.md`, live URLs and Team Texperts (`HLT-EI-13`) metadata. | `[P7-T3]` Verify final demo recording, exported HTML/JSON samples and public access links. | `[P7-T3]` Verify AI assistance disclosure, model citations and benchmark accuracy. | `[P7-T3]` Verify external device access to hosted tiles, masks and Copernicus attribution. |
 | **P7-T4: Final Sign-Off** | `[P7-T4]` Tag release, confirm all 28 PRs/member across 7 phases and complete final submission. | `[P7-T4]` Confirm deployed frontend health check and sign off on demo readiness. | `[P7-T4]` Confirm final ML evaluation and dataset compliance sign-off. | `[P7-T4]` Confirm final geospatial pipeline and imagery attribution sign-off. |
 
-- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (3/4, build, rehearsal and submission audit) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (0/4)
+- [ ] Phase 7 PRs completed: Ithyaash (0/4) · Pranav (4/4, [frontend signed off](REVIEW_GUIDE.md#frontend-release-check)) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (0/4)
 
 ---
 
@@ -222,14 +222,14 @@ Additional merged work covers dependency alignment ([#74](https://github.com/ith
 - [ ] **Bavan and Ithyaash** verify that A precedes B and B precedes C. Reject misaligned grids. Keep alert dates separate from image acquisition dates. Leave hectares blank without a reliable ground scale.
 - [x] **Ithyaash** groups neighbours within 500 m over 14 days using DBSCAN, retains isolated alerts and counts distinct report dates. Duplicate pins on one date must not inflate priority.
 - [ ] **Bavan and Ithyaash** check usable pixels across A and B for the whole tile, then across A and C for the initially flagged pixels. Hold the case if either coverage is unknown or below 70%. An empty initial mask leaves the alert open for review.
-- [ ] **Ithyaash and Pranav** show how missing context affects the score. For example, if protected-area status is unknown, show **71/90** as **78.9/100** and flag the missing input. Unknown coverage still blocks ranking.
+- [x] **Ithyaash and Pranav** show how missing context affects the score. For example, if protected-area status is unknown, show **71/90** as **78.9/100** and flag the missing input. Unknown coverage still blocks ranking.
 
 ### Model and interface
 
 - [x] **Dwaragesh** confirms permission before using Forest-Change. Keep the 25 groups of linked images intact across 232 training, 49 validation and 53 test pairs. Verify that no photograph crosses splits.
 - [x] **Dwaragesh** compares a PyTorch Siamese U-Net with a shared ResNet-34 encoder against RGB difference if feasible. Choose thresholds and fit calibration on validation data only. Report held-out IoU, precision, recall, F1 and false-positive rate. Without validated calibration, display a change score only.
-- [ ] **Pranav and Ithyaash** save two successive decisions. Verify that both survive a reload and appear in the JSON and HTML reports with reviewer, time, reason and evidence version.
-- [ ] **Pranav** completes a review without a mouse and checks that labels distinguish every queue state without relying on colour.
+- [x] **Pranav and Ithyaash** save two successive decisions. Verify that both survive a reload and appear in the JSON and HTML reports with reviewer, time, reason and evidence version.
+- [x] **Pranav** completes a review without a mouse and checks that labels distinguish every queue state without relying on colour.
 
 ## Five-minute demo
 
