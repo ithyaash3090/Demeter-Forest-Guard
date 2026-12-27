@@ -40,6 +40,8 @@ Work is organized into **7 Phases** in [ROADMAP.md](ROADMAP.md), with **4 tasks 
 
 ## Run the frontend
 
+See the [reviewer guide and timed walkthrough](REVIEW_GUIDE.md) for evidence checks, recovery steps and browser verification.
+
 Use Node.js 20.19+ or 22.12+ and npm. From the repository root run
 
 ```sh
@@ -216,7 +218,7 @@ On Linux or macOS use `.venv/bin/python` for the last three commands. Open `buil
 
 ## Pull requests and delivery
 
-Use a feature branch and open a PR against `main`. [Demeter PR & Main CI Checks](.github/workflows/ci-checks.yml) enforces **Budget Quality Check**, **CI Quality Check**, and **Merge to Main CI Check**, while [Demeter CI](.github/workflows/ci.yml) checks the PR diff, lints workflows, runs the imagery tests and builds both simulated cases. Successful runs on `main` publish a seven-day simulated imagery artifact in GitHub Actions. The frontend checks run in **CI Quality Check**. Hosting remains a later milestone.
+Use a feature branch and open a PR against `main`. [Demeter PR & Main CI Checks](.github/workflows/ci-checks.yml) enforces **Budget Quality Check**, **CI Quality Check**, and **Merge to Main CI Check**, while [Demeter CI](.github/workflows/ci.yml) checks the PR diff, lints workflows, runs the imagery tests and builds both simulated cases. Successful runs on `main` publish a seven-day simulated imagery artifact in GitHub Actions. The frontend checks run in **CI Quality Check**. The [team deployment](#vercel-team-demo) uses a separate sign-in and persistent review store.
 
 After the first successful run, a repository administrator can require **Budget Quality Check**, **CI Quality Check**, **Merge to Main CI Check**, and **PR checks** before merging, with 0 required reviewer approvals so any teammate can merge to `main`. See [AGENTS.md](AGENTS.md) for project context and handoff rules.
 
