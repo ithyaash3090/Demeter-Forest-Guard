@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { ChevronRight, Cloud, ScanEye } from "lucide-react";
 import { type QueueState, queues, samples } from "./cases";
 import { dateLabel, type SiteId, sites } from "./sites";
@@ -9,37 +10,83 @@ interface Props {
 }
 
 export function CaseList({ selected, onSelect, groups }: Props) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<QueueState | "all">("all");
+  const search = useRef<HTMLInputElement>(null);
+  const term = query.trim().toLowerCase();
+  const states = Object.keys(queues) as QueueState[];
+  const total = states.reduce((sum, state) => sum + groups[state].length, 0);
+  const results = states.map(state => {
+    const rows = groups[state].map((id, index) => ({
+      id, rank: index + 1, ...samples[id],
+    })).filter(({ id, title, label }) =>
+      (filter === "all" || filter === state) &&
+      [id, title, label].some(value => value.toLowerCase().includes(term))
+    );
+    return { state, rows };
+  });
+  const count = results.reduce((sum, group) => sum + group.rows.length, 0);
+  const filtered = Boolean(term) || filter !== "all";
+  const hidden = selected && !results.some(group => group.rows.some(row => row.id === selected));
+
   return (
     <section className="case-list" aria-label="Indexed cases">
       <h2>Review queue</h2>
-      {(Object.keys(queues) as QueueState[]).map(state => {
-        const entries = groups[state];
-        return (
-          <section key={state} aria-label={queues[state]}>
-            <h3>{queues[state]} <span className="count">{entries.length}</span></h3>
-            {entries.map((id, i) => {
-              const { title, label } = samples[id];
-              const last = dateLabel(sites[id].frames[2].acquired);
-              return (
-                <button className="case-row" type="button" key={id}
-                  aria-label={`${id} ${title}, last image ${last}, ${queues[state]}${state === "ranked" ? ` position ${i + 1}` : ""}`}
-                  aria-pressed={selected === id} onClick={() => onSelect(id)}>
-                  <span className={`symbol ${state}`} aria-hidden="true">
-                    {state === "ranked" ? i + 1 :
-                      state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
-                  </span>
-                  <span>
-                    <strong>{title}</strong>
-                    {selected === id && <span className="current-site">Selected</span>}
-                    <span className="last-image">{label === title ? "Last image" : label} · {last}</span>
-                  </span>
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              );
-            })}
-          </section>
-        );
-      })}
+      <div className="queue-controls">
+        <label>Find a case
+          <input ref={search} type="search" placeholder="Site ID or name" value={query}
+            onChange={event => setQuery(event.target.value)} />
+        </label>
+        <label>Queue
+          <select value={filter} onChange={event => {
+            const value = event.target.value;
+            setFilter(states.find(state => state === value) ?? "all");
+          }}>
+            <option value="all">All queues</option>
+            {states.map(state => <option key={state} value={state}>{queues[state]}</option>)}
+          </select>
+        </label>
+        <div className="queue-summary">
+          <span className="queue-total" role="status" aria-atomic="true">
+            {count} of {total} cases{hidden && filtered ? " · Selection outside results" : ""}
+          </span>
+          <button className="queue-clear" type="button" disabled={!query && filter === "all"} onClick={() => {
+            setQuery("");
+            setFilter("all");
+            search.current?.focus();
+          }}>Clear filters</button>
+        </div>
+      </div>
+      <div className="queue-results">
+        {count === 0 && <p>{filtered ? "No matching cases. Try another name or queue." : "No indexed cases."}</p>}
+        {results.map(({ state, rows }) => {
+          if (filtered && !rows.length) return null;
+          return (
+            <section key={state} aria-label={queues[state]}>
+              <h3>{queues[state]} <span className="count">{rows.length}</span></h3>
+              {rows.map(({ id, rank, title, label }) => {
+                const last = dateLabel(sites[id].frames[2].acquired);
+                return (
+                  <button className="case-row" type="button" key={id}
+                    aria-label={`${id} ${title}, last image ${last}, ${queues[state]}${state === "ranked" ? ` position ${rank}` : ""}`}
+                    aria-pressed={selected === id} onClick={() => onSelect(id)}>
+                    <span className={`symbol ${state}`} aria-hidden="true">
+                      {state === "ranked" ? rank :
+                        state === "open_review" ? <ScanEye size={18} /> : <Cloud size={18} />}
+                    </span>
+                    <span>
+                      <strong>{title}</strong>
+                      {selected === id && <span className="current-site">Selected</span>}
+                      <span className="last-image">{label === title ? "Last image" : label} · {last}</span>
+                    </span>
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
     </section>
   );
 }
