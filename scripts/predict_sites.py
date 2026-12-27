@@ -7,11 +7,24 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scripts.model_masks import INDEX, RUN, check_run, classify, digest, overlay, recount, verify_site
+from scripts.model_masks import INDEX, RUN, check_run, classify, digest, overlay, recount, screening, verify_site
 from scripts.stage_frontend_previews import OUTPUT, SITES, hotspot_previews, sentinel_previews
 
 
-def inputs_for(site, meta, sources):
+def archive_scale(meta, paths, grid):
+    """Match the staged raster grid from stage_brazil to all three source footprints."""
+    epsg = grid["epsg"]
+    if epsg // 100 not in (326, 327) or not 1 <= epsg % 100 <= 60:
+        return False
+    expected = (epsg, grid["left"], grid["top"], 2560, 2560)
+    for frame in meta["frames"]:
+        date, _, footprint = paths[meta["case_id"], frame["stac_id"]]
+        if date != frame["acquired"] or tuple(map(float, footprint)) != expected:
+            return False
+    return True
+
+
+def inputs_for(site, meta, sources, archive_10m):
     from scripts.frontend_layers import read_frame, usable_hectares
 
     folder = OUTPUT / site
@@ -41,6 +54,7 @@ def inputs_for(site, meta, sources):
                 if mask.mode != "1":
                     raise ValueError(f"Expected binary validity for {path}")
                 valid = np.asarray(mask)
+            info["usable_hectares"] = int(valid.sum()) / 100 if archive_10m and valid.shape == (256, 256) else None
         if valid.shape != rgb.shape[:2] or float(valid.mean()) != info["usable_fraction"]:
             raise ValueError(f"Incorrect validity for {path}")
         images.append(rgb)
@@ -79,21 +93,21 @@ def predict(model, before, after):
     return apply_platt_array(raw, PlattParameters(**RUN["calibration"]))
 
 
-def run_site(site, meta, sources, model):
+def run_site(site, meta, sources, model, archive_10m=False):
     folder = OUTPUT / site
-    manifest, images, valid, hashes = inputs_for(site, meta, sources)
+    manifest, images, valid, hashes = inputs_for(site, meta, sources, archive_10m)
     masks, checksums = [], []
     for i, role in enumerate("BC", 1):
         support = valid[0] & valid[i]
-        changed = np.zeros_like(support)
-        if support.any():
-            changed = classify(predict(model, images[0], images[i]), support, RUN["threshold"])
-        mask = overlay(support, changed)
+        scores = predict(model, images[0], images[i]) if support.any() else np.zeros(support.shape)
+        mask = overlay(support, classify(scores, support, RUN["threshold"]), scores)
         output = folder / f"model-{role}.png"
         mask.save(output)
         masks.append(mask)
         checksums.append(digest(output))
+    scaled = all(frame.get("usable_hectares") is not None for frame in manifest["frames"])
     entry = dict(version=meta["version"], frames=meta["frames"], images=hashes,
+                 pixel_area_m2=100 if scaled else None, screening=screening(masks),
                  width=masks[0].width, height=masks[0].height, counts=recount(masks), masks=checksums)
     verify_site(folder, meta, entry)
     # Use the existing optional preview digest map for browser-side alignment checks.
@@ -110,9 +124,11 @@ def generate(checkpoint, datasets):
     sources = {site: {f["stac_id"]: paths[site, f["stac_id"]] for f in meta["frames"]}
                for site, meta in sites.items()}
     sites.update(json.loads(SITES.with_name("additional.json").read_text(encoding="utf8")))
+    grids = json.loads((SITES.parents[2] / "backend/rgb_counts.json").read_text(encoding="utf8"))
     index = dict(RUN, sites={})
     for site, meta in sites.items():
-        entry = run_site(site, meta, sources, model)
+        scaled = site in grids and archive_scale(meta, paths, grids[site])
+        entry = run_site(site, meta, sources, model, scaled)
         index["sites"][site] = entry
         print(site, entry["counts"], flush=True)
     check_run(index, sites)

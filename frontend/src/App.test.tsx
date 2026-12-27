@@ -164,7 +164,10 @@ it("recovers unavailable services independently without clearing the draft decis
   expect(screen.queryByText(/SEED-BR051/)).toBeNull();
   live = true;
   await user.click(retry);
-  await user.click(await screen.findByText("Simulated review and exports"));
+  expect(await screen.findByRole("button", { name: "Preview report" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Decision history" })).toBeTruthy();
+  expect(screen.getByText("Record a demo decision").closest("details")?.open).toBe(false);
+  await user.click(screen.getByText("Record a demo decision"));
   const reason = await screen.findByLabelText("Reason") as HTMLTextAreaElement;
   await user.type(reason, "Keep this draft");
   await user.click(screen.getByRole("button", { name: "Retry queues" }));

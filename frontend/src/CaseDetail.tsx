@@ -56,10 +56,7 @@ export function CaseDetail({ selected, placement, run, result, onRetry }: Props)
       {record && record.frames === undefined && (
         <p role="alert">The service omitted acquisition details. Only the local image index is available.</p>
       )}
-      {record?.frames && aligned && <details className="demo-review" key={`review-${record.case_id}`}>
-        <summary>Simulated review and exports</summary>
-        <Review record={record} />
-      </details>}
+      {record?.frames && aligned && <Review key={`review-${record.case_id}`} record={record} />}
     </section>
   );
 }

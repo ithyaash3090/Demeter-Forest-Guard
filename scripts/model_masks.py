@@ -6,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from backend.evidence import evaluate_raw_counts
+from backend.scoring import compute_priority
 
 LOCK = json.loads((Path(__file__).resolve().parents[1] / "ml/forest_change_v1.json").read_text(encoding="utf8"))
 UNET = LOCK["models"]["siamese_unet_resnet34"]
@@ -30,13 +32,16 @@ def classify(scores, usable, threshold):
     return (scores >= threshold) & usable
 
 
-def overlay(valid, changed):
+def overlay(valid, changed, scores=None):
     if (valid.dtype != bool or changed.dtype != bool or valid.shape != changed.shape
             or valid.ndim != 2 or (changed & ~valid).any()):
         raise ValueError("Invalid prediction mask")
     rgba = np.zeros((*valid.shape, 4), dtype=np.uint8)
     rgba[~valid] = (22, 40, 50, EXCLUDED)
     rgba[changed] = (255, 165, 0, FLAG)
+    if scores is not None:
+        # Encode the raw score in the heatmap's green channel, preserving mask alpha.
+        rgba[..., 1][changed] = np.rint((1 - scores[changed]) * 255).astype(np.uint8)
     return Image.fromarray(rgba)
 
 
@@ -50,6 +55,21 @@ def recount(images):
                 usable_ac=int((ac != EXCLUDED).sum()), flagged=int(initial.sum()),
                 changed_ac=int((ac == FLAG).sum()), visible=int(visible.sum()),
                 persistent=int((visible & (ac == FLAG)).sum()))
+
+
+def screening(masks):
+    """Use only measurable factors. Simulated alerts never supply missing context."""
+    c = recount(masks)
+    evidence = evaluate_raw_counts(total_pixels=c["total"], usable_ab_pixels=c["usable_ab"],
+                                   flagged=c["flagged"], visible=c["visible"], persistent=c["persistent"])
+    ab = np.asarray(masks[0])
+    green = ab[..., 1][ab[..., 3] == FLAG]
+    strength = float((255 - green).mean() / 255) if green.size else None
+    priority = compute_priority(queue_state=evidence.queue_state, change_strength=strength,
+                                persistence=evidence.persistence, visible_pixels=c["visible"],
+                                distinct_alert_dates=None, protected_area_overlap=None)
+    return dict(queue=evidence.queue_state, priority=priority.normalized_score,
+                mean_flag_score=strength, missing_inputs=list(priority.missing_inputs))
 
 
 def verify_site(folder, meta, entry):
@@ -70,6 +90,10 @@ def verify_site(folder, meta, entry):
             masks.append(image.copy())
     if recount(masks) != entry["counts"]:
         raise ValueError("Model counts differ from the published overlays")
+    if "screening" in entry and entry["screening"] != screening(masks):
+        raise ValueError("Priority differs from the published heatmaps")
+    if entry.get("pixel_area_m2") not in (None, 100):
+        raise ValueError("Unsupported pixel area")
 
 
 def check_run(index, sites):

@@ -70,7 +70,7 @@ export function App({ practice = true, predictions = true }: { practice?: boolea
         </button>}
       </header>
       <main ref={workspace} className={selected ? "workspace reviewing" : "workspace"}>
-        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} imageryOnly={!practice && !run} /> : (
+        {groups ? <CaseList selected={selected} onSelect={select} groups={groups} run={run} imageryOnly={!practice && !run} /> : (
           <aside className="case-list">
             <h2>Review queue</h2>
             {offline ? <>
