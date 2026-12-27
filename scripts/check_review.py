@@ -457,6 +457,22 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
         response = page.goto("/", wait_until="domcontentloaded")
         assert response and response.ok, "The hosted frontend did not return a successful response"
         expect(page.get_by_role("heading", name="Review queue")).to_be_visible()
+        benchmark = page.get_by_role("region", name="Model performance")
+        summary = benchmark.locator("summary")
+        expect(summary).to_be_visible()
+        for value in ("97.23%", "34.58%", "23.97%", "28.31%", "53 test pairs"):
+            expect(summary).to_contain_text(value)
+        summary.click()
+        with page.expect_download() as download:
+            benchmark.get_by_role("link", name="Download test results").click()
+        saved = json.loads(download.value.path().read_text(encoding="utf8"))
+        frozen = json.loads((ROOT / "ml/forest_change_v1.json").read_text(encoding="utf8"))
+        model = frozen["models"]["siamese_unet_resnet34"]
+        assert saved["checkpoint_sha256"] == model["checkpoint_sha256"]
+        assert saved["split_counts"] == frozen["split_counts"]
+        assert all(saved["metrics"][k] == v for k, v in model["metrics"].items())
+        summary.click()
+        print("PASS held-out benchmark and original test results download")
         run_path = DIST / "evidence/model-results.json"
         run = json.loads(run_path.read_text(encoding="utf8")) if run_path.exists() else None
         sites = json.loads((ROOT / "frontend/src/sites.json").read_text(encoding="utf8"))
@@ -486,10 +502,17 @@ def check_hosted(browser: Browser, url: str, storage_state: Path | dict | None) 
                 expect(rgb).to_have_attribute("src", path)
                 expect(rgb).to_be_visible()
                 rgb.evaluate("image => image.decode()")
-                expect(page.locator(".demo-review, .image-tools, .rgb-tools, .sources")).to_have_count(0)
+                expect(page.locator(".demo-review, .sources")).to_have_count(0)
                 if not run:
-                    expect(panel.get_by_text("Satellite imagery only", exact=False)).to_be_visible()
+                    expect(panel.get_by_text("No Siamese U-Net prediction for this site.")).to_be_visible()
                     expect(panel.locator(".change-result, .preview-overlay")).to_have_count(0)
+                if case_id == "BR012" and index == 1:
+                    panel.locator(".image-tools summary").click()
+                    heat = panel.get_by_role("checkbox", name="Heatmap")
+                    heat.check()
+                    expect(panel.get_by_alt_text("Heatmap", exact=True)).to_be_visible()
+                    heat.uncheck()
+                    panel.locator(".image-tools summary").click()
             print(f"PASS {case_id} | three dated images and no simulated results")
         assert not errors, errors
         print("PASS hosted UI | five cases with original satellite imagery at phone width")
