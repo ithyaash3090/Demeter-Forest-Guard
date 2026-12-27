@@ -2,6 +2,7 @@ import { FollowUpCenter } from "./followup/FollowUpCenter";
 import { ChartColumn, FlaskConical, Trees } from "lucide-react";
 import { Analytics } from "./Analytics";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Deployment } from "./Deployment";
 import { CaseDetail } from "./CaseDetail";
 import { CaseList } from "./CaseList";
 import { siteLabel } from "./cases";
@@ -60,6 +61,7 @@ export function App() {
         <span className="brand"><Trees aria-hidden="true" />Demeter</span>
         <span className="product">Forest Guard</span>
         <span className="sample"><FlaskConical size={15} aria-hidden="true" />Sample data</span>
+        <Deployment />
       </header>
       <main>
         <div className="toolbar">

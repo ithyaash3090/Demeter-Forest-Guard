@@ -3,6 +3,7 @@ import { Download, Printer, Trees, Route, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { type SiteId, siteIds, sites } from "./sites";
+import { Deployment } from "./Deployment";
 import { useQueues } from "./useQueues";
 import { planVisits, type Stop, toGpx, validPoint } from "./visits";
 import "./visits.css";
@@ -132,6 +133,7 @@ export function VisitPlanner({
         </span>
         <span className="product">Forest Guard</span>
         <span className="sample">Sample data</span>
+        <Deployment />
       </header>
       <main className="visits">
         <div className="vbar">
