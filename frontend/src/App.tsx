@@ -29,7 +29,7 @@ export function App() {
 
   const fromQueue = useRef(false);
   useLayoutEffect(() => {
-    if (fromQueue.current) {
+    if (selected && fromQueue.current) {
       document.getElementById("case-evidence")?.focus();
       fromQueue.current = false;
     }
