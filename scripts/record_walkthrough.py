@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -55,7 +56,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
 
     def select(index: int) -> None:
         case_id = SITES[index - 1]
-        site.get_by_role("combobox", name="Site").select_option(case_id)
+        site.locator(".case-list").get_by_role("button", name=re.compile(rf"^{case_id} ")).click()
         expect(review).to_contain_text(case_id)
         expect(detail.locator(".detail-heading .status")).to_be_visible()
         show(detail)
@@ -86,7 +87,6 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
         show(review)
 
     select(1)
-    expect(site.get_by_text("API queues for indexed sites", exact=False)).to_be_visible()
     cue(4, 1, "Start with the field edge", "BR051 starts in July 2023. Use the field shapes and forest boundary as landmarks before comparing dates.")
     page.locator("#cover").evaluate("cover => cover.style.opacity = 0")
     cue(15, 1, "Look for a change", "Switch to July 2024. A vegetation drop could reflect crops or grass. The reviewer needs more context.")
@@ -95,6 +95,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     image("C")
     layer("Change outline")
     cue(38, 1, "Read the score", "Priority orders the review queue. Missing inputs and simulated scores limit what the number can tell us.")
+    detail.locator(".quality summary").click()
     show(evidence)
     cue(50, 2, "Follow the boundary", "BR012 has a separate alert date and three image dates. Start with the July 2023 forest edge.")
     select(2)
@@ -118,10 +119,12 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     cue(155, 3, "Inspect the cloud mask", "White marks clouds and cirrus. Missing visibility cannot establish that an alert is resolved.")
     layer("Cloud mask")
     cue(168, 3, "Leave the case unranked", "The follow-up fails the 70% visibility gate. Persistence is unavailable. A clearer observation is needed.")
+    detail.locator(".quality summary").click()
     expect(evidence).to_contain_text("Unranked")
     show(evidence)
     cue(185, 4, "Two reports, one case", "BR021, also called FG-02, links two simulated alerts approximately 240 metres and six days apart. Both identifiers remain visible.")
     select(4)
+    detail.locator(".sources summary").click()
     reports = detail.get_by_role("region", name="Source reports")
     expect(reports.get_by_role("listitem")).to_have_count(2)
     show(reports)
@@ -173,6 +176,7 @@ def demonstrate(page: Page, rehearse: bool, samples: Path, database: Path) -> No
     image("B")
     cue(273, 5, "Keep the case open", "Check the follow-up directly. An empty initial mask does not justify dismissal. The reviewer can ask for more evidence.")
     image("C")
+    detail.locator(".quality summary").click()
     expect(evidence).to_contain_text("Unranked")
     benchmark = payload["benchmark"]
     iou = {m["model_name"]: m["iou"] for m in benchmark["models"]}

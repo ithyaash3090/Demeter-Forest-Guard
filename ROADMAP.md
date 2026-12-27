@@ -182,7 +182,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 
 ### Integration checks still open
 
-- [ ] Reconcile the planner and analytics changes to `App.tsx` and `useQueues.ts`. Keep both toolbar controls and the follow-up panel. Run the combined frontend suite and keyboard walkthrough.
+The hosted review workspace now opens on the map and queue. Planner, analytics, field kit and reminder checks apply only to their separate implementations.
 - [ ] On a phone, open the downloaded inspection form offline, save a photo, reopen the form and export the entry. Repeat with GPS permission denied.
 - [ ] Save a new decision, refresh reminders and confirm that the previous reminder disappears. Check calendar import separately.
 - [ ] Compare two original exports, then generate a separate public copy. Check that names, notes and exact coordinates are absent before sharing.

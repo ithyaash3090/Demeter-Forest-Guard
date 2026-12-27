@@ -50,9 +50,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Select a case on the map or in the review queue to inspect the three acquisition dates. Expand **Source details** to check the scene IDs. The Leaflet basemap uses online OpenStreetMap tiles. The site menu and acquisition metadata remain available after loading. Queue positions and alert IDs come from the API. If it is offline, use the map or site menu and retry when service resumes.
+Open the local URL printed by Vite. The map and review queue open together. Select a pin or queue row to inspect imagery and record a decision. **All sites** returns to the overview without clearing your filters. A link such as `/?case=BR051` opens a case directly. Expand **Source details** for scene IDs and alert reports or **Evidence quality and priority** for the score breakdown. The Leaflet basemap uses online OpenStreetMap tiles. If the queue service fails, a site menu offers access to the local image index without assigning ranks.
 
-The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The queue order, states and prompts are simulated for UI testing. They do not establish field outcomes.
+The [shared site index](frontend/src/sites.json) contains WGS84 centres and Sentinel-2 acquisition metadata. BR051, BR012 and BR021 use the July sample credited under [Evidence and limits](#evidence-and-limits). Xingu uses the cloudy follow-up from 8 December 2026. Tumucumaque uses the clear follow-up from 25 October 2026. Both include modified Copernicus Sentinel data (2025–2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a). The queue uses simulated alerts for review practice. They do not establish field outcomes.
 
 From `frontend/`, run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to reproduce the frontend checks. Use `npm run preview` to open the production build locally.
 
@@ -112,7 +112,7 @@ python -m scripts.check_review
 
 The check serves the production build and FastAPI together on a temporary loopback port. It uses a new SQLite database and blocks external map tiles. It checks queue placement, source alerts, acquisition metadata, priority and report identity across BR051, BR012, Xingu, BR021 (FG-02) and Tumucumaque. The check then saves two simulated reviews on BR021, reloads the page and compares the timeline with both API receipts and the original evidence. Only the site identifier is kept in the URL. On a phone-sized viewport, the walkthrough downloads both files and checks the case and decision IDs, action, reviewer, reason, notes, timestamp and evidence version against the screen. It also checks the FastAPI HTML response and runs `python -m backend.exports` against the disposable database, reading both CLI files back before cleanup. A mismatch between supplied API frames and the site index pauses review and export.
 
-For keyboard review, use **Tab** to reach the site selector and the arrow keys to choose a site. Press **Tab** again and **Enter** on **Skip to case evidence**. Use arrow keys on acquisition dates, **Space** on layers, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
+For keyboard review, press **Tab** to reach search. Type a site ID and press **Enter** when a single case matches. Press **Tab** to reach the acquisition dates. Use arrow keys on acquisition dates, **Space** on layers, then **Tab** through the review. After saving, continue to **Preview report**. **Escape** closes it and returns focus. The walkthrough checks this path at 320 pixels with forced colours and reduced motion enabled.
 
 For a visual asset check, stage the previews **before** building and run `python -m scripts.check_review --require-images`. This checks decoded RGB images and aligned overlays at all 15 dates, including the clouded Xingu follow-up where change layers must be unavailable.
 
@@ -126,7 +126,7 @@ With the five-site previews staged before the build and Chromium installed, run 
 
 ### Vercel team demo
 
-Select the clock in the review or visit planner header for the deployment date, environment and Git revision. The timestamp uses India Standard Time and records when Vercel builds that release. Local Vite builds omit the clock. Build the frontend from a clean checkout of the revision being published before running `python -m scripts.stage_vercel build/new-release`. The staged Vercel build stamps the page once, so reloads and API restarts preserve the same time.
+The production index stores the deployment time, environment and Git revision in the `demeter-deployment` meta tag. Build the frontend from a clean checkout of the revision being published before running `python -m scripts.stage_vercel build/new-release`. The staged Vercel build stamps the page once, so reloads and API restarts preserve the same time.
 
 Open the [team sign-in](https://demeter-forest-guard.vercel.app/api/login) with the shared demo key. The secure, HTTP-only session expires after 12 hours. Reviewer names are self-reported. Use simulated reviews only. Static preview images are public. The same-origin FastAPI routes require sign-in for case data, decisions and exports. The hosted API excludes ingestion.
 
@@ -150,7 +150,7 @@ For a host behind sign-in, pass `--storage-state` with a local Playwright sessio
 
 ## Field and review tools
 
-Dwaragesh K implemented these six tools. For the browser tools, follow the [frontend setup](#run-the-frontend). The branch links below identify the original implementations.
+Dwaragesh K implemented these six tools. The four browser tools below describe their original feature branches. They are excluded from the deployed map and review queue. The two command-line tools remain available.
 
 | Tool | Where to find it | What to do |
 | --- | --- | --- |
@@ -295,9 +295,9 @@ The proposed **investigation priority** gives up to 30 points for change strengt
 
 The team used ChatGPT and Codex to help with research, planning, documentation, frontend development and tests.
 
-## Field visit planner
+## Field visit planner on the original feature branch
 
-Choose **Plan field visits** in the review toolbar to open the planner in a separate tab. Clear the five example sites and enter the officer's starting latitude and longitude in decimal degrees. Select indexed sites in the intended original order. The Escalated filter uses the latest decision from the queue snapshot when the tab opens. Reload to refresh decisions. Reloading resets the plan. The five example sites and office coordinates illustrate planning and do not imply actual escalations.
+The following instructions apply to the [planner branch](https://github.com/ithyaash3090/Demeter-Forest-Guard/tree/feature/field-visit-planner). Clear the five example sites and enter the officer's starting latitude and longitude in decimal degrees. Select indexed sites in the intended original order. The Escalated filter uses the latest decision from the queue snapshot when the tab opens. Reload to refresh decisions. Reloading resets the plan. The five example sites and office coordinates illustrate planning and do not imply actual escalations.
 
 The planner calculates one-way Haversine distances in kilometres. It improves both a nearest-neighbour path and the selected order with open-path 2-opt, keeping the best result including the original. These estimates exclude roads, access constraints and the return trip. The route is a heuristic and may not be globally shortest. Leaflet requests OpenStreetMap tiles for the displayed area. Planning, GPX generation and printing run locally and work without tiles.
 
