@@ -122,7 +122,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P4-T3: Multi-Decision Safety** | `[P4-T3]` Ensure successive decisions append in SQLite without overwriting prior history or evidence. | `[P4-T3]` Verify two successive saved decisions survive page reload and display in full order. | `[P4-T3]` Verify deterministic inference and calibration outputs across repeated snapshot runs. | `[P4-T3]` Verify overlay paths and spatial bounds remain stable across case reloads and exports. |
 | **P4-T4: Feature Freeze** | `[P4-T4]` Freeze API schemas and run full backend integration test suite. | `[P4-T4]` Compare exported HTML/JSON decision history field-by-field against on-screen state. | `[P4-T4]` Freeze model checkpoint, thresholds and validated evaluation metrics table. | `[P4-T4]` Freeze geospatial asset bundle and verify checksums/paths for all demo overlays. |
 
-- [ ] Phase 4 PRs completed: Ithyaash (4/4) · Pranav (4/4) · Dwaragesh (4/4) · Bavan (1/4 merged: #87; #102, #103, #104 open)
+- [x] Phase 4 PRs completed: Ithyaash (4/4) · Pranav (4/4) · Dwaragesh (4/4) · Bavan (4/4: #87, #102, #103, #104)
 
 ---
 
@@ -137,7 +137,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P5-T3: Hosted Deployment** | `[P5-T3]` Deploy FastAPI + SQLite service and verify persistent storage across restarts. | `[P5-T3]` Deploy production frontend and verify end-to-end flows in a clean browser session. | `[P5-T3]` Verify published metrics, source citations (Copernicus, GFW, Forest-Change) and limits. | `[P5-T3]` Verify every hosted imagery layer, mask, outline and heatmap on a second device. |
 | **P5-T4: 10 AM Demo Sign-Off** | `[P5-T4]` Run automated acceptance test suite for clustering, gating, scoring and exports. | `[P5-T4]` Record baseline 5-minute demo walkthrough covering all five evaluation cases. | `[P5-T4]` Audit demo materials to confirm only measured benchmark results are cited. | `[P5-T4]` Sign off on visual fidelity and alignment of all five hosted cases. |
 
-- [ ] Phase 5 PRs completed: Ithyaash (4/4, acceptance suite & restart persistence verified) · Pranav (4/4, hosted saves and exports verified) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (2/4 merged: #127, #128; #105, #107 open)
+- [x] Phase 5 PRs completed: Ithyaash (4/4, acceptance suite & restart persistence verified) · Pranav (4/4, hosted saves and exports verified) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (4/4: #105, #107, #127, #128)
 
 ---
 
@@ -150,7 +150,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P6-T3: Docs & Permissions** | `[P6-T3]` Finalize backend setup instructions, OpenAPI docs and architecture overview. | `[P6-T3]` Update user guide, demo script annotations and walkthrough documentation. | `[P6-T3]` Publish model card, data permissions summary and benchmark scope limitations. | `[P6-T3]` Document Sentinel-2 preprocessing steps, Copernicus attribution and geospatial limits. |
 | **P6-T4: Extended Sites** | `[P6-T4]` Stress-test clustering and ranking stability with additional sites after 5 cases pass. | `[P6-T4]` Verify queue scrolling/filtering and responsiveness with expanded site counts. | `[P6-T4]` Check model vs. RGB-diff consistency on expanded sites without extrapolating labels. | `[P6-T4]` Add optional extra site overlays only after all five primary demo cases pass cleanly. |
 
-- [ ] Phase 6 PRs completed: Ithyaash (4/4, bugfixes, clean-DB QA, docs/OpenAPI & stress suite verified) · Pranav (4/4, Windows and Linux verified, physical mobile testing pending) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (4/4: #130, #131, #133, #134)
+- [x] Phase 6 PRs completed: Ithyaash (4/4, bugfixes, clean-DB QA, docs/OpenAPI & stress suite verified) · Pranav (4/4, Windows and Linux verified, physical mobile testing pending) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (4/4: #130, #131, #133, #134)
 
 ---
 
@@ -163,7 +163,7 @@ For the first Xingu run, A is 12 August 2025 and B is 14 September 2026. Compare
 | **P7-T3: Submission Audit** | `[P7-T3]` Verify `README.md`, `ROADMAP.md`, live URLs and Team Texperts (`HLT-EI-13`) metadata. | `[P7-T3]` Verify final demo recording, exported HTML/JSON samples and public access links. | `[P7-T3]` Verify AI assistance disclosure, model citations and benchmark accuracy. | `[P7-T3]` Verify external device access to hosted tiles, masks and Copernicus attribution. |
 | **P7-T4: Final Sign-Off** | `[P7-T4]` Tag release, confirm all 28 PRs/member across 7 phases and complete final submission. | `[P7-T4]` Confirm deployed frontend health check and sign off on demo readiness. | `[P7-T4]` Confirm final ML evaluation and dataset compliance sign-off. | `[P7-T4]` Confirm final geospatial pipeline and imagery attribution sign-off. |
 
-- [ ] Phase 7 PRs completed: Ithyaash (4/4, backend lock, rehearsal reset, submission audit & release sign-off verified) · Pranav (4/4, [frontend signed off](REVIEW_GUIDE.md#frontend-release-check)) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (0/4 pending)
+- [x] Phase 7 PRs completed: Ithyaash (4/4, backend lock, rehearsal reset, submission audit & release sign-off verified) · Pranav (4/4, [frontend signed off](REVIEW_GUIDE.md#frontend-release-check)) · Dwaragesh ([shared PRs](#ml-phase-records)) · Bavan (4/4: #139, #140, #141, #142)
 
 ---
 
@@ -205,13 +205,15 @@ Additional merged work covers dependency alignment ([#74](https://github.com/ith
 
 ## PR Tracking Summary
 
+This snapshot includes the merge of #107. The totals count PRs merged into main. The phase count tracks assigned tasks, including work delivered through shared PRs. See the [imagery verification record](imagery/SIGNOFF.md) for the five-site scope and device limits.
+
 | Member | Role | Planned Target | Merged PRs | Open PRs | Phase Task Status |
 | --- | --- | --- | ---: | ---: | --- |
-| **Ithyaash S** | Team Lead & Backend | **28 PRs** (4/phase × 7 phases) | **30** | 0 | Phases 1–7 complete (**28/28** + #97, #116; `v1.0.0` tagged) |
+| **Ithyaash S** | Team Lead & Backend | **28 PRs** (4/phase × 7 phases) | **31** | 0 | Phases 1–7 complete (**28/28** + #97, #116, #138; `v1.0.0` tagged) |
 | **Pranav Prasad K** | Product, Frontend & Demo | **28 PRs** (4/phase × 7 phases) | **35** | 0 | Phases 1–7 complete (`4/4` per phase + 102-site UI; mobile device check pending) |
 | **Dwaragesh K** | Machine Learning & Calibration | **28 PRs** (4/phase × 7 phases) | **32** | 0 | Phases 1–7 complete (incl. shared PRs + ML/field tools) |
-| **Bavan Vijaya Raja M K** | Geospatial Analysis & Imagery | **28 PRs** (4/phase × 7 phases) | **20** | 5 | Phases 1, 2, 3, 6 complete (**4/4**); Phase 4 (**1/4**, #102–#104 open); Phase 5 (**2/4**, #105, #107 open); Phase 7 (**0/4** pending) |
-| **Team Total (Team Texperts)** | **4 Members** | **112 PRs** (16/phase × 7 phases) | **117** | **5** | **103/112** phase task slots merged (+ 5 open awaiting merge) |
+| **Bavan Vijaya Raja M K** | Geospatial Analysis & Imagery | **28 PRs** (4/phase × 7 phases) | **29** | 0 | Phases 1–7 complete (**28/28** plus repository setup in #1) |
+| **Team Total (Team Texperts)** | **4 Members** | **112 PRs** (16/phase × 7 phases) | **127** | **0** | **112/112** phase task slots merged |
 
 ---
 

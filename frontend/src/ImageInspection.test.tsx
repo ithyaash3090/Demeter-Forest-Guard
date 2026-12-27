@@ -104,6 +104,7 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
     frames: frames.map(frame => ({
       ...frame,
       usable_fraction: frame.role === "C" ? 0 : 1,
+      usable_hectares: frame.role === "A" ? 2621.44 : frame.role === "C" ? 0 : null,
       cloud_fraction: frame.role === "C" ? 0.998 : 0,
       layers: { image: `${frame.role}.png`, cloud: `${frame.role}-cloud.png` },
     })),
@@ -112,9 +113,11 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   const user = userEvent.setup();
   expect(await screen.findByAltText("Baseline satellite RGB preview")).toBeTruthy();
   expect(screen.queryByRole("checkbox", { name: /Heatmap|Fire detections/ })).toBeNull();
+  expect(screen.getByText("2621.44 ha")).toBeTruthy();
   screen.getByRole("radio", { name: /A · Baseline/ }).focus();
   await user.keyboard("{ArrowRight}");
   expect(screen.getByRole("checkbox", { name: /Change outline/ })).toBeTruthy();
+  expect(screen.getByText("Usable area").nextElementSibling?.textContent).toBe("Unavailable");
   const image = screen.getByAltText("Comparison satellite RGB preview");
   Object.defineProperties(image, { naturalWidth: { value: 512 }, naturalHeight: { value: 512 } });
   fireEvent.load(image);
@@ -129,6 +132,7 @@ it("updates the coverage explanation and resets layers as the reviewer moves thr
   screen.getByRole("radio", { name: /B · Comparison/ }).focus();
   await user.keyboard("{ArrowRight}");
   expect(screen.getByRole("radio", { name: /Follow-up/, checked: true })).toBeTruthy();
+  expect(screen.getByText("0.00 ha")).toBeTruthy();
   expect(screen.getByText(/No usable pixels/)).toBeTruthy();
   expect(screen.getByText("99.8%")).toBeTruthy();
   expect(screen.queryByText(/did not match the image dimensions/)).toBeNull();

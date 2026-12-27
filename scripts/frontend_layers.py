@@ -114,6 +114,23 @@ def fire_layer(csv_path, grid, start, end):
     return image if count else None, count
 
 
+def usable_hectares(grid, valid):
+    """Estimate observable tile area only for the supported 10 m UTM grids."""
+    if not isinstance(grid, tuple) or len(grid) != 3:
+        return None
+    crs, affine, shape = grid
+    if not isinstance(crs, rasterio.crs.CRS) or not isinstance(affine, rasterio.Affine):
+        return None
+    code = crs.to_epsg()
+    if not code or code // 100 not in (326, 327) or not 1 <= code % 100 <= 60:
+        return None
+    if (affine.a, affine.b, affine.d, affine.e) != (10, 0, 0, -10):
+        return None
+    if valid.dtype != bool or valid.shape != shape:
+        raise ValueError("Validity mask does not match the source grid")
+    return int(valid.sum()) / 100
+
+
 def add_layers(index, paths, folder, fire_csv, *, use_staged_rgb=False):
     if len(paths) != 3 or [f["role"] for f in index["frames"]] != list("ABC"):
         raise ValueError("Expected three ordered frames A/B/C")
@@ -130,6 +147,7 @@ def add_layers(index, paths, folder, fire_csv, *, use_staged_rgb=False):
     for frame, (rgb, valid, cloud, _) in zip(index["frames"], observations):
         role = frame["role"]
         frame["usable_fraction"] = float(valid.mean())
+        frame["usable_hectares"] = usable_hectares(grid, valid)
         frame["cloud_fraction"] = float(cloud.mean())
         mask = Image.new("RGBA", (cloud.shape[1], cloud.shape[0]), "white")
         mask.putalpha(Image.fromarray(cloud.astype("uint8") * 185))
