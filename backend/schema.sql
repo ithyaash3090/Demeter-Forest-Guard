@@ -281,6 +281,105 @@ BEGIN
     SELECT RAISE(ABORT, 'release_signoffs table is immutable; deletes are not permitted');
 END;
 
+CREATE TABLE IF NOT EXISTS external_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_name TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    case_id TEXT REFERENCES cases(case_id) ON DELETE CASCADE,
+    alert_class TEXT NOT NULL,
+    confidence_class TEXT NOT NULL,
+    geometry_json TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    provider_permission TEXT NOT NULL,
+    revision_no INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (feed_name, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS external_alert_revisions (
+    revision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_name TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    revision_no INTEGER NOT NULL,
+    alert_class TEXT NOT NULL,
+    confidence_class TEXT NOT NULL,
+    geometry_json TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_external_revision_update
+BEFORE UPDATE ON external_alert_revisions
+BEGIN
+    SELECT RAISE(ABORT, 'external_alert_revisions table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_external_revision_delete
+BEFORE DELETE ON external_alert_revisions
+BEGIN
+    SELECT RAISE(ABORT, 'external_alert_revisions table is append-only; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS model_predictions (
+    prediction_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    evidence_version INTEGER NOT NULL,
+    model_name TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    raw_score REAL NOT NULL,
+    calibrated_confidence REAL,
+    confidence_available INTEGER NOT NULL DEFAULT 0 CHECK (confidence_available IN (0, 1)),
+    provenance_id TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_model_prediction_update
+BEFORE UPDATE ON model_predictions
+BEGIN
+    SELECT RAISE(ABORT, 'model_predictions table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_model_prediction_delete
+BEFORE DELETE ON model_predictions
+BEGIN
+    SELECT RAISE(ABORT, 'model_predictions table is append-only; deletes are not permitted');
+END;
+
+CREATE TABLE IF NOT EXISTS refresh_jobs (
+    job_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_name TEXT NOT NULL,
+    cursor TEXT NOT NULL,
+    last_success_at TEXT,
+    status TEXT NOT NULL,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reviewer_feedback (
+    feedback_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+    evidence_version INTEGER NOT NULL,
+    reviewer TEXT NOT NULL,
+    classification TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    not_training_label INTEGER NOT NULL DEFAULT 1 CHECK (not_training_label = 1),
+    created_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS prevent_reviewer_feedback_update
+BEFORE UPDATE ON reviewer_feedback
+BEGIN
+    SELECT RAISE(ABORT, 'reviewer_feedback table is append-only; updates are not permitted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_reviewer_feedback_delete
+BEFORE DELETE ON reviewer_feedback
+BEGIN
+    SELECT RAISE(ABORT, 'reviewer_feedback table is append-only; deletes are not permitted');
+END;
+
 CREATE INDEX IF NOT EXISTS idx_cases_queue_priority ON cases (queue_state, priority_score DESC);
 CREATE INDEX IF NOT EXISTS idx_case_alerts_case_id ON case_alerts (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_frames_case_id ON case_frames (case_id);
@@ -293,3 +392,7 @@ CREATE INDEX IF NOT EXISTS idx_runtime_boot_audits_ts ON runtime_boot_audits (re
 CREATE INDEX IF NOT EXISTS idx_rehearsal_resets_ts ON rehearsal_resets (recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_submission_audits_ts ON submission_audits (recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_release_signoffs_ts ON release_signoffs (recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_external_alerts_case_id ON external_alerts (case_id, feed_name);
+CREATE INDEX IF NOT EXISTS idx_model_predictions_case_id ON model_predictions (case_id, evidence_version);
+CREATE INDEX IF NOT EXISTS idx_refresh_jobs_feed ON refresh_jobs (feed_name, job_id DESC);
+CREATE INDEX IF NOT EXISTS idx_reviewer_feedback_case ON reviewer_feedback (case_id, feedback_id ASC);
