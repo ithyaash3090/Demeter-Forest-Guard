@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from ml.change_map_contract import DEFAULT_UNAVAILABLE_REASON, ChangeMapGrid
 from ml.config import ThresholdAndCalibrationConfig
 from ml.provenance import (
+    MODEL_VERSIONS,
     InferenceProvenance,
     ThresholdSelectionSource,
     build_inference_provenance,
@@ -240,14 +241,29 @@ def load_siamese_checkpoint(
     in_channels: int = 3,
     device: Literal["auto", "cpu", "cuda"] = "auto",
 ) -> Any:
-    """Load a saved :class:`SiameseUNetResNet34` checkpoint onto ``device``."""
+    """Restore v1 or v2 offline. Legacy bare state dictionaries are v1."""
     _require_torch()
     if not TORCHVISION_AVAILABLE:
         raise RuntimeError("torchvision is required to load SiameseUNetResNet34.")
     resolved = resolve_device(device)
     payload = torch.load(Path(checkpoint_path), map_location=resolved, weights_only=True)
-    state_dict = payload["state_dict"] if isinstance(payload, dict) and "state_dict" in payload else payload
-    model = SiameseUNetResNet34(in_channels=in_channels, pretrained_encoder=False)
+    if not isinstance(payload, dict):
+        raise ValueError("Expected a Siamese checkpoint dictionary")
+    state_dict = payload.get("state_dict", payload)
+    architecture = payload.get("architecture", "siamese_unet_resnet34")
+    if architecture == "siamese_unet_v2":
+        from ml.siamese_v2 import SiameseV2
+
+        if in_channels != 3 or type(payload.get("align")) is not bool:
+            raise ValueError("Expected RGB v2 checkpoint with explicit alignment metadata")
+        model = SiameseV2(align=payload["align"])
+    elif architecture == "siamese_unet_resnet34":
+        model = SiameseUNetResNet34(in_channels=in_channels, pretrained_encoder=False)
+    else:
+        raise ValueError(f"Unsupported Siamese checkpoint architecture: {architecture}")
+    expected = getattr(model, "model_version", MODEL_VERSIONS["siamese_unet_resnet34"])
+    if payload.get("model_version", expected) != expected:
+        raise ValueError("Unsupported model version for checkpoint architecture")
     model.load_state_dict(state_dict)
     model.to(resolved)
     model.eval()
@@ -302,7 +318,7 @@ def compute_siamese_change_map(
 
     provenance = build_inference_provenance(
         model_name="siamese_unet_resnet34",
-        model_version=model_version,
+        model_version=model_version or getattr(net, "model_version", None),
         checkpoint_path=checkpoint_path,
         decision_threshold=decision_threshold,
         threshold_selected_on=threshold_selected_on,

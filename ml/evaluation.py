@@ -786,6 +786,7 @@ def _concat_vectors(vectors: Sequence[Any]) -> Any:
 def _evaluate_pair_grids(
     *,
     model_name: ModelName,
+    model_version: str | None = None,
     val_pair_scores: Sequence[Any],
     val_pair_targets: Sequence[Any],
     test_pair_scores: Sequence[Any],
@@ -810,6 +811,7 @@ def _evaluate_pair_grids(
 
     report = evaluate_scores_on_held_out_split(
         model_name=model_name,
+        model_version=model_version,
         test_scores=flat_test_s,
         test_targets=flat_test_t,
         val_scores=flat_val_s,
@@ -1346,6 +1348,7 @@ def evaluate_forest_change_benchmark(
                 )
                 siamese_report = _evaluate_pair_grids(
                     model_name="siamese_unet_resnet34",
+                    model_version=getattr(net, "model_version", None),
                     val_pair_scores=s_val_scores,
                     val_pair_targets=s_val_targets,
                     test_pair_scores=s_test_scores,
