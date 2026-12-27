@@ -27,7 +27,7 @@ if (!verified && existsSync(evidence)) {
   if (existsSync(manifest)) unlinkSync(manifest);
   for (const entry of readdirSync(evidence, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    for (const name of ["model-B.png", "model-C.png"]) {
+    for (const name of ["model-B.png", "model-C.png", "model-heat-B.png", "model-heat-C.png"]) {
       const file = join(evidence, entry.name, name);
       if (existsSync(file)) unlinkSync(file);
     }

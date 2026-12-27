@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from scripts.model_masks import INDEX, RUN, check_run, classify, digest, overlay, recount, verify_site
+from scripts.model_masks import INDEX, RUN, check_run, classify, digest, model_heatmap, overlay, recount, verify_site
 from scripts.stage_frontend_previews import OUTPUT, SITES, hotspot_previews, sentinel_previews
 
 
@@ -84,19 +84,21 @@ def predict(model, before, after):
 def run_site(site, meta, sources, model, output=OUTPUT):
     folder = output / site
     _, images, valid, hashes = inputs_for(site, meta, sources, output)
-    masks, checksums = [], []
+    masks, checksums, heatmaps = [], [], []
     for i, role in enumerate("BC", 1):
         support = valid[0] & valid[i]
-        changed = np.zeros_like(support)
-        if support.any():
-            changed = classify(predict(model, images[0], images[i]), support, RUN["threshold"])
+        scores = predict(model, images[0], images[i]) if support.any() else np.zeros(support.shape)
+        changed = classify(scores, support, RUN["threshold"])
+        heat = folder / f"model-heat-{role}.png"
+        model_heatmap(scores, support, RUN["threshold"]).save(heat)
+        heatmaps.append(digest(heat))
         mask = overlay(support, changed)
         path = folder / f"model-{role}.png"
         mask.save(path)
         masks.append(mask)
         checksums.append(digest(path))
     entry = dict(version=meta["version"], frames=meta["frames"], images=hashes,
-                 width=masks[0].width, height=masks[0].height, counts=recount(masks), masks=checksums)
+                 width=masks[0].width, height=masks[0].height, counts=recount(masks), masks=checksums, heatmaps=heatmaps)
     verify_site(folder, meta, entry)
     return entry
 

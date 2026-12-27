@@ -89,8 +89,8 @@ def stage(target: Path) -> None:
         for site, meta in sites.items():
             dest = public / "evidence" / site
             for role in "BC":
-                name = f"model-{role}.png"
-                shutil.copyfile(dist / "evidence" / site / name, dest / name)
+                for name in (f"model-{role}.png", f"model-heat-{role}.png"):
+                    shutil.copyfile(dist / "evidence" / site / name, dest / name)
             verify_site(dest, meta, index["sites"][site])
         shutil.copyfile(dist / "evidence" / INDEX, public / "evidence" / INDEX)
     for pattern in (

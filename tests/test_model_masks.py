@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from scripts.predict_sites import load_original, predict, run_site
-from scripts.model_masks import RUN, check_run, classify, digest, overlay, recount, verify_site
+from scripts.model_masks import RUN, check_run, classify, digest, model_heatmap, overlay, recount, verify_site
 
 
 class MaskTests(unittest.TestCase):
@@ -18,6 +18,12 @@ class MaskTests(unittest.TestCase):
         for bad in (scores.T, scores * np.nan, scores * 2):
             with self.assertRaises(ValueError):
                 classify(bad, valid, 0.3)
+
+    def test_model_heatmap_respects_the_calibrated_threshold_and_visibility(self):
+        valid = np.array([[True, True, True, False]])
+        heat = np.asarray(model_heatmap(np.array([[0., 0.169999, 0.17, 1.]]), valid, 0.17))
+        self.assertEqual((heat[..., 3] > 0).tolist(), valid.tolist())
+        self.assertEqual(heat[0, :, 1].tolist(), [220, 1, 0, 0])
 
     def test_c_only_and_obscured_are_not_persistent(self):
         b = overlay(np.ones((1, 4), bool), np.array([[True, True, True, False]]))
@@ -53,12 +59,14 @@ class MaskTests(unittest.TestCase):
                 if i:
                     masks.append(overlay(valid, valid))
                     masks[-1].save(folder / f"model-{role}.png")
+                    model_heatmap(np.ones((2, 2)), valid, 0.17).save(folder / f"model-heat-{role}.png")
             meta = dict(version=1, frames=frames)
             entry = dict(**meta, width=2, height=2, images=hashes, counts=recount(masks),
+                         heatmaps=[digest(folder / f"model-heat-{role}.png") for role in "BC"],
                          masks=[digest(folder / f"model-{role}.png") for role in "BC"])
             verify_site(folder, meta, entry)
             for patch in (dict(counts={}), dict(images=hashes[::-1] + ["bad"]),
-                          dict(frames=frames[::-1]), dict(version=2), dict(masks=["bad", "bad"])):
+                          dict(frames=frames[::-1]), dict(version=2), dict(masks=["bad", "bad"]), dict(heatmaps=["bad", "bad"])):
                 with self.assertRaises(ValueError):
                     verify_site(folder, meta, entry | patch)
             Image.new("RGB", (2, 2), "white").save(image)

@@ -40,6 +40,17 @@ def overlay(valid, changed):
     return Image.fromarray(rgba)
 
 
+def model_heatmap(scores, usable, threshold):
+    """Calibrated change scores on the shared grid. Red begins at the locked cutoff."""
+    flagged = classify(scores, usable, threshold)
+    rgba = np.zeros((*usable.shape, 4), dtype=np.uint8)
+    rgba[:, :, 0] = 255
+    rgba[:, :, 1] = np.ceil(220 * np.maximum(0, 1 - scores / threshold))
+    rgba[:, :, 3] = np.where(usable, 1 + np.rint(219 * np.sqrt(scores)), 0)
+    rgba[flagged, 3] = np.maximum(160, rgba[flagged, 3])
+    return Image.fromarray(rgba)
+
+
 def recount(images):
     ab, ac = [np.asarray(image.getchannel("A")) for image in images]
     if ab.shape != ac.shape or any(not np.isin(a, [CLEAR, EXCLUDED, FLAG]).all() for a in (ab, ac)):
@@ -68,6 +79,17 @@ def verify_site(folder, meta, entry):
             if image.size != size or image.mode != "RGBA" or digest(path) != checksum:
                 raise ValueError(f"Stale model mask {path}")
             masks.append(image.copy())
+    for role, mask, expected in zip("BC", masks, entry["heatmaps"], strict=True):
+        path = folder / f"model-heat-{role}.png"
+        with Image.open(path) as heat:
+            if heat.size != size or heat.mode != "RGBA" or digest(path) != expected:
+                raise ValueError(f"Stale model heatmap {path}")
+            pixels = np.asarray(heat)
+            valid = pixels[..., 3] > 0
+            flags = np.asarray(mask.getchannel("A"))
+            if (not np.array_equal(valid, flags != EXCLUDED)
+                    or not np.array_equal(valid & (pixels[..., 1] == 0), flags == FLAG)):
+                raise ValueError(f"Heatmap disagrees with the prediction mask for {path}")
     if recount(masks) != entry["counts"]:
         raise ValueError("Model counts differ from the published overlays")
 
