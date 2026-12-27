@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 from collections.abc import Mapping
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -140,7 +141,8 @@ def configure_sqlite_persistence(
         raise ValueError(f"Unsupported SQLite synchronous mode: {synchronous!r}")
 
     resolved_path = init_db(db_path)
-    with sqlite3.connect(str(resolved_path)) as conn:
+    # SQLite's transaction context does not close the Windows file handle.
+    with closing(sqlite3.connect(str(resolved_path))) as conn:
         actual_journal = conn.execute(f"PRAGMA journal_mode = {normalized_journal};").fetchone()[0]
         conn.execute(f"PRAGMA synchronous = {normalized_sync};")
         conn.execute("PRAGMA foreign_keys = ON;")

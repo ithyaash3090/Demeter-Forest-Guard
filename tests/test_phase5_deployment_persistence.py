@@ -2,10 +2,12 @@
 
 import json
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -83,6 +85,22 @@ class Phase5DeploymentPersistenceTests(unittest.TestCase):
             self.assertEqual(client.get("/health").json()["status"], "ok")
             self.assertIn("Demeter UI", client.get("/").text)
             self.assertEqual(client.get("/api/cases/BR051").json()["case_id"], "BR051")
+
+    def test_persistence_setup_releases_the_database_before_return(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "demo.sqlite3"
+            configure_sqlite_persistence(db)
+            # Keep a reference so the check does not depend on garbage collection.
+            connection = sqlite3.connect(db)
+            try:
+                with patch("backend.runtime.init_db", return_value=db), patch(
+                    "backend.runtime.sqlite3.connect", return_value=connection
+                ):
+                    configure_sqlite_persistence(db)
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    connection.execute("SELECT 1")
+            finally:
+                connection.close()
 
     def test_persistent_storage_survives_full_fastapi_restarts(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
