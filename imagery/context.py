@@ -26,6 +26,21 @@ def protected_overlap(grid, polygons):
     return dict(pixels=int(mask.sum()), fraction=float(mask.mean()))
 
 
+def separate_land_intersections(grid, conservation_polygons=None, indigenous_polygons=None):
+    """Clip conservation units and Indigenous lands separately; None preserves unknown feed."""
+    conservation = (
+        None if conservation_polygons is None
+        else ({"pixels": 0, "fraction": 0.0} if len(conservation_polygons) == 0
+              else protected_overlap(grid, conservation_polygons))
+    )
+    indigenous = (
+        None if indigenous_polygons is None
+        else ({"pixels": 0, "fraction": 0.0} if len(indigenous_polygons) == 0
+              else protected_overlap(grid, indigenous_polygons))
+    )
+    return {"conservation_units": conservation, "indigenous_lands": indigenous}
+
+
 def fire_points(rows, grid, start, end, radius_m=1000):
     """Measure distance to the tile rectangle, including pixels within it."""
     if end < start or radius_m < 0:
@@ -57,7 +72,7 @@ def fire_points(rows, grid, start, end, radius_m=1000):
                 observed_nearby=len(hits) if candidates else None, features=hits)
 
 
-def context(review, root, polygons=None):
+def context(review, root, polygons=None, conservation_polygons=None, indigenous_polygons=None):
     site = review["case_id"]
     grid = review["grid"]
     start, end = (date.fromisoformat(review["frames"][r]["acquired"]) for r in "AC")
@@ -76,9 +91,16 @@ def context(review, root, polygons=None):
             feature["properties"]["feed"] = path.name
             features.append(feature)
         feeds[path.name] = dict(**stats, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    separate = separate_land_intersections(
+        grid,
+        conservation_polygons=conservation_polygons,
+        indigenous_polygons=indigenous_polygons,
+    )
     return dict(type="FeatureCollection", case_id=site, features=features,
                 interval=[start.isoformat(), end.isoformat()], radius_m=1000, feeds=feeds,
                 wdpa_point_ids=ids or None, protected_overlap=protected_overlap(grid, polygons),
+                conservation_units=separate["conservation_units"],
+                indigenous_lands=separate["indigenous_lands"],
                 wdpa_source_sha256=hashlib.sha256(lookup.read_bytes()).hexdigest() if lookup.exists() else None,
                 sources=["NASA FIRMS", "Global Forest Watch WDPA point lookup"],
                 limits="A point match cannot establish the protected fraction. Missing feeds are unknown.")
