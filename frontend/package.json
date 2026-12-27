@@ -7,7 +7,7 @@
     "lint": "biome lint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build",
+    "build": "vite build && node prepare-model.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

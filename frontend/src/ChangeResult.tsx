@@ -40,15 +40,19 @@ export function ModelOverlay({ url, checksum, entry, failed }: {
     }} /> : null;
 }
 
-export function ChangeResult({ caseId, run, entry, role, show, toggle, compare }: {
+export function ChangeResult({ caseId, run, entry, role, show, toggle, compare, pixelArea }: {
   caseId: string; run: Run; entry: Prediction; role: Role; show: boolean;
-  toggle: (checked: boolean) => void; compare: () => void;
+  pixelArea?: number; toggle: (checked: boolean) => void; compare: () => void;
 }) {
   const { total, flagged, visible, persistent, usable_ab, usable_ac, changed_ac } = entry.counts;
   const latest = role === "C";
   const changed = latest ? changed_ac : flagged;
   const compared = latest ? usable_ac : usable_ab;
+  const hectares = (n: number, support: number) => pixelArea === 100 && support > 0 ? n / 100 : null;
+  const affected = hectares(changed, compared);
   const snapshot = {
+    predicted_hectares: { ab: hectares(flagged, usable_ab), ac: hectares(changed_ac, usable_ac),
+      persistent: hectares(persistent, visible) },
     case_id: caseId, evidence_version: entry.version, frames: entry.frames,
     model: run.model, model_sha256: run.model_sha256, dataset_revision: run.dataset_revision,
     calibration: run.calibration, threshold_on_calibrated: run.threshold_on_calibrated,
@@ -63,6 +67,7 @@ export function ChangeResult({ caseId, run, entry, role, show, toggle, compare }
       <h3>Predicted change · A to {latest ? "C" : "B"}</h3>
       {compared ? <>
         <p><strong>{count(changed)}</strong> of {count(compared)} pixels flagged</p>
+        {affected !== null && <p>{affected.toFixed(2)} ha of predicted image change</p>}
         {changed === 0 && <p>An empty mask cannot rule out change.</p>}
         {compared < total && <p>{count(total - compared)} pixels excluded for image quality.</p>}
       </> : <p>No usable comparison for this date.</p>}

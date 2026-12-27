@@ -9,8 +9,10 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 
 const deployment = document.querySelector<HTMLMetaElement>('meta[name="demeter-deployment"]');
+const inference = document.querySelector<HTMLMetaElement>('meta[name="demeter-inference"]');
+const model = deployment?.dataset.model ?? inference?.content;
 createRoot(root).render(
   <StrictMode>
-    <App practice={true} predictions={!deployment || deployment.dataset.model === "siamese-v1"} />
+    <App practice={true} predictions={!model || model === "siamese-v1"} />
   </StrictMode>,
 );
