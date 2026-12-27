@@ -675,3 +675,30 @@ class RehearsalStabilityReport(BaseModel):
     max_latency_ms: float = Field(ge=0.0)
     walkthrough_cases: list[RehearsalCaseCheck] = Field(default_factory=list)
     all_passed: bool
+
+
+class SubmissionCheckItem(BaseModel):
+    """Individual metadata, link, deployment, or attribution audit verification."""
+
+    check_id: str
+    category: str
+    passed: bool
+    detail: str
+
+
+class SubmissionAuditReport(BaseModel):
+    """Project submission compliance report returned by GET /api/pipeline/submission-audit."""
+
+    team_name: str
+    problem_id: str
+    category: str
+    team_lead: str
+    repo_url: str
+    metadata_sha256: str
+    total_checks: int = Field(ge=0)
+    passed_checks: int = Field(ge=0)
+    failed_checks: int = Field(ge=0)
+    relative_links_checked: int = Field(ge=0)
+    broken_links: list[str] = Field(default_factory=list)
+    checks: list[SubmissionCheckItem] = Field(default_factory=list)
+    all_passed: bool

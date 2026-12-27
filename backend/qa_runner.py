@@ -377,6 +377,18 @@ def run_clean_db_route_regression(*, seed_defaults: bool = False) -> CleanDbQaRe
                     )
                 )
 
+            if "/api/pipeline/submission-audit" in openapi_paths:
+                sub_resp = client.get("/api/pipeline/submission-audit")
+                checks.append(
+                    _record(
+                        "/api/pipeline/submission-audit",
+                        "GET",
+                        sub_resp.status_code,
+                        sub_resp.status_code == 200 and sub_resp.json().get("all_passed") is True,
+                        "README, ROADMAP, URLs, deployment specs, and HLT-EI-13 metadata passed",
+                    )
+                )
+
     covered_routes = {c.route for c in checks}
     expected_routes = set(FROZEN_API_ROUTES.keys())
     coverage_pct = (
